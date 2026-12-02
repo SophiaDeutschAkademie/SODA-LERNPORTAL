@@ -161,6 +161,18 @@ function vokaParse(r){
    var n=ks[i].querySelector('.n'), l=ks[i].querySelector('.l');
    if(n&&l&&/단어/.test(l.textContent)&&(q=n.textContent.trim().match(/^([\d,]+)\s*\/\s*([\d,]+)$/))&&nn(q[2])>0){o.x=nn(q[1]);o.y=nn(q[2]);return o;}
   }
+  /* 앞서 올린 학습분석 리포트(.glance 목록의 <span class="k">): "학습됨 40 / 40", 또는 "40 / 40" 뒤에 "학습됨"이 오는 꼴 */
+  var kk=doc.querySelectorAll('.k');
+  for(i=0;i<kk.length;i++){
+   var kt=kk[i].textContent.replace(/\s+/g,' ').trim(), kp=kk[i].parentNode?kk[i].parentNode.textContent.replace(/\s+/g,' ').trim():'';
+   if(((q=kt.match(/^학습됨 ([\d,]+) ?\/ ?([\d,]+)$/))||((q=kt.match(/^([\d,]+) ?\/ ?([\d,]+)$/))&&kp.replace(/\s/g,'').indexOf(kt.replace(/\s/g,'')+'학습됨')===0))&&nn(q[2])>0){o.x=nn(q[1]);o.y=nn(q[2]);return o;}
+  }
+  /* 학습분석 리포트(숫자 카드 .tile)의 "통과한 단어 40/40" */
+  var ts=doc.querySelectorAll('.tile');
+  for(i=0;i<ts.length;i++){
+   var tl=ts[i].querySelector('.t-l'), tv=ts[i].querySelector('.t-v');
+   if(tl&&tv&&/^(통과한 단어|학습됨|학습 완료)/.test(tl.textContent.trim())&&(q=tv.textContent.replace(/\s/g,'').match(/^([\d,]+)\/([\d,]+)$/))&&nn(q[2])>0){o.x=nn(q[1]);o.y=nn(q[2]);return o;}
+  }
   q=(doc.body?doc.body.textContent:'').match(/(학습됨|학습 완료|테스트 통과)\s*[:：]?\s*([\d,]+)\s*\/\s*([\d,]+)\s*단어/);
   if(q&&nn(q[3])>0){o.x=nn(q[2]);o.y=nn(q[3]);}
  }catch(e){}

@@ -293,7 +293,7 @@ html.nt-lock,html.nt-lock body{overflow:hidden}
 </div></header>
 <main class="wrap" id="app"></main>
 
-<script src="achieve.js?v=5"></script>
+<script src="achieve.js?v=6"></script>
 <script>
 (function(){
 'use strict';
@@ -1568,6 +1568,24 @@ function vokaStats(r){
    }
    if(o.days==null&&/^(공부한 날|카드를 넘긴 날|앱을 연 날)/.test(lab)&&(q=v.match(/^(\d+)일$/))) o.days=+q[1];
   });
+  /* 학습분석 리포트(숫자 카드 .tile): 앱 점수는 이름 옆 .grade, 통과한 단어는 "40/40" 카드, 공부한 날은 "공부한 날" 카드나 "하루 평균 공부" 카드의 "N일 공부" */
+  var g=doc.querySelector('.grade'), dl=null, ds=null;
+  if(o.score==null&&g&&(m=g.textContent.match(/([A-Z])\s*앱 점수\s*(\d+)/))){o.grade=m[1];o.score=+m[2];}
+  doc.querySelectorAll('.tile').forEach(function(t){
+   var l=t.querySelector('.t-l'), v=t.querySelector('.t-v'), s=t.querySelector('.t-s'); if(!l||!v) return;
+   var lab=l.textContent.trim(), val=v.textContent.replace(/\s/g,''), q;
+   if(o.learn==null&&/^(통과한 단어|학습됨|학습 완료)/.test(lab)&&(q=val.match(/^([\d,]+)\/([\d,]+)$/))&&+q[2].replace(/,/g,'')>0) o.learn=Math.round(+q[1].replace(/,/g,'')/+q[2].replace(/,/g,'')*100);
+   if(/^공부한 날/.test(lab)&&(q=val.match(/^(\d+)일$/))) dl=+q[1];
+   else if(ds==null&&s&&(q=s.textContent.match(/(\d+)일\s*(연속|공부)/))) ds=+q[1];
+  });
+  if(o.days==null) o.days=(dl!=null?dl:ds);
+  /* 앞서 올린 학습분석 리포트(.glance 목록의 <span class="k">): "학습됨 40 / 40", "공부한 날 2일", 2주차처럼 "40 / 40" 뒤에 "학습됨"이 오는 꼴 */
+  doc.querySelectorAll('.k').forEach(function(k){
+   var t=k.textContent.replace(/\s+/g,' ').trim(), q, par=k.parentNode?k.parentNode.textContent.replace(/\s+/g,' ').trim():'';
+   if(o.learn==null&&((q=t.match(/^학습됨 ([\d,]+) ?\/ ?([\d,]+)$/))||((q=t.match(/^([\d,]+) ?\/ ?([\d,]+)$/))&&par.replace(/\s/g,'').indexOf(t.replace(/\s/g,'')+'학습됨')===0))&&+q[2].replace(/,/g,'')>0) o.learn=Math.round(+q[1].replace(/,/g,'')/+q[2].replace(/,/g,'')*100);
+   if(o.days==null&&(q=t.match(/^공부한 날 (\d+)일$/))) o.days=+q[1];
+  });
+  if(o.days==null&&/공부한 날이 3일 이상이면 성공 \(이번 \d+\/\d+ 하루\)/.test(doc.body.textContent)) o.days=1;
  }catch(e){}
  return o;
 }
