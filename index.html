@@ -231,6 +231,22 @@ html.nt-lock,html.nt-lock body{overflow:hidden}
 @media (min-width:641px){.nt-sheet{align-items:center;padding:24px}.nt-box{border-radius:18px;max-height:min(82vh,780px);box-shadow:0 24px 60px rgba(0,0,0,.22)}.nt-bd{padding:16px 18px 20px}}
 @media (max-width:480px){.nt-hd{padding:12px 8px 10px 16px}.nt-hd h2{font-size:17px}.nt-bd{padding:12px 10px calc(14px + env(safe-area-inset-bottom))}.nt-t{font-size:15px}.nt-b{margin:0 14px;font-size:14px}.nt-it>summary{padding:11px 10px 11px 14px}}
 @media print{.nt-sheet{display:none!important}}
+details.dlcard{padding:0;overflow:hidden}
+.dlcard summary{display:flex;align-items:baseline;gap:8px;padding:13px 16px;cursor:pointer;list-style:none;font-weight:700;font-size:15px}
+.dlcard summary::-webkit-details-marker{display:none}
+.dlcard summary small{color:var(--mute);font-weight:500;font-size:13px}
+.dlcard summary::after{content:"+";margin-left:auto;color:var(--mute);font-size:18px;line-height:1}
+.dlcard[open] summary::after{content:"\2212"}
+.dlcard[open] summary{border-bottom:1px solid var(--line)}
+.dlbody{padding:14px 16px 12px}
+.dlbody .btn{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.3}
+.dlbody .btn small{font-weight:500;font-size:12.5px;opacity:.8}
+.dlall{width:100%;background:var(--acc)!important;color:#fff!important}
+.dlall:hover{filter:brightness(1.12)}
+.dlgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}
+.dlbody .note{margin:10px 0 0}
+.dlmsg{color:var(--good)}
+@media print{.dlcard{display:none!important}}
 [hidden]{display:none!important}
 .login{min-height:calc(100vh - 90px);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:12px 0 24px}
 .lg-logo{width:60px;height:69px;margin-bottom:18px}
@@ -294,6 +310,7 @@ html.nt-lock,html.nt-lock body{overflow:hidden}
 <main class="wrap" id="app"></main>
 
 <script src="achieve.js?v=6"></script>
+<script src="download.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -1217,6 +1234,7 @@ function viewReport(){
  /* 레벨 도달 예상(성취 평가): 과제 기록으로 계산해 이름 아래에 보여 줍니다. 계산에 실패해도 다른 화면은 그대로 열립니다 */
  if(ACH){ACH.reset(); try{banner=ACH.topHtml(d)||'';}catch(e){banner='';}}
  var h='<div class="vhead"><div class="row"><div><div class="who">'+esc(d.name)+'</div><div class="lv">현재 레벨 '+esc(d.level)+'</div></div><div class="hb">'+(adminKeep?'<button class="btn" id="bk">관리자 화면으로</button>':'<button class="btn" id="hm">처음 화면</button>')+ntBtn()+'<button class="btn" id="out">로그아웃</button></div></div></div>'+banner;
+ var DL=window.HADownload; try{h+=(DL&&DL.panelHtml(d))||'';}catch(e){}
  h+='<div class="mtabs" id="mt" role="tablist" aria-label="리포트 종류" style="grid-template-columns:repeat('+(ncol>4?3:ncol)+',1fr)">'
   +(hasGr?'<button type="button" class="mtab" role="tab" data-t="gr" aria-selected="'+(tab==='gr')+'">GRAMMATIK</button>':'')
   +'<button type="button" class="mtab" role="tab" data-t="ha" aria-selected="'+(tab==='ha')+'">과제 첨삭</button><button type="button" class="mtab" role="tab" data-t="voka" aria-selected="'+(tab==='voka')+'">VOKA</button><button type="button" class="mtab" role="tab" data-t="res" aria-selected="'+(tab==='res')+'">시험 준비</button>'+(hasTr?'<button type="button" class="mtab" role="tab" data-t="tr" aria-selected="'+(tab==='tr')+'">TRAINING</button>':'')+'<button type="button" class="mtab" role="tab" data-t="ach" aria-selected="false">성취 평가</button></div>';
@@ -1230,6 +1248,7 @@ function viewReport(){
  h+='<div id="pane-tr"'+(tab==='tr'?'':' hidden')+'></div>';
  h+='<p class="foot">여러 사람이 쓰는 기기에서는 다 본 뒤에 로그아웃을 누르십시오.</p>';
  app.innerHTML=h;
+ try{if(DL) DL.bind(d);}catch(e){}
  $('#out').addEventListener('click',leave);
  if($('#bk')) $('#bk').addEventListener('click',backToAdmin);
  if($('#hm')) $('#hm').addEventListener('click',function(){route('hub');});
@@ -1770,6 +1789,8 @@ function showReport(reps,i,fid,nid){
   var u=URL.createObjectURL(new Blob([r.html],{type:'text/html'})); objUrls.push(u); window.open(u,'_blank');
  };
 }
+/* 리포트 내려받기(download.js)가 화면과 같은 기준으로 리포트를 모으도록 목록 함수를 넘깁니다 */
+window.HAData={levelsOf:levelsOf,itemsFor:itemsFor,vokaLevels:vokaLevels,vokaOf:vokaOf,resKinds:resKinds,resOf:resOf,trKinds:trKinds,trOf:trOf};
 function backToAdmin(){
  if(!adminKeep||!session) return;
  objUrls.forEach(function(u){URL.revokeObjectURL(u);}); objUrls=[];
