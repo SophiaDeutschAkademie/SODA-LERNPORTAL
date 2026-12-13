@@ -65,6 +65,7 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
 - **VOKALAB**은 기록을 합치는 규칙이 따로 있어 VOKALAB 안의 코드(`SODA-Lehrwerk/vokalab/index.html`의 `voka-sync-js` 블록)가 서버의 `/sync`로 주고받습니다. 아래 「VOKALAB」.
 - **그 밖의 모든 학습 앱**(LEHRWERK, SODA GRAMMATIK, Zwischen den Zeilen, SODA A2 · B1 · B2, Goethe · telc 모의시험)은 이 저장소의 `sync.js` 하나가 서버의 `/kv`로 주고받습니다. 아래 「다른 학습 앱 (sync.js)」.
 - 두 쪽은 같은 저장 서버와 같은 저장 토큰을 쓰고, 서버의 표는 따로입니다.
+- 학습 포탈 계정이 없는 **Lehrwerk 회원**(SODA-Lehrwerk의 회원 화면 `konto/`)도 같은 코드로 저장합니다. 서버만 회원 서버(Worker `soda-members`)입니다. 아래 「Lehrwerk 회원 로그인」.
 
 ### 저장 서버와 학생 확인
 
@@ -78,6 +79,14 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
   - 로그인한 뒤에 선생님이 학생 파일을 새로 저장해도(리포트 등록 등) 토큰은 그대로 쓰입니다. 토큰이 없으면 VOKALAB이 저장된 로그인의 키로 직접 받고, 그 키로 학생 파일이 열리지 않으면 「학습 포탈에서 로그인」 안내(`?next=/SODA-Lehrwerk/vokalab/&relogin=1`)를 보입니다. 이 링크로 로그인하면 VOKALAB으로 돌아옵니다. VOKALAB에서 온 로그인 화면은 수강생 전용 안내 대신 기록 자동 저장 안내를 보입니다(`VOKA_BACK`).
   - sync.js도 같은 토큰(`soda-portal:sync`)을 씁니다. 토큰이 없거나 끝났으면 저장된 로그인의 키로 직접 받고, 서버가 토큰을 거절하면 한 번 새로 받습니다. 그 키로 학생 파일이 열리지 않으면 포탈의 「학습 저장」 상태 줄과 학습 앱 화면 아래쪽 안내(10분에 한 번)로 다시 로그인하도록 알립니다. 그동안 푼 내용은 그 기기에 남았다가 다시 로그인하면 올라갑니다.
 - **무료 요금제 한도.** Workers는 하루 요청 10만 회, D1은 하루 쓰기 10만 행입니다. VOKALAB은 공부하는 동안 바뀐 기록만 20초에 한 번 정도 보내고, sync.js는 고친 뒤 3초가 지나면(계속 고치는 중이면 20초마다) 바뀐 값만 보내며 화면을 보는 동안 2분마다 확인합니다. 학생 수십 명이 매일 써도 한도 안입니다. 한도를 넘은 날은 서버 저장이 실패하고, 기록은 학생 기기에 남았다가 다음에 저장됩니다.
+
+### Lehrwerk 회원 로그인
+
+- 학습 포탈 로그인(`soda-portal:session`)이 없고 SODA-Lehrwerk 회원 화면(`/SODA-Lehrwerk/konto/`)에서 로그인한 브라우저(localStorage `soda-member:session`, `{v:1, uid, login, tok, at, exp}`)에서는 sync.js와 VOKALAB이 회원 서버(Cloudflare Worker `soda-members`, `https://soda-members.windschlaf.workers.dev`)의 `/kv`·`/sync`로 주고받습니다. 두 로그인이 다 있으면 학습 포탈이 먼저입니다.
+- 회원 서버의 `/kv`·`/sync`는 `sync-server/soda-sync.js`의 코드를 그대로 옮기고 학생 확인만 회원 로그인 토큰으로 바꾼 것입니다(서버 코드는 SODA-Lehrwerk `tools/members-worker/worker.js`). `soda-sync.js`의 `/kv`·`/sync`를 고치면 그쪽도 같이 고칩니다.
+- sync.js: `sess()`가 포탈 로그인이 없으면 회원 로그인을 `{m:1, sid:'m-'+uid, k:tok, tok, …}`로 돌려주고, `/token` 없이 로그인 토큰을 그대로 씁니다. 서버가 401을 주면 「다시 로그인」 상태가 되고, 학습 앱 화면 아래쪽 안내는 「Lehrwerk 회원으로 다시 로그인」으로 나옵니다(회원 화면에서는 띄우지 않음). 기기 주인 표시는 `m-`+회원 번호라서 학생과 회원, 회원과 회원이 바뀌어도 「여러 학생이 한 기기를 쓸 때」와 같이 처리합니다. `SodaSync.status()`의 `mode`는 `portal`·`member`·빈 값입니다. `SodaSync.release()`는 로그인이 없을 때 기기 주인 표시와 올리지 못한 목록을 지웁니다(회원 탈퇴 뒤 회원 화면이 부르고, 이 기기의 학습 내용은 남겨 다음에 로그인하는 사람의 것으로 봅니다). `SodaSync.flushFor()`는 회원 로그인 값을 그대로 받아도 됩니다.
+- 시험할 때는 localhost에서만 `window.SODA_MEMBER_API`로 회원 서버 주소를 바꿀 수 있습니다.
+- 회원 가입·로그인·복구 코드·탈퇴와 회원 서버 설정, 관리자 화면은 SODA-Lehrwerk README 「Lehrwerk 회원」에 있습니다.
 
 ### VOKALAB
 
@@ -105,7 +114,7 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
 
 #### 올리지 않는 값
 
-- 로그인 정보(`soda-portal:*`), sync.js의 기록(`soda-sync:*`), 관리자 토큰(`ha-admin-token`), VOKALAB 기록(`voka-*`, VOKALAB이 따로 주고받음), 기기마다 다른 화면 설정(다크 모드 `soda-theme`, 글씨 크기, 보기 방식, 음성 설정, 교재 페이지 위치 등), SODA-Lehrwerk 목차 공지의 읽음 표시(`soda-lehrwerk:notice`, 학습 포탈 공지처럼 기기마다 따로 셉니다), 저장 시험용 값. 목록은 `sync.js`의 `SKIP_EXACT`, `SKIP_PRE`입니다. 새 앱에 기기마다 달라야 하는 설정이 있으면 여기에 더합니다.
+- 로그인 정보(`soda-portal:*`, Lehrwerk 회원 `soda-member:*`), sync.js의 기록(`soda-sync:*`), 관리자 토큰(`ha-admin-token`), VOKALAB 기록(`voka-*`, VOKALAB이 따로 주고받음), 기기마다 다른 화면 설정(다크 모드 `soda-theme`, 글씨 크기, 보기 방식, 음성 설정, 교재 페이지 위치 등), SODA-Lehrwerk 목차 공지의 읽음 표시(`soda-lehrwerk:notice`, 학습 포탈 공지처럼 기기마다 따로 셉니다), 저장 시험용 값. 목록은 `sync.js`의 `SKIP_EXACT`, `SKIP_PRE`입니다. 새 앱에 기기마다 달라야 하는 설정이 있으면 여기에 더합니다.
 - 값 하나가 1MB(UTF-8)를 넘으면 올리지 않습니다.
 
 #### 넣은 페이지
