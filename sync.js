@@ -192,9 +192,10 @@
     return out;
   }
 
-  /* 바뀐 값 찾기. h: 서버와 맞춰 둔 값의 지문, d: 아직 서버에 올리지 않은 값 {키: [고친 시각, 지문(0이면 지움)]}
+  /* 바뀐 값 찾기. h: 서버와 맞춰 둔 값의 지문, d: 아직 서버에 올리지 않은 값 {키: [고친 시각, 지문(0이면 지움)(, 1: 전부터 있던 값을 서버 값과 합친 것)]}
      고친 시각: 이 창에서 쓴 값은 쓴 시각, 다른 탭·창에서 쓴 값은 알림(storage 이벤트)을 받은 시각, 그 밖에는 발견한 시각.
-     0 = 이 페이지를 열거나 다시 볼 때 서버를 확인하기 전에 이 페이지가 쓴 값(서버의 새 값에 양보), 1 = 이 기능 전부터 이 기기에 있던 값(서버 값과 합침) */
+     0 = 이 페이지를 열거나 다시 볼 때 서버를 확인하기 전에 이 페이지가 쓴 값(서버의 새 값에 양보), 1 = 이 기능 전부터 이 기기에 있던 값(서버 값과 합침)
+     전부터 있던 값과 그것을 합친 값은 올릴 때 o:1을 붙입니다. 지금 공부한 것이 아니라서, 회원 서버가 날짜별 학습 시각에 세지 않습니다 */
   function changedAt(k, t) { return has(pendingT, k) ? pendingT[k] : has(extT, k) ? extT[k] : t; }
   var fullScan = true;
   function scan(save, part) {
@@ -342,7 +343,7 @@
       else if (loc[0] === 1) {
         m = merge(cur, it.v);
         if (m !== it.v) {
-          if (writeLS(k, m)) { if (hv) h[k] = hv; else delete h[k]; d[k] = [t, m === null ? 0 : hash(m)]; if (reads[k]) changed.push(k); }
+          if (writeLS(k, m)) { if (hv) h[k] = hv; else delete h[k]; d[k] = [t, m === null ? 0 : hash(m), 1]; if (reads[k]) changed.push(k); }
           continue;
         }
         win = true;
@@ -373,7 +374,7 @@
       n = v === null ? 0 : utf8len(v);
       if (n > MAXV) { big.push(k); continue; }
       if (cur.length && (size + n > CHUNK || cur.length >= 150)) { out.push(cur); cur = []; size = 0; }
-      cur.push({ k: k, v: v, t: d[k][0] > 1 ? d[k][0] : t, _h: d[k][1] });
+      cur.push({ k: k, v: v, t: d[k][0] > 1 ? d[k][0] : t, _h: d[k][1], o: old(d[k]) });
       size += n + k.length + 40;
     }
     if (cur.length) out.push(cur);
@@ -389,7 +390,9 @@
     }
     jset(KH, h); jset(KD, d);
   }
-  function strip(items) { return items.map(function (it) { return { k: it.k, v: it.v, t: it.t }; }); }
+  function strip(items) { return items.map(function (it) { var o = { k: it.k, v: it.v, t: it.t }; if (it.o) o.o = 1; return o; }); }
+  /* 이 기능 전부터 이 기기에 있던 값(또는 그 값을 서버 값과 합친 것): 지금 공부한 것이 아님 */
+  function old(e) { return e && (e[0] === 1 || e[2] === 1) ? 1 : 0; }
 
   /* ───── 기기의 주인(학생) 바꾸기 ───── */
   var IDB = 'soda-sync';
@@ -608,7 +611,7 @@
       if (v !== null && hash(v) !== d[k][1]) continue;
       n = (v === null ? 0 : v.length) + k.length + 40;
       if (size + n > BEACON) continue;
-      items.push({ k: k, v: v, t: d[k][0] > 1 ? d[k][0] : t }); size += n;
+      items.push(old(d[k]) ? { k: k, v: v, t: d[k][0] > 1 ? d[k][0] : t, o: 1 } : { k: k, v: v, t: d[k][0] > 1 ? d[k][0] : t }); size += n;
     }
     if (items.length) req(s, { since: S.rev || 0, items: items }, true);
   }
