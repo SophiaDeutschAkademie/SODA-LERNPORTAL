@@ -18,6 +18,10 @@
  * - 한 기기를 여러 학생이 쓰면, 다른 학생이 로그인할 때 앞 학생의 내용을 이 기기에서 치우고(서버에 못 올린 내용은 이 기기에 따로 보관)
  *   새 학생의 내용을 받아 옵니다. 이 기능을 처음 쓰는 기기에 전부터 있던 내용은 그 기기에서 처음 로그인한 학생의 것으로 봅니다.
  * - 서버에 연결하지 못해도 앱은 지금처럼 이 기기에 저장합니다. 연결되면 그때 올립니다.
+ * - Lehrwerk 회원(SODA-Lehrwerk/konto/, localStorage 'soda-member:session')으로 로그인한 기기는, 포탈 로그인이 없을 때
+ *   회원 서버(soda-members Worker의 /kv)와 같은 방식으로 주고받습니다. 포탈 로그인이 있으면 포탈이 먼저입니다.
+ *   회원 로그인 토큰은 로그인할 때 받은 것을 그대로 쓰고(새로 받는 길이 없음), 끝났으면 다시 로그인하도록 알립니다.
+ *   이 기기의 주인은 회원이면 'm-'+회원 uid로 적어, 학생과 회원이 한 기기를 번갈아 써도 서로의 내용이 섞이지 않습니다.
  */
 (function () {
   'use strict';
@@ -43,6 +47,10 @@
   var API = 'https://soda-sync.windschlaf.workers.dev';
   if (LOCALHOST && W.SODA_SYNC_API) API = String(W.SODA_SYNC_API).replace(/\/+$/, '');
   var SKEY = 'soda-portal:session', TKEY = 'soda-portal:sync';
+  /* Lehrwerk 회원 로그인(SODA-Lehrwerk/konto/)과 회원 서버 */
+  var MSKEY = 'soda-member:session';
+  var MAPI = 'https://soda-members.windschlaf.workers.dev';
+  if (LOCALHOST && W.SODA_MEMBER_API) MAPI = String(W.SODA_MEMBER_API).replace(/\/+$/, '');
   var KS = 'soda-sync:s', KH = 'soda-sync:h', KD = 'soda-sync:d';
   var MAXV = 1000000;        // 값 하나의 최대 크기(UTF-8). 서버와 같음
   var CHUNK = 250000;        // 요청 하나에 담는 값의 대략적인 크기
@@ -68,7 +76,7 @@
     'soda-kuerze-prefs-v1': 1, 'soda-diktat-hoerprobe': 1, 'skipgc': 1,
     'soda-lehrwerk:notice': 1 /* Lehrwerk 목차 공지의 읽음 표시: 학습 포탈 공지(soda-portal:notice)처럼 기기마다 따로 둡니다 */
   };
-  var SKIP_PRE = ['soda-portal:', 'soda-sync:', 'ha-admin', 'sodabk', 'soda-gk-pos:', 'goatcounter', 'voka-'];
+  var SKIP_PRE = ['soda-portal:', 'soda-member:', 'soda-sync:', 'ha-admin', 'sodabk', 'soda-gk-pos:', 'goatcounter', 'voka-'];
   function syncable(k) {
     if (typeof k !== 'string' || !k || k.length > 400 || SKIP_EXACT[k] === 1) return false;
     for (var i = 0; i < SKIP_PRE.length; i++) if (k.lastIndexOf(SKIP_PRE[i], 0) === 0) return false;
@@ -94,8 +102,13 @@
   /* ───── 포탈 로그인과 이 기기의 동기화 상태 ───── */
   function sess() {
     var s = jget(SKEY);
-    if (!s || s.v !== 1 || !s.sid || !s.k || !(s.exp > now()) || s.t) return null;
-    return s;
+    if (s && s.v === 1 && s.sid && s.k && s.exp > now() && !s.t) return s;
+    return memberSess(jget(MSKEY)); /* 포탈 로그인이 없으면 Lehrwerk 회원 로그인 */
+  }
+  /* 회원 로그인 값을 포탈 로그인과 같은 꼴로: sid는 이 기기 주인 표시('m-'+uid), k는 토큰(바뀌면 새 로그인) */
+  function memberSess(m) {
+    if (!m || m.v !== 1 || typeof m.uid !== 'string' || !/^[0-9a-f]{20}$/.test(m.uid) || typeof m.tok !== 'string' || !m.tok || !(m.exp > now())) return null;
+    return { v: 1, m: 1, sid: 'm-' + m.uid, k: m.tok, tok: m.tok, at: m.at || 0, exp: m.exp, login: m.login || '' };
   }
   function st() { var s = jget(KS); return s && s.v === 1 ? s : { v: 1, owner: null, rev: 0, cur: '' }; }
   function stSave(s) { jset(KS, s); }
@@ -227,20 +240,22 @@
   }
 
   /* ───── 서버 ───── */
-  function call(path, body, keepalive) {
+  function call(path, body, keepalive, base) {
     var ctl = W.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
     var opt = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body), credentials: 'omit', cache: 'no-store' };
     if (keepalive) opt.keepalive = true;
     if (ctl) opt.signal = ctl.signal;
-    return fetch(API + path, opt).then(function (r) {
+    return fetch((base || API) + path, opt).then(function (r) {
       clearTimeout(to);
       return r.json().then(function (j) { j = j || {}; j._s = r.status; if (!j.code) j.code = j.error || ''; return j; }, function () { return { ok: false, code: 'http', _s: r.status }; });
     }, function () { clearTimeout(to); return { ok: false, code: 'net', _s: 0 }; });
   }
   /* 저장 토큰: 포탈이 로그인할 때 받아 둔 것을 쓰고, 없거나 끝났으면 포탈 로그인 키(k)로 서버의 /token에서 새로 받습니다 */
-  function tokOf(s) { var c = jget(TKEY); return c && c.v === 1 && c.sid === s.sid && c.tok && c.exp > now() + 60000 ? c.tok : ''; }
+  function tokOf(s) { if (s.m) return s.tok; var c = jget(TKEY); return c && c.v === 1 && c.sid === s.sid && c.tok && c.exp > now() + 60000 ? c.tok : ''; }
   var tokP = null, tokFor = '', tokWait = null;
   function getTok(s, force) {
+    /* 회원 로그인 토큰은 다시 받을 수 없습니다. 서버가 받지 않으면(401) 다시 로그인해야 합니다 */
+    if (s.m) return Promise.resolve(force ? { fail: { ok: false, code: 'token', _s: 401 } } : { tok: s.tok });
     var t = force ? '' : tokOf(s);
     if (t) return Promise.resolve({ tok: t });
     if (!force && tokWait) { /* 포탈이 로그인하면서 토큰을 받고 있으면 그것을 기다립니다 */
@@ -265,7 +280,7 @@
     function send(tk) {
       var b = { tok: tk, now: now() }, k;
       for (k in body) if (has(body, k)) b[k] = body[k];
-      return call('/kv', b, keepalive);
+      return call('/kv', b, keepalive, s.m ? MAPI : API);
     }
     if (keepalive) { var t = tokOf(s); return t ? send(t) : Promise.resolve({ ok: false, code: 'token', _s: 0 }); }
     return getTok(s).then(function (g) {
@@ -499,12 +514,13 @@
   var authTold = false;
   /* 로그인 확인에 실패해 서버에 올리지 못하는 동안, 학습 앱 화면에서 10분에 한 번 알립니다 */
   function authHint() {
-    if (authTold || location.pathname.indexOf('/SODA-LERNPORTAL/') >= 0) return;
+    var s = sess(), mem = !!(s && s.m);
+    if (authTold || location.pathname.indexOf(mem ? '/konto/' : '/SODA-LERNPORTAL/') >= 0) return;
     authTold = true;
     var told = 0; try { told = +W.sessionStorage.getItem('soda-sync:told') || 0; } catch (e) {}
     if (now() - told < 600000) return;
     try { W.sessionStorage.setItem('soda-sync:told', String(now())); } catch (e) {}
-    toast('다른 기기와 이어 풀려면 학습 포탈에 다시 로그인해 주십시오.');
+    toast(mem ? '다른 기기와 이어 하려면 Lehrwerk 회원으로 다시 로그인해 주십시오.' : '다른 기기와 이어 풀려면 학습 포탈에 다시 로그인해 주십시오.');
   }
   function run(s, why) {
     var S = st();
@@ -672,7 +688,7 @@
     if (e.storageArea && e.storageArea !== LS) return;
     var k = e.key;
     if (k === null) { schedule(500); return; }
-    if (k === SKEY) { onSess(); return; }
+    if (k === SKEY || k === MSKEY) { onSess(); return; }
     if (k === KS) { var S = st(); if (ownerAtStart && S.owner && S.owner !== ownerAtStart) { ownerAtStart = S.owner; ownerChangedUnder(); } return; }
     if (!syncable(k)) return;
     touched[k] = 1;
@@ -737,12 +753,13 @@
   /* ───── 포탈에서 쓰는 기능 ───── */
   function status() {
     var S = st(), s = sess(), d = jget(KD) || {};
-    return { on: !!s, owner: S.owner || '', at: S.at || 0, pending: Object.keys(d).length, err: S.err || '', auth: !!(s && S.auth === loginTag(s)), busy: busy, big: (S.big || []).length };
+    return { on: !!s, mode: s ? (s.m ? 'member' : 'portal') : '', owner: S.owner || '', at: S.at || 0, pending: Object.keys(d).length, err: S.err || '', auth: !!(s && S.auth === loginTag(s)), busy: busy, big: (S.big || []).length };
   }
   function within(p, ms) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(false); }, ms); })]); }
   W.SodaSync = {
-    version: 1,
+    version: 2,
     api: API,
+    memberApi: MAPI,
     status: status,
     /* 포탈이 새 로그인을 저장한 뒤 부릅니다: 이 기기의 주인을 맞추고 서버의 내용을 받아 온 뒤 남은 내용을 올립니다.
        tk: 포탈이 저장 토큰을 받는 중이면 그 Promise(따로 다시 받지 않도록) */
@@ -769,10 +786,19 @@
     },
     /* 다른 학생이 이 기기에서 로그인하기 직전에, 앞 학생의 로그인으로 남은 내용을 올립니다 */
     flushFor: function (prev, ms) {
+      if (prev && prev.uid && !prev.sid) prev = memberSess(prev); /* Lehrwerk 회원 로그인 값을 그대로 넘긴 경우 */
       if (!prev || prev.t || !prev.sid || !prev.k) return Promise.resolve(false);
       var S = st(); if (S.owner !== prev.sid || S.auth === loginTag(prev)) return Promise.resolve(false);
       if (!Object.keys(scan()).length) return Promise.resolve(true);
       return within(withLock(function () { pulledOnce = false; return run(prev, 'force'); }), ms || 4000);
+    },
+    /* 이 기기의 주인 표시를 지웁니다(Lehrwerk 회원 탈퇴 뒤). 이 기기의 학습 내용은 그대로 두고, 다음에 로그인하는 사람의 것으로 봅니다 */
+    release: function () {
+      if (sess()) return false;
+      stSave({ v: 1, owner: null, rev: 0, cur: '' }); jset(KH, {}); jset(KD, {});
+      startedFor = ''; ownerAtStart = ''; pulledOnce = false;
+      emit();
+      return true;
     },
     _install: install,
     /* 이 스크립트가 지켜보지 않는 읽기(다른 저장 보조 스크립트가 내부 점검에 씀) */
