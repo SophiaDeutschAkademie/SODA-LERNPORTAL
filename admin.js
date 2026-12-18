@@ -214,6 +214,8 @@ var CSS='.wrap.wide{max-width:1280px}.at td:first-child{white-space:nowrap}.at a
 +'.algrid li.big a{background:var(--acc);border-color:var(--acc);color:#fff}.algrid li.big a small,.algrid li.big a .gar{color:#dfe3ec}'
 +'.algrid li.big a:hover,.algrid li.big a:focus-visible{background:#3B4863;border-color:#3B4863}'
 +'.alpw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px;font-size:13px;color:var(--mute)}.alpw b{color:var(--ink);font-weight:600}#almsg:empty{display:none}'
++'.alh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:14px 0 8px;font-size:15px;color:var(--mute);font-weight:600}.alh small{font-size:12.5px;font-weight:500}'
++'.algrid .tg{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--accbg);color:var(--acc);font-size:11px;font-weight:700;line-height:1.7;vertical-align:1px;white-space:nowrap}'
 +'.algrid .off{border-style:dashed;background:transparent;color:var(--mute)}@media(max-width:820px){.algrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.algrid small{display:none}.algrid a,.algrid .off{min-height:44px;padding:8px 10px}.algrid b{font-size:13.5px}}'
 +'.thr{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute)}.thr input{width:60px;border:1.5px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:14px}'
 /* 공지사항 관리 창 */
@@ -274,7 +276,7 @@ var AR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=
 var CH={a2:'A2',b1:'B1',b2:'B2',c1:'C1'};
 function chOf(lv){var c=(A&&A.chapters&&A.chapters[lv])||{};return c;}
 function linkSub(x){
- if(CH[x.k]){var n=Object.keys(chOf(CH[x.k])).length;return n?'챕터 비밀번호 '+n+'개 자동 입력':'챕터 비밀번호 미등록';}
+ if(CH[x.k]){var n=Object.keys(chOf(CH[x.k])).length;return '학생용 · '+(n?'비밀번호 '+n+'개 자동 입력':'챕터 비밀번호 미등록');}
  return x.d;
 }
 function linkItem(x){
@@ -285,10 +287,23 @@ function linkItem(x){
 function chSummary(){
  return ['A2','B1','B2','C1'].map(function(l){var n=Object.keys(chOf(l)).length;return n?l+' '+n+'개':'';}).filter(Boolean).join(' · ')||'아직 없음';
 }
+/* 선생님용 Arbeitsblatt: SODA A2 · B1 · B2 · C1을 「정답」 버튼과 「정답 보기」가 있는 화면으로 엽니다(주소에 ?lehrer=1).
+   위의 SODA A2 등 버튼과 학생 화면의 링크는 학생용입니다: 정답 대신 문항마다 답 쓰는 칸이 있습니다.
+   챕터 앱은 이 브라우저의 선생님 통과 로그인으로 선생님용 확인 파일이 열릴 때만 정답을 보여 주므로, 열기 전에 통과 로그인을 남깁니다 */
+function teacherUrl(u){var i=u.indexOf('#');return i<0?u+'?lehrer=1':u.slice(0,i)+'?lehrer=1'+u.slice(i);}
+function teacherList(){return (H().learn||[]).filter(function(x){return CH[x.k];});}
+function teacherItem(x){
+ if(x.probe&&probed[x.k]!==true) return '<div class="off"><span><b>'+esc(x.t)+'<span class="tg">선생님용</span></b><small>준비 중입니다</small></span></div>';
+ var n=Object.keys(chOf(CH[x.k])).length, sub='정답 보기'+(n?' · 비밀번호 '+n+'개 자동 입력':' · 챕터 비밀번호 미등록');
+ return '<a href="'+esc(teacherUrl(x.u))+'" target="_blank" rel="noopener" data-tk="'+esc(x.k)+'" title="'+esc(sub)+'"><span><b>'+esc(x.t)+'<span class="tg">선생님용</span></b><small>'+esc(sub)+'</small></span><span class="gar">'+AR+'</span></a>';
+}
 function linksHtml(){
  var L=H().learn||[]; if(!L.length) return '';
+ var T=teacherList();
  return '<section class="alinks" aria-label="수업 바로가기"><h2>수업 바로가기</h2><ul class="algrid" id="algrid">'
   +L.map(function(x){return '<li id="al-'+x.k+'"'+(x.big?' class="big"':'')+'>'+linkItem(x)+'</li>';}).join('')+'</ul>'
+  +(T.length?'<h3 class="alh">Arbeitsblatt 선생님용 <small>정답 버튼과 「정답 보기」가 있는 화면입니다. 위의 버튼과 학생 화면은 학생용으로, 정답 대신 답 쓰는 칸이 있습니다.</small></h3>'
+   +'<ul class="algrid" id="altgrid">'+T.map(function(x){return '<li id="alt-'+x.k+'">'+teacherItem(x)+'</li>';}).join('')+'</ul>':'')
   +'<div class="alpw"><span>등록된 챕터 비밀번호: <b id="alpwn">'+esc(chSummary())+'</b></span>'
   +'<button type="button" class="btn sm" id="alpwb">챕터 비밀번호 파일 등록</button><input type="file" id="alpwf" accept=".html,.htm,.txt" multiple hidden></div>'
   +'<div class="msg" id="almsg" role="status"></div></section>';
@@ -296,16 +311,22 @@ function linksHtml(){
 function lsay(msg,err){var m=$('#almsg');if(m){m.className='msg'+(err?' err':'');m.textContent=msg||'';}}
 function refreshLinks(){
  (H().learn||[]).forEach(function(x){var li=$('#al-'+x.k);if(li)li.innerHTML=linkItem(x);});
+ teacherList().forEach(function(x){var li=$('#alt-'+x.k);if(li)li.innerHTML=teacherItem(x);});
  var n=$('#alpwn'); if(n) n.textContent=chSummary();
 }
 
 /* SODA A2 · B1 · B2: 챕터 앱은 같은 사이트의 sessionStorage 'pw'+챕터 번호(예: pw01)에 맞는 비밀번호가 있으면 입력 없이 엽니다.
    새 탭을 열면서 그 탭의 sessionStorage에 비밀번호를 넣습니다. 이 탭에는 남기지 않습니다. 학생 화면의 링크는 바뀌지 않습니다 */
 function putPw(st,pw,on){Object.keys(pw).forEach(function(no){try{if(on)st.setItem('pw'+no,pw[no]);else st.removeItem('pw'+no);}catch(e){}});}
-function openWithPw(url,pw){
- putPw(sessionStorage,pw,true); /* 새 탭은 여는 순간 이 탭의 sessionStorage를 복사합니다 */
- var w=null; try{w=window.open(url,'_blank');}catch(e){w=null;}
- putPw(sessionStorage,pw,false);
+function openWithPw(url,pw,w0){
+ var w=null;
+ if(w0&&!w0.closed){ /* 저장소에 올리는 동안 먼저 열어 둔 빈 탭: 그 탭에 비밀번호를 넣고 주소를 바꿉니다 */
+  w=w0; try{putPw(w.sessionStorage,pw,true);}catch(e){} try{w.location.replace(url);}catch(e){}
+ }else{
+  putPw(sessionStorage,pw,true); /* 새 탭은 여는 순간 이 탭의 sessionStorage를 복사합니다 */
+  try{w=window.open(url,'_blank');}catch(e){w=null;}
+  putPw(sessionStorage,pw,false);
+ }
  if(!w){lsay('새 탭이 막혔습니다. 브라우저 주소창 오른쪽의 팝업 차단 표시에서 이 사이트를 허용한 뒤 다시 누르십시오.',true);return;}
  var path=new URL(url,location.href).pathname, n=0;
  (function fill(){ /* 복사가 안 되는 브라우저를 위해 새 탭이 열린 뒤 한 번 더 넣습니다 */
@@ -357,6 +378,26 @@ async function openGrammatik(url){
   if(w&&!w.closed){w.opener=null;w.location.replace(url);} else window.open(url,'_blank','noopener');
  }catch(e){if(w&&!w.closed)w.close();lsay(msgOf(e),true);}
  finally{busy(false);}
+}
+async function openKursTeacher(url,lv){
+ var pw=chOf(lv);
+ if(A.teacher&&H().teacherSess(A.teacher,true)){openWithPw(url,pw);return;}
+ if(!token){lsay('처음 한 번은 선생님용 확인 파일을 만들어야 합니다. 아래 "학생 관리"에서 GitHub 토큰을 입력한 뒤 다시 누르십시오.',true);return;}
+ if(working) return;
+ var w=window.open('about:blank','_blank'); /* 저장소에 올리는 동안 팝업 차단을 피하려고 탭을 먼저 엽니다 */
+ busy(true);
+ try{
+  var t=await makeTeacher();
+  H().teacherSess(t,true);
+  lsay('');
+  openWithPw(url,pw,w);
+ }catch(e){if(w&&!w.closed)w.close();lsay(msgOf(e),true);}
+ finally{busy(false);}
+}
+function onTeacherLinks(e){
+ var a=e.target.closest('a[data-tk]'); if(!a||!CH[a.dataset.tk]) return;
+ e.preventDefault();
+ openKursTeacher(a.href,CH[a.dataset.tk]);
 }
 function onLinks(e){
  var a=e.target.closest('a[data-k]'); if(!a) return;
@@ -415,6 +456,7 @@ function probeLinks(){
   if(!x.probe||probed[x.k]!=null) return;
   fetch(x.probe,{method:'HEAD',cache:'no-store'}).then(function(r){
    probed[x.k]=r.ok; var li=$('#al-'+x.k); if(r.ok&&li) li.innerHTML=linkItem(x);
+   var lt=$('#alt-'+x.k); if(r.ok&&lt&&CH[x.k]) lt.innerHTML=teacherItem(x);
   }).catch(function(){});
  });
 }
@@ -623,6 +665,7 @@ function open(o){
  });
  tokenNote(); probeLinks();
  $('#algrid').addEventListener('click',onLinks);
+ if($('#altgrid')) $('#altgrid').addEventListener('click',onTeacherLinks);
  $('#alpwb').addEventListener('click',function(){if(!working)$('#alpwf').click();});
  $('#alpwf').addEventListener('change',function(){var f=this.files;savePwFiles(Array.prototype.slice.call(f||[])).then(function(){$('#alpwf').value='';});});
  window.scrollTo(0,0);
