@@ -67,6 +67,7 @@ function today0(){var t=new Date();return new Date(t.getFullYear(),t.getMonth(),
 function daysAgo(d){return Math.max(0,Math.round((today0()-d)/86400000));}
 function fmtD(d){return (d.getFullYear()===today0().getFullYear()?'':d.getFullYear()+'.')+(d.getMonth()+1)+'.'+d.getDate();}
 function agoText(n){return n===0?'오늘':n+'일 전';}
+function agoNb(n){return agoText(n).replace(/ /g,'\u00a0');} /* 상태 칸에서 「2일 전」이 줄바꿈으로 갈라지지 않게 */
 
 /* GitHub API */
 async function gh(path,opt){
@@ -158,14 +159,20 @@ function summarize(b){
  o.last=[o.ha.last,o.vk.last,o.gm.last,lastOf(zx.concat(zr))].reduce(function(m,d){return d&&(!m||d>m)?d:m;},null);
  return o;
 }
+function techOf(x){ /* 학생 파일을 읽지 못한 까닭(읽는 중이거나 읽었으면 빈 값) */
+ if(!x||x.state==='load'||x.state==='ok') return '';
+ return {nopw:'비밀번호 필요',missing:'파일 없음',badpw:'비밀번호 불일치'}[x.state]||'불러오기 실패';
+}
+/* 휴강: 명단의 hold(휴강 시작일)가 있으면 휴강 중입니다. 휴강 중인 학생은 VOKA 경과 알림과 다른 분류에서 빠지고 따로 모입니다.
+   휴강을 풀면 back(복귀일)이 남고, 복귀일 뒤에 낸 VOKA가 없으면 경과일을 복귀일부터 셉니다(복귀하자마자 빨간색이 되지 않게).
+   휴강을 정한 날 바로 풀면 잘못 누른 것으로 보고 back을 남기지 않습니다(toggleHold) */
+function vkBase(s,vl){var bk=parseD(s.back); return (vl&&bk&&bk>vl)?bk:vl;}
 function cls(s){
- var x=st[s.fid]||{state:'load'};
+ var x=st[s.fid]||{state:'load'}, t=techOf(x);
+ if(s.hold) return {k:'hold',label:'휴강 중',rank:4,n:0,why:t};
  if(x.state==='load') return {k:'load',label:'불러오는 중',rank:5,n:0};
- if(x.state==='nopw') return {k:'warn',label:'비밀번호 필요',rank:1,n:0};
- if(x.state==='missing') return {k:'warn',label:'파일 없음',rank:1,n:0};
- if(x.state==='badpw') return {k:'warn',label:'비밀번호 불일치',rank:1,n:0};
- if(x.state!=='ok') return {k:'warn',label:'불러오기 실패',rank:1,n:0};
- var m=x.sum, vl=m.vk&&m.vk.last, n=vl?daysAgo(vl):0; /* 경과일은 VOKA 제출일만 기준으로 셉니다. VOKA 제출이 없으면 날짜를 셀 수 없으므로 빨간색으로 표시하지 않습니다 */
+ if(t) return {k:'warn',label:t,rank:1,n:0};
+ var m=x.sum, vl=m.vk&&m.vk.last, base=vkBase(s,vl), n=base?daysAgo(base):0; /* 경과일은 VOKA 제출일만 기준으로 셉니다. VOKA 제출이 없으면 날짜를 셀 수 없으므로 빨간색으로 표시하지 않습니다 */
  if(vl) return n>=thr?{k:'late',label:n+'일 경과',rank:0,n:n}:{k:'ok',label:'정상',rank:3,n:n};
  return {k:'norec',label:'VOKA 제출 없음',rank:2,n:0};
 }
@@ -193,7 +200,7 @@ var CSS='.wrap.wide{max-width:1280px}.at td:first-child{white-space:nowrap}.at a
 +'.badge.ok{background:#e4f0e8;color:#2f6a4c}.badge.late{background:var(--bad);color:#fff}'
 +'.badge.norec,.badge.load{background:#efece4;color:#6b665f}.badge.warn{background:#f4ead2;color:#7d5f1b}'
 +'.badge.gr{background:#e3ecf5;color:#2e5f8a;font-weight:600}'
-+'.mgb{display:flex;flex-wrap:wrap;gap:8px 20px}.lvs.exs{display:block;margin-top:5px}'
++'.mgb{display:flex;flex-wrap:nowrap;gap:6px}.mgb [data-a="del"]{margin-left:8px}.lvs.exs{display:block;margin-top:5px}'
 +'.btn.sm{padding:4px 10px;font-size:13px}.btn.dng{border-color:#c9a09b;color:var(--bad)}.btn.dng:hover{background:#f6e6e3}'
 +'.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.03em;overflow-wrap:anywhere}'
 +'.lnk{display:flex;gap:6px;margin-top:6px}.lnk input{width:150px;min-width:0;border:1.5px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit;font-size:13px}'
@@ -218,6 +225,12 @@ var CSS='.wrap.wide{max-width:1280px}.at td:first-child{white-space:nowrap}.at a
 +'.algrid .tg{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--accbg);color:var(--acc);font-size:11px;font-weight:700;line-height:1.7;vertical-align:1px;white-space:nowrap}'
 +'.algrid .off{border-style:dashed;background:transparent;color:var(--mute)}@media(max-width:820px){.algrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.algrid small{display:none}.algrid a,.algrid .off{min-height:44px;padding:8px 10px}.algrid b{font-size:13.5px}}'
 +'.thr{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute)}.thr input{width:60px;border:1.5px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:14px}'
+/* 휴강: 표 아래쪽 「휴강 중」 묶음, 상태 배지, 관리 칸의 「휴강중」 버튼(누를 때마다 켜고 끔) */
++'.at tr.hold td{background:#f5f6f9}.at tr.hold small.since{color:#4b5675}'
++'.at tr.grp td{background:#eceff5;color:#3f4a63;font-size:13.5px;font-weight:700;padding:7px 10px}.at tr.grp small{display:inline;margin-left:4px;font-size:12.5px;font-weight:500;color:var(--mute)}'
++'.badge.hold{background:#e3e7ef;color:#3f4a63}.acell.hold b{color:#4b5675}'
++'.btn.hb{display:inline-flex;align-items:center;gap:5px;border-color:#c5cbd8;color:#3f4a63}.btn.hb:hover{background:#eef0f5}.btn.hb svg{width:14px;height:14px;flex:none}'
++'.btn.hb.on{background:#4b5675;border-color:#4b5675;color:#fff}.btn.hb.on:hover{background:#3f4a63}'
 /* 공지사항 관리 창 */
 +'.nt-an{margin:0 0 12px;font-size:13px;line-height:1.65}.nt-an b{color:var(--ink)}'
 +'.nt-new{display:block;width:100%;margin:0 0 4px;padding:11px}'
@@ -700,12 +713,13 @@ function clearToken(){
 }
 
 function summaryHtml(){
- var c={all:A.students.length,late:0,norec:0,warn:0,ok:0};
- A.students.forEach(function(s){var q=cls(s);if(q.k==='late')c.late++;if(q.k==='norec'||q.norec)c.norec++;if(q.k==='warn')c.warn++;if(q.k==='ok')c.ok++;});
+ var c={all:A.students.length,late:0,norec:0,warn:0,ok:0,hold:0};
+ A.students.forEach(function(s){var q=cls(s);if(q.k==='late')c.late++;if(q.k==='norec'||q.norec)c.norec++;if(q.k==='warn')c.warn++;if(q.k==='ok')c.ok++;if(q.k==='hold')c.hold++;});
  return {c:c,html:'<div class="acell"><b>'+c.all+'</b><span>전체 학생</span></div>'
   +'<div class="acell late"><b>'+c.late+'</b><span>VOKA '+thr+'일 이상 지남</span></div>'
   +'<div class="acell"><b>'+c.norec+'</b><span>VOKA 제출 없음</span></div>'
-  +'<div class="acell warn"><b>'+c.warn+'</b><span>확인 필요</span></div>'};
+  +'<div class="acell warn"><b>'+c.warn+'</b><span>확인 필요</span></div>'
+  +'<div class="acell hold"><b>'+c.hold+'</b><span>휴강 중</span></div>'};
 }
 /* 마지막 로그인 · 마지막 말하기: 말하기 서버(/portal/status)에서 받습니다. 관리자 파일의 키로 관리자임을 확인합니다.
    로그인은 학습 포탈에 로그인하거나, 저장된 로그인으로 포탈을 열거나, 열어 둔 포탈 화면으로 돌아온 시각(같은 기기에서 30분에 한 번 기록, index.html의 portalSeen)입니다.
@@ -745,10 +759,12 @@ function presCells(s,m){
  else b=whenHtml(sp.last).replace('</small>',' · 총 '+sp.n+'회</small>')+'<small class="exl">'+esc(exLabel(sp.exam,sp.teil))+'</small>';
  return '<td class="pres">'+a+'</td><td class="pres">'+b+'</td>';
 }
+var HB_OFF='<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+ HB_ON='<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 8.1l2 2 3.7-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function rowHtml(s){
  var x=st[s.fid]||{state:'load'}, c=cls(s), m=x.state==='ok'?x.sum:null;
  var name=m?m.name:s.name, lvl=m?m.level:s.level;
- var h='<tr class="'+(c.k==='late'?'late':'')+'" data-f="'+esc(s.fid)+'">';
+ var h='<tr class="'+(c.k==='late'?'late':c.k==='hold'?'hold':'')+'" data-f="'+esc(s.fid)+'">';
  h+='<td>'+(x.state==='ok'?'<a href="#" class="nm" data-a="view">'+esc(name)+'</a>':'<b>'+esc(name)+'</b>')+(s.id&&s.id!==name?'<small>아이디 '+esc(s.id)+'</small>':'')+'</td>';
  var lopts=LEVELS.slice(); if(lvl&&lopts.indexOf(lvl)<0) lopts.unshift(lvl); if(!lvl) lopts.unshift('-');
  h+='<td><select class="lvs" aria-label="'+esc(name)+' 레벨">'+lopts.map(function(l){return '<option'+(l===(lvl||'-')?' selected':'')+'>'+esc(l)+'</option>';}).join('')+'</select>'+(isZ(lvl)?'<select class="lvs exs" aria-label="'+esc(name)+' 시험 종류"><option value="">시험 종류 -</option>'+EXAMS.map(function(x){return '<option'+(x===((m&&m.exam)||s.exam||'')?' selected':'')+'>'+x+'</option>';}).join('')+'</select>':'')+(m&&m.gr&&lvl!=='GRAMMATIK'?'<small>GRAMMATIK 탭 있음</small>':'')+'</td>';
@@ -757,10 +773,15 @@ function rowHtml(s){
   h+='<td>'+(q&&q.last?fmtD(q.last)+'<small>'+q.n+'개</small>':'-')+'</td>';
  });
  h+=presCells(s,m);
- var sub2='';
- if(m&&m.vk&&m.vk.last) sub2='<small class="ago">마지막 VOKA 제출 '+fmtD(m.vk.last)+' · '+agoText(daysAgo(m.vk.last))+'</small>';
+ var sub2='', hs=parseD(s.hold), bk=parseD(s.back);
+ if(c.k==='hold') sub2=(hs?'<small class="since">휴강 시작 '+fmtD(hs)+' · '+agoNb(daysAgo(hs))+'</small>':'')+(c.why?'<small>'+esc(c.why)+'</small>':'');
+ else if(m&&m.vk&&m.vk.last){
+  sub2='<small class="ago">마지막 VOKA 제출 '+fmtD(m.vk.last)+' · '+agoNb(daysAgo(m.vk.last))+'</small>';
+  if(bk&&bk>m.vk.last) sub2+='<small>휴강 복귀 '+fmtD(bk)+' · 경과일은 복귀일부터</small>';
+ }
  h+='<td><span class="badge '+c.k+'">'+esc(c.label)+'</span>'+sub2+'</td>';
  var mg='<div class="mgb">';
+ mg+='<button type="button" class="btn sm hb'+(s.hold?' on':'')+'" data-a="hold" aria-pressed="'+(s.hold?'true':'false')+'" title="'+(s.hold?'누르면 휴강을 해제합니다':'누르면 휴강 중으로 분류합니다')+'">'+(s.hold?HB_ON:HB_OFF)+'휴강중</button>';
  if(s.password) mg+='<button type="button" class="btn sm" data-a="pw">'+(shown[s.fid]?'숨기기':'비밀번호')+'</button>';
  mg+='<button type="button" class="btn sm dng" data-a="del">삭제</button></div>';
  if(shown[s.fid]&&s.password) mg+='<small class="mono">'+esc(s.password)+'</small>';
@@ -771,7 +792,7 @@ function renderTable(){
  if(!A||!$('#atb')) return;
  var keep={}; document.querySelectorAll('#atb tr[data-f] .rp').forEach(function(i){if(i.value)keep[i.closest('tr').dataset.f]=i.value;});
  var sm=summaryHtml(); $('#asum').innerHTML=sm.html;
- var F=[['all','전체',sm.c.all],['late','VOKA '+thr+'일 이상 지남',sm.c.late],['norec','VOKA 제출 없음',sm.c.norec],['ok','정상',sm.c.ok],['warn','확인 필요',sm.c.warn]];
+ var F=[['all','전체',sm.c.all],['late','VOKA '+thr+'일 이상 지남',sm.c.late],['norec','VOKA 제출 없음',sm.c.norec],['ok','정상',sm.c.ok],['warn','확인 필요',sm.c.warn],['hold','휴강 중',sm.c.hold]];
  $('#aflt').innerHTML=F.map(function(f){return '<button type="button" class="tab" role="tab" data-k="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+' '+f[2]+'</button>';}).join('');
  var rows=A.students.map(function(s){return {s:s,c:cls(s)};}).filter(function(r){return inFilter(r.c,flt);});
  var KO=new Intl.Collator('ko');
@@ -779,10 +800,14 @@ function renderTable(){
  function lvOf(r){var x=st[r.s.fid]; return (x&&x.state==='ok'&&x.sum&&x.sum.level)?x.sum.level:r.s.level;}
  function lvRank(r){var i=LORD.indexOf(lvOf(r)); return i<0?LORD.length:i;}
  function nmOf(r){var x=st[r.s.fid]; return String((x&&x.state==='ok'&&x.sum&&x.sum.name)?x.sum.name:(r.s.name||''));}
- rows.sort(function(p,q){return (lvRank(p)-lvRank(q))||KO.compare(nmOf(p),nmOf(q));});
+ function hd(r){return r.c.k==='hold'?1:0;} /* 휴강 중인 학생은 표 아래쪽에 따로 모읍니다 */
+ rows.sort(function(p,q){return (hd(p)-hd(q))||(lvRank(p)-lvRank(q))||KO.compare(nmOf(p),nmOf(q));});
  if(!A.students.length) $('#atb').innerHTML='<div class="empty">명단에 학생이 없습니다. 아래에서 학생을 추가하거나 기존 학생을 연결하십시오.</div>';
- else if(!rows.length) $('#atb').innerHTML='<div class="empty">이 보기에 해당하는 학생이 없습니다.</div>';
- else $('#atb').innerHTML='<table class="at"><thead><tr><th>이름</th><th>레벨·반</th><th>과제 첨삭<small>제출일</small></th><th>VOKA<small>제출일</small></th><th>GRAMMATIK<small>제출일</small></th><th>시험 준비<small>등록일</small></th><th>TRAINING<small>등록일</small></th><th>마지막 로그인<small>학습 포탈</small></th><th>마지막 말하기<small>Sprechen 연습</small></th><th>상태</th><th>관리</th></tr></thead><tbody>'+rows.map(function(r){return rowHtml(r.s);}).join('')+'</tbody></table>';
+ else if(!rows.length) $('#atb').innerHTML='<div class="empty">'+(flt==='hold'?'휴강 중인 학생이 없습니다. 학생 줄 「관리」 칸의 「휴강중」 버튼으로 분류합니다.':'이 보기에 해당하는 학생이 없습니다.')+'</div>';
+ else $('#atb').innerHTML='<table class="at"><thead><tr><th>이름</th><th>레벨·반</th><th>과제 첨삭<small>제출일</small></th><th>VOKA<small>제출일</small></th><th>GRAMMATIK<small>제출일</small></th><th>시험 준비<small>등록일</small></th><th>TRAINING<small>등록일</small></th><th>마지막 로그인<small>학습 포탈</small></th><th>마지막 말하기<small>Sprechen 연습</small></th><th>상태</th><th>관리</th></tr></thead><tbody>'+rows.map(function(r,i){
+  var g=(flt!=='hold'&&hd(r)&&(i===0||!hd(rows[i-1])))?'<tr class="grp"><td colspan="11">휴강 중 '+sm.c.hold+'명 <small>VOKA 경과 알림에서 빠집니다. 「휴강중」 버튼을 한 번 더 누르면 해제합니다.</small></td></tr>':'';
+  return g+rowHtml(r.s);
+ }).join('')+'</tbody></table>';
  Object.keys(keep).forEach(function(f){var i=document.querySelector('#atb tr[data-f="'+f+'"] .rp');if(i)i.value=keep[f];});
  var n=[];
  if(lastErr) n.push('불러오기 오류: '+lastErr);
@@ -797,6 +822,7 @@ function onTable(e){
  var tr=b.closest('tr'), fid=tr&&tr.dataset.f, s=A.students.filter(function(x){return x.fid===fid;})[0]; if(!s) return;
  var a=b.dataset.a;
  if(a==='pw'){shown[fid]=!shown[fid];renderTable();}
+ else if(a==='hold') toggleHold(s);
  else if(a==='del') removeStudent(s);
  else if(a==='link') linkStudent(s.id,tr.querySelector('.rp').value);
  else if(a==='view'){e.preventDefault();viewStudent(s);}
@@ -1009,6 +1035,30 @@ async function changeExam(s,ex){
   await commitChanges(changes,'데이터 갱신');
   A=fresh; if(b) st[s.fid]={state:'ok',sum:summarize(b)};
   say(nm+' 학생의 시험 종류를 '+(ex||'미정')+'(으)로 바꿨습니다. 반영까지 1~2분 걸립니다.');
+ }catch(e){say(msgOf(e),true);}
+ finally{busy(false);renderTable();}
+}
+/* 휴강: 관리자 파일의 명단에만 적습니다(hold 휴강 시작일, 풀면 back 복귀일). 학생 파일은 바꾸지 않으므로 학생의 로그인과 화면은 그대로입니다 */
+async function toggleHold(s){
+ if(working) return;
+ if(!needToken()){renderTable();return;}
+ var on=!s.hold; /* 누른 버튼이 보여 준 상태의 반대로 바꿉니다 */
+ busy(true);
+ try{
+  say('저장소 상태를 확인하고 있습니다.');
+  var fresh=await adminFresh(); mergePending(fresh);
+  var cur=fresh.students.filter(function(x){return x.fid===s.fid;})[0];
+  if(!cur) throw new Error('명단에서 이미 빠져 있습니다. 새로 불러오기를 눌러 확인하십시오.');
+  var nm=(st[s.fid]&&st[s.fid].sum&&st[s.fid].sum.name)||cur.name, d=ymd(new Date()), chg=false, same=false;
+  if(on&&!cur.hold){cur.hold=d; chg=true;}
+  else if(!on&&cur.hold){ /* 휴강을 정한 날 바로 풀면 잘못 누른 것으로 보고 복귀일을 남기지 않습니다(휴강 전 상태 그대로) */
+   same=String(cur.hold)>=d; if(!same) cur.back=d;
+   delete cur.hold; chg=true;
+  }
+  var save=chg||Object.keys(pending).length>0; /* 다른 기기에서 이미 같은 상태로 바꿨으면 올리지 않습니다 */
+  if(save) await commitChanges([{path:'data/'+S.sid+'.bin',bytes:await encryptBundle(withPad(fresh),S.pw,S.sid)}],'데이터 갱신');
+  A=fresh; if(save) pending={};
+  say(!chg?nm+' 학생은 이미 '+(on?'휴강 중입니다.':'휴강 중이 아닙니다.'):on?nm+' 학생을 휴강 중으로 분류했습니다. 표 아래쪽 「휴강 중」에 모이고 VOKA 경과 알림에서 빠집니다.':nm+' 학생의 휴강을 해제했습니다. '+(same?'오늘 정한 휴강이라 VOKA 경과일은 휴강 전과 같게 셉니다.':'VOKA 경과일은 오늘부터 다시 셉니다.'));
  }catch(e){say(msgOf(e),true);}
  finally{busy(false);renderTable();}
 }

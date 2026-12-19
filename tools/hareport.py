@@ -314,6 +314,9 @@ def cmd_link(a):
     old = next((s for s in A['students'] if s['fid'] == sid), None)
     if old:
         e['added'] = old.get('added') or e['added']
+        for k in ('hold', 'back'):  # 관리자 화면에서 정한 휴강 표시(휴강 시작일, 복귀일)는 그대로 둡니다
+            if old.get(k):
+                e[k] = old[k]
         A['students'][A['students'].index(old)] = e
     else:
         A['students'].append(e)
@@ -354,8 +357,10 @@ def cmd_set_token(a):
 def cmd_list(a):
     A = read_admin(a.admin_password)
     for s in A['students']:
-        print('%s\t%s\t%s\t%s\t%s' % (s['name'], s['id'], s['level'], s.get('added', ''), (s['password'] if a.show_passwords else ('있음' if s['password'] else '없음'))))
-    print('학생 %d명, 가짜 파일 %d개 기록, 전체 파일 %d개' % (len(A['students']), len(A['decoys']), count_files()))
+        hold = ('\t휴강 %s부터' % s['hold']) if s.get('hold') else ''
+        print('%s\t%s\t%s\t%s\t%s%s' % (s['name'], s['id'], s['level'], s.get('added', ''), (s['password'] if a.show_passwords else ('있음' if s['password'] else '없음')), hold))
+    n_hold = sum(1 for s in A['students'] if s.get('hold'))
+    print('학생 %d명(휴강 %d명), 가짜 파일 %d개 기록, 전체 파일 %d개' % (len(A['students']), n_hold, len(A['decoys']), count_files()))
 
 
 def cmd_exam(a):
