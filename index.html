@@ -483,7 +483,7 @@ function readSess(){
  try{
   var s=JSON.parse(localStorage.getItem(SKEY)||'null');
   if(s&&s.v===1&&s.sid&&s.k&&s.exp>Date.now()) return s;
-  if(s){localStorage.removeItem(SKEY);localStorage.removeItem(TKEY);}
+  if(s) dropKeys();
  }catch(e){}
  return null;
 }
@@ -491,7 +491,9 @@ function readSess(){
    SODA의 모든 학습 앱이 같은 주소(sophiadeutschakademie.github.io)의 저장 공간 하나를 함께 씁니다 */
 var storeErr='';
 function writeSess(s){try{localStorage.setItem(SKEY,JSON.stringify(s));storeErr='';}catch(e){storeErr=(e&&e.name)||'error';}}
-function clearSess(){try{localStorage.removeItem(SKEY);localStorage.removeItem(TKEY);}catch(e){}}
+/* 로그인과, 그 로그인으로 받아 둔 것(저장 토큰, SODA GRAMMATIK 서버의 출입증)을 함께 지웁니다 */
+function dropKeys(){localStorage.removeItem(SKEY);localStorage.removeItem(TKEY);localStorage.removeItem('soda-portal:gk');}
+function clearSess(){try{dropKeys();}catch(e){}}
 /* 선생님(관리자) 통과 로그인: 관리자 화면에서 SODA GRAMMATIK을 열 때 씁니다. 관리자 파일 대신 선생님용 확인 파일(data/{t.sid}.bin, 내용 없음)의 키를 남기므로
    이 브라우저에 남는 값으로는 관리자 파일과 학생 파일을 열 수 없습니다. 학생 로그인이 이미 있으면 그대로 둡니다(force면 바꿈).
    SODA-GRAMMATIK-KURS의 portal-gate.js가 쓰는 확인 표시(soda-portal:gate)도 함께 남겨, 확인 파일이 Pages에 반영되기 전에도 바로 열립니다 */
