@@ -225,6 +225,10 @@ var CSS='.wrap.wide{max-width:1280px}.at td:first-child{white-space:nowrap}.at a
 +'.algrid .tg{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--accbg);color:var(--acc);font-size:11px;font-weight:700;line-height:1.7;vertical-align:1px;white-space:nowrap}'
 +'.algrid .off{border-style:dashed;background:transparent;color:var(--mute)}@media(max-width:820px){.algrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.algrid small{display:none}.algrid a,.algrid .off{min-height:44px;padding:8px 10px}.algrid b{font-size:13.5px}}'
 +'.thr{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute)}.thr input{width:60px;border:1.5px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:14px}'
+/* 시간표 집계 버튼: 머리글 바로 아래 한 줄 */
++'.stpgo{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 14px;padding:14px 18px;border:1.5px solid var(--acc);border-radius:14px;background:var(--accbg);color:var(--acc);text-align:left;cursor:pointer;transition:background .15s}'
++'.stpgo:hover,.stpgo:focus-visible{background:#d3d9e6;outline:none}.stpgo:disabled{opacity:.6;cursor:wait}'
++'.stpgo b{display:block;font-size:17px;line-height:1.35}.stpgo small{display:block;color:#4b5675;font-size:13px;line-height:1.5}.stpgo .gar{display:flex;flex:none}.stpgo .gar svg{width:20px;height:20px}'
 /* 휴강: 표 아래쪽 「휴강 중」 묶음, 상태 배지, 관리 칸의 「휴강중」 버튼(누를 때마다 켜고 끔) */
 +'.at tr.hold td{background:#f5f6f9}.at tr.hold small.since{color:#4b5675}'
 +'.at tr.grp td{background:#eceff5;color:#3f4a63;font-size:13.5px;font-weight:700;padding:7px 10px}.at tr.grp small{display:inline;margin-left:4px;font-size:12.5px;font-weight:500;color:var(--mute)}'
@@ -464,6 +468,21 @@ async function savePwFiles(fl){
  }catch(e){lsay(msgOf(e),true);}
  finally{busy(false);}
 }
+/* 시간표 집계(stundenplan.js): 학생이 보낸 SP 제출 코드를 모아 반을 편성하는 화면입니다. 자료는 저장 서버(soda-sync)에 관리자 파일 id로 저장해
+   어느 기기에서나 관리자로 로그인하면 같은 자료가 보입니다. 파일은 처음 누를 때 받습니다. stundenplan.js를 고치면 SPV를 올립니다 */
+var SPV='1';
+function openStundenplan(){
+ var b=$('#stpb'), s;
+ function go(){if(A&&S&&$('#stpb')) window.HAStundenplan.open({sid:S.sid,pw:S.pw,kb:S.kb,back:function(){open({keep:true});}});}
+ if(!A||!S) return;
+ if(working){lsay('저장이 끝난 뒤 다시 누르십시오.');return;}
+ if(window.HAStundenplan){go();return;}
+ b.disabled=true;
+ s=document.createElement('script'); s.src='stundenplan.js?v='+SPV;
+ s.onload=function(){b.disabled=false; go();};
+ s.onerror=function(){s.remove(); b.disabled=false; lsay('시간표 집계 화면을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 누르십시오.',true);};
+ document.head.appendChild(s);
+}
 function probeLinks(){
  (H().learn||[]).forEach(function(x){
   if(!x.probe||probed[x.k]!=null) return;
@@ -626,6 +645,7 @@ function open(o){
  injectStyle();
  var app=H().app; app.className='wrap wide'; $('#top').hidden=false;
  var h='<div class="vhead"><div class="row"><div><div class="who">관리자</div><div class="lv">'+esc(A.name||'')+'</div></div><div class="hb">'+(NT()&&NT().btn?NT().btn():'<button type="button" class="btn ntc" data-ntc aria-haspopup="dialog">공지사항</button>')+'<button class="btn" id="out">로그아웃</button></div></div></div>';
+ h+='<button type="button" class="stpgo" id="stpb"><span><b>시간표 집계</b><small>학생이 보낸 SP 코드를 모아 가능한 시간과 반 편성 후보를 봅니다</small></span><span class="gar">'+AR+'</span></button>';
  h+=linksHtml();
  h+='<div class="asum" id="asum"></div>';
  h+='<section class="card asec"><div class="rhead"><h2 style="margin:0">학생 현황</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
@@ -652,6 +672,7 @@ function open(o){
  h+='<p class="foot">관리자 화면입니다. 다 본 뒤에는 로그아웃을 누르십시오.</p>';
  app.innerHTML=h;
  $('#out').addEventListener('click',H().leave);
+ $('#stpb').addEventListener('click',openStundenplan);
  $('#arf').addEventListener('click',function(){if(!working)loadAll();});
  $('#athr').addEventListener('input',function(){var v=parseInt(this.value,10);if(v>=1&&v<=90){thr=v;renderTable();}});
  $('#aflt').addEventListener('click',function(e){var t=e.target.closest('.tab');if(!t)return;flt=t.dataset.k;renderTable();});
@@ -685,6 +706,7 @@ function open(o){
  if(keep) renderTable(); else loadAll();
 }
 function close(){
+ if(window.HAStundenplan) window.HAStundenplan.close();
  gen++; A=null; S=null; st={}; shown={}; pending={}; token=''; working=false;
  NA={list:[],state:'idle',edit:null,msg:'',err:false,busy:false};
  var a=H()&&H().app; if(a) a.className='wrap';
