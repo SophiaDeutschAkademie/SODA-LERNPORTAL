@@ -1,0 +1,1644 @@
+/* SODA 과정 챕터 공통 코드 (A2·B1·B2·C1) — 1 파트 전환과 음원, 2 Explikation, 3 Übungen 쓰기(SODA_W), 4 직접 쓰는 문항(SODA_T)
+   챕터 본문에는 자료(문장 해설 #sda-data, 문항 window.EXERCISE_DATA, 설정 window.SODA_UEB)만 있고, 움직임은 이 파일과 uebungen.js 가 맡는다.
+   고친 뒤에는 shell.js 의 V 를 올린다. */
+(function () {
+  'use strict';
+  var VIEWS = ['exp', 'arb', 'ueb'];
+  var cur = null, saved = {};
+  var root = document.documentElement;
+  var SODA = window.SODA = {};
+
+  /* ── 음원 ──
+     음원은 챕터를 열 때 받지 않는다. 위 창(shell.js)의 SODA_AUDIO 가 부를 때 하나씩 받아 풀어 준다.
+     예전 첫 화면이 열었을 때는 본문의 <script id="b64-…"> 에 base64 로 끼워져 있으므로 그것을 쓴다. */
+  var up = null, made = {};
+  try { up = window.parent && window.parent !== window ? window.parent.SODA_AUDIO || null : null; } catch (e) { up = null; }
+  function inline(id) {
+    var el = document.getElementById('b64-' + id), t = el ? el.textContent.replace(/\s+/g, '') : '';
+    return !t || t.slice(0, 4) === '<!--' ? '' : t;
+  }
+  SODA.hasAudio = function (id) { try { return !!(inline(id) || (up && up.has(id))); } catch (e) { return false; } };
+  /* 챕터에는 있는 음원인데 받을 길이 없음: 예전 첫 화면이 아직 열려 있는 경우. 새로고침하면 나온다 */
+  SODA.staleAudio = function (id) { return !!document.getElementById('b64-' + id) && !SODA.hasAudio(id); };
+  var progs = {};
+  SODA.audio = function (id, prog) {
+    if (prog) (progs[id] = progs[id] || []).push(prog);
+    if (made[id]) return made[id];
+    var b = inline(id), p;
+    if (b) p = new Promise(function (ok) {
+      var bin = atob(b), n = bin.length, a = new Uint8Array(n);
+      for (var i = 0; i < n; i++) a[i] = bin.charCodeAt(i);
+      ok(URL.createObjectURL(new Blob([a], { type: 'audio/mpeg' })));
+    });
+    else if (up && up.has(id)) p = up.get(id, function (x) { (progs[id] || []).forEach(function (f) { f(x); }); });
+    else return Promise.reject(new Error('none'));
+    made[id] = p;
+    p.then(function () { delete progs[id]; }, function () { delete progs[id]; if (made[id] === p) delete made[id]; });
+    return p;
+  };
+  /* 곧 쓸 음원을 미리 받아 둔다. 데이터 절약을 켠 기기에서는 받지 않는다(누를 때 받음). f: 다 받은 뒤에 할 일 */
+  SODA.warm = function (id, f) {
+    var c = navigator.connection;
+    if ((c && c.saveData) || !SODA.hasAudio(id)) return;
+    SODA.audio(id).then(function () { if (f) f(); }, function () {});
+  };
+  /* <audio> 하나와 음원 하나를 잇는다. tell(t) 로 상태를 알린다: t.state = none(음원 없음) · idle · loading(t.pct %) · ready · error
+     run(f): 누른 순간에 부른다. 음원이 준비되면 f 를 한다. iOS 는 누른 순간에 재생을 시작한 <audio> 만 나중에 이어서 재생할 수 있으므로,
+     받는 동안 소리 없는 음원을 먼저 재생해 둔다. */
+  var MUTE = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACA' + new Array(134).join('gICA');
+  SODA.track = function (a, id, tell) {
+    var t = { state: SODA.hasAudio(id) ? 'idle' : 'none', pct: 0, rate: 1 }, next = null, open = false;
+    function say() { if (tell) tell(t); }
+    t.load = function () {
+      if (t.state !== 'idle' && t.state !== 'error') return;
+      t.state = 'loading'; t.pct = 0; say();
+      SODA.audio(id, function (p) { t.pct = p; say(); }).then(function (u) {
+        function ok() {
+          a.removeEventListener('loadedmetadata', ok); a.removeEventListener('error', no);
+          t.state = 'ready'; a.playbackRate = t.rate; say();
+          var f = next; next = null; if (f) f();
+        }
+        function no() { a.removeEventListener('loadedmetadata', ok); a.removeEventListener('error', no); next = null; t.state = 'error'; say(); }
+        a.addEventListener('loadedmetadata', ok); a.addEventListener('error', no);
+        a.preload = 'auto'; a.src = u; a.load();
+      }).catch(function () { next = null; t.state = 'error'; say(); });
+    };
+    t.run = function (f) {
+      if (t.state === 'none') return;
+      if (t.state === 'ready') { f(); return; }
+      if (!open) { open = true; try { a.src = MUTE; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+      next = f; t.load();
+    };
+    t.setRate = function (r) { t.rate = r; a.playbackRate = r; };
+    return t;
+  };
+  SODA.play = function (a) {
+    Array.prototype.forEach.call(document.querySelectorAll('audio'), function (x) { if (x !== a && !x.paused) x.pause(); }); /* 한 번에 하나만 들린다 */
+    var p = a.play(); if (p && p.catch) p.catch(function () {});
+  };
+
+  function jump(y) {
+    try { window.scrollTo({ top: y, left: 0, behavior: 'instant' }); }
+    catch (e) { window.scrollTo(0, y); }
+  }
+  function page() { return root.getAttribute('data-page') || 'cover'; }
+  function setUrl(p, v, push) {
+    var hash = p === 'view' ? '#' + v : p === 'toc' ? '#toc' : '';
+    var url = location.href.split('#')[0] + hash;
+    try { history[push ? 'pushState' : 'replaceState'](null, '', url); } catch (e) {}
+  }
+  function pauseAll(el) {
+    Array.prototype.forEach.call(document.querySelectorAll('audio'), function (a) { if ((!el || !el.contains(a)) && !a.paused) a.pause(); });
+  }
+
+  /* 표지 · 차례 · 본문(세 파트) — 한 번에 한 쪽만 보인다 */
+  function goPage(p, o) {
+    o = o || {};
+    var was = page();
+    if (was === p) return;
+    if (was === 'view') { if (cur) saved[cur] = window.scrollY; pauseAll(); }
+    root.setAttribute('data-page', p);
+    if (!o.pop) setUrl(p, null, true);
+    jump(0);
+    var f = p === 'toc' ? document.querySelector('.toc a') : p === 'cover' ? document.querySelector('.cover-start') : null;
+    if (f) f.focus({ preventScroll: true });
+  }
+  function show(v, opts) {
+    opts = opts || {};
+    if (VIEWS.indexOf(v) < 0) return;
+    var was = page();
+    var changed = cur !== v;
+    if (changed) {
+      if (cur && was === 'view') saved[cur] = window.scrollY;
+      var el = document.getElementById('v-' + v);
+      VIEWS.forEach(function (k) {
+        var on = k === v;
+        document.getElementById('v-' + k).classList.toggle('on', on);
+        var t = document.getElementById('tab-' + k);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+      });
+      pauseAll(el);
+      cur = v;
+      document.dispatchEvent(new CustomEvent('soda:view', { detail: v }));
+    }
+    if (opts.init) return;
+    root.setAttribute('data-page', 'view');
+    if (location.hash !== '#' + v) setUrl('view', v, was !== 'view' && !opts.pop);
+    var y = null;
+    if (was !== 'view' || opts.top) y = 0;
+    else if (changed) y = saved[v] != null ? saved[v] : 0;
+    if (y !== null) jump(y);
+  }
+  SODA.show = show;
+  SODA.scrollToViewTop = function () { jump(0); };
+  SODA.view = function () { return cur; };
+  SODA.page = page;
+  SODA.start = function () { goPage('toc'); };
+  SODA.toc = function () { goPage('toc'); };
+  SODA.cover = function () { goPage('cover'); };
+
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-view-go]');
+    if (g) { e.preventDefault(); show(g.getAttribute('data-view-go'), { top: !!g.closest('.toc') }); return; }
+    if (e.target.closest('[data-start]')) { e.preventDefault(); SODA.start(); return; }
+    if (e.target.closest('[data-back]')) { e.preventDefault(); SODA.toc(); return; }
+    if (e.target.closest('[data-list]')) { e.preventDefault(); try { window.parent.postMessage('soda-list', '*'); } catch (x) {} }
+  });
+  document.querySelector('.vtabs').addEventListener('keydown', function (e) {
+    var i = VIEWS.indexOf(cur), j = -1;
+    if (e.key === 'ArrowRight') j = (i + 1) % VIEWS.length; else if (e.key === 'ArrowLeft') j = (i + VIEWS.length - 1) % VIEWS.length;
+    if (j >= 0) { e.preventDefault(); show(VIEWS[j]); document.getElementById('tab-' + VIEWS[j]).focus(); }
+  });
+  function applyHash() {
+    var h = location.hash.replace('#', '');
+    if (VIEWS.indexOf(h) >= 0) show(h, { pop: true });
+    else goPage(h === 'toc' ? 'toc' : 'cover', { pop: true });
+  }
+  window.addEventListener('popstate', applyHash);
+  window.addEventListener('hashchange', applyHash);
+
+  /* 처음 화면: 주소의 #파트, 또는 새로고침 뒤에 위 창이 알려 준 보던 파트(SODA_VIEW0) */
+  var h0 = location.hash.replace('#', ''), v0 = VIEWS.indexOf(h0) >= 0 ? h0 : VIEWS.indexOf(window.SODA_VIEW0) >= 0 ? window.SODA_VIEW0 : '';
+  show(v0 || 'exp', { init: true });
+  if (v0) { root.setAttribute('data-page', 'view'); jump(0); }
+})();
+/* ───── Explikation: 문장별 해설 ───── */
+(function () {
+  'use strict';
+  var D = JSON.parse(document.getElementById('sda-data').textContent);
+  var V = document.getElementById('v-exp');
+  /* 구어체 예문 앞의 이모지를 지우고 따옴표를 독일어식으로 */
+  D.sentences.forEach(function (s) {
+    s.coll.forEach(function (b) {
+      b.items.forEach(function (it) {
+        if (it.k === 'ex' && it.de) it.de = it.de.replace(/^\u{1F5E3}\uFE0F?\s*/u, '').replace(/^"(.*)"$/, '\u201E$1\u201C');
+      });
+    });
+  });
+  var byN = {}; D.sentences.forEach(function (s) { byN[s.n] = s; });
+  var KEY = 'sda-explikation:' + (D.skey || D.title);
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var C1 = D.target === 'C1' || D.sentences.some(function (s) { return s.level === 'C1'; });
+  var LV = ['A1', 'A2', 'B1', 'B2'].concat(C1 ? ['C1'] : []);
+  var TIER = { 3: '필수', 2: '중요', 1: (D.tiers && D.tiers['1']) || '보충' };
+  var RUBRIC = [
+    ['A1', '기본 문장', '현재형, 화법조동사 현재형, 분리동사, 명령문, 1·3·4격의 기본 쓰임'],
+    ['A2', '기초 복문과 시제', '현재완료, sein·haben·화법조동사 과거형, weil·dass·wenn·ob·als 부문장, 간접의문문, deshalb·trotzdem·denn, 비교급·최상급, 재귀동사, zu-부정사, 공손한 Konjunktiv II(könnte·würde gern·sollte), 대명사적 부사, 형용사 어미, 전치사와 쓰는 동사'],
+    ['B1', '확장 복문과 수동', '과거형 서술, 과거완료, 수동태(현재·과거·화법조동사), 관계문, obwohl·damit·um … zu·ohne … zu, bevor·nachdem·während·seitdem, 현실과 다른 가정·소망(wenn … hätte/wäre/würde), 접속법 2식 과거, 미래형, 2격, 이중 접속사(zwar … aber, nicht nur … sondern auch 등), sodass, da(r)- + 부문장, 사역 lassen'],
+    ['B2', '심화', '접속법 1식(간접화법), 완료·미래·접속법 수동, 수동 대체형(sich lassen), als ob, 2격 관계대명사']
+  ].concat(C1 ? [
+    ['C1', '고급', '격식 있는 글의 명사-동사 결합(einen Antrag stellen), 2격 전치사(seitens·mangels·ungeachtet·binnen), 양보문 so … auch · wie auch immer, 비현실 결과문 zu …, als dass, 접속법 2식 과거 수동, beinahe + 접속법 2식, 결론을 이끄는 접속 부사(folglich·demnach·somit), 화법조동사 풀어 쓰기(imstande sein · in der Lage sein), 관용구']
+  ] : []);
+  var TGT = D.target || (C1 ? 'C1' : 'B1');
+  var TGT_O = TGT + ({ A2: '를', B2: '를' }[TGT] || '을');
+  var STARS = [
+    [3, '필수', '이 과의 목표 문법입니다. 과마다 3~5개만 표시합니다. 직접 문장을 만들어 쓸 수 있어야 합니다.'],
+    [2, '중요', '목표 문법은 아니지만 ' + TGT + '까지 정확히 알아야 하는 문법입니다.'],
+    [1, '보충', '어휘·관용 표현, 문체, ' + TGT_O + ' 넘는 심화 문법입니다. 알아 두면 좋습니다.']
+  ];
+  if (D.stars) STARS = D.stars;
+  if (D.rubric) RUBRIC = D.rubric;
+  var ICON = {
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>'
+  };
+  /* 원문 음원: Übungen 독해 지문과 원문이 같은 챕터는 그 음원(D.aid = 'reading-ueb')을 같이 쓴다 */
+  var AID = D.aid || 'reading', AUDIO = !!D.audio && SODA.hasAudio(AID);
+  var TIMED = AUDIO && D.sentences.some(function (s) { return s.t; });
+  var RATES = [0.6, 0.8, 1, 1.2];
+
+  var done = [];
+  try { done = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { done = []; }
+  var doneSet = {}; done.forEach(function (n) { doneSet[n] = true; });
+  function saveDone() { try { localStorage.setItem(KEY, JSON.stringify(Object.keys(doneSet).map(Number))); } catch (e) {} }
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var RUN = /S(\d{1,2})(?![0-9A-Za-zÄÖÜäöüß])|[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß0-9'’.\-]*(?:(?:, | )(?=[A-Za-zÄÖÜäöüß…])[A-Za-zÄÖÜäöüß0-9'’.…\-]*)*/g;
+  function fmt(s) {
+    s = String(s == null ? '' : s);
+    var out = '', last = 0, m; RUN.lastIndex = 0;
+    while ((m = RUN.exec(s))) {
+      out += esc(s.slice(last, m.index));
+      var prev = m.index > 0 ? s.charAt(m.index - 1) : '';
+      if (m[1] && byN[+m[1]] && !/[A-Za-z0-9]/.test(prev)) out += '<a class="sref" href="#s-' + m[1] + '" data-go="' + m[1] + '">' + m[1] + '번 문장</a>';
+      else out += '<span class="de" lang="de">' + esc(m[0]) + '</span>';
+      last = RUN.lastIndex;
+    }
+    return out + esc(s.slice(last));
+  }
+  function lv(l) { return '<span class="lv lv-' + l + '" title="' + l + '"><span>' + l + '</span></span>'; }
+  function stars(t) { return '<span class="st" aria-hidden="true">' + new Array(t + 1).join('<i class="star"></i>') + '</span>'; }
+
+  /* ---------- hero ---------- */
+  function hero() {
+    var counts = { A1: 0, A2: 0, B1: 0, B2: 0, C1: 0 };
+    D.sentences.forEach(function (s) { counts[s.level]++; });
+    var core = [];
+    D.sentences.forEach(function (s) { s.points.forEach(function (p) { if (p.tier === 3) core.push({ n: s.n, t: p.title }); }); });
+    var h = '<header class="hero" id="hero"><p class="eyebrow">Explikation · 문장별 해설</p><h1 lang="de">' + esc(D.title) + '</h1>';
+    if (D.subtitle) h += '<p class="sub" lang="de">' + esc(D.subtitle) + '</p>';
+    h += '<p class="lead">문장 ' + D.sentences.length + '개를 차례로 풀어 봅니다. 원문을 먼저 끝까지 읽고, 문장별 해설에서 문법과 표현을 확인한 다음, 핵심 정리로 마무리하세요.</p>';
+    h += '<div class="dist" role="img" aria-label="레벨 분포: ' + LV.filter(function (l) { return counts[l]; }).map(function (l) { return l + ' ' + counts[l] + '문장'; }).join(', ') + '">' +
+      LV.map(function (l) { return counts[l] ? '<div class="seg seg-' + l + '" style="flex:' + counts[l] + '"><span>' + l + '</span><b>' + counts[l] + '</b></div>' : ''; }).join('') + '</div>';
+    var above = LV.slice(LV.indexOf(TGT) + 1).filter(function (l) { return counts[l]; });
+    h += '<p class="dist-cap">' + (D.target ? '목표 레벨 <b>' + TGT + '</b> 교재입니다. 막대는 문장별 문법 레벨입니다.' + (above.length ? ' ' + above.join('·') + ' 문장은 다음 단계 문법을 미리 보는 문장입니다.' : '') + ' 기준은 핵심 정리 맨 아래에 있습니다.' : '문장별 문법 레벨 분포입니다. 기준은 핵심 정리 맨 아래에 있습니다.') + '</p>';
+    if (D.focus && D.focus.title) {
+      h += '<div class="focus"><h2>이 과의 문법 초점</h2><p lang="de">' + esc(D.focus.title) + '</p>';
+      if (D.focus.tags && D.focus.tags.length) h += '<ul>' + D.focus.tags.map(function (t) { return '<li>' + fmt(t) + '</li>'; }).join('') + '</ul>';
+      h += '</div>';
+    }
+    h += '<div class="core"><h2>이 과의 필수 포인트</h2><ol>' + core.map(function (c) {
+      return '<li><a href="#s-' + c.n + '" data-go="' + c.n + '"><span class="mk">' + esc(c.t) + '</span></a><span class="cn">' + c.n + '번 문장</span></li>';
+    }).join('') + '</ol></div>' + comic() + '</header>';
+    return h;
+  }
+
+  /* ---------- reading ---------- */
+  function player() {
+    return '<div class="player"><button class="play" data-action="play" aria-label="원문 듣기">' + ICON.play + '</button>' +
+      '<span class="time" id="ptime"><span id="tcur">0:00</span> / <span id="tdur">0:00</span></span>' +
+      '<input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="재생 위치">' +
+      '<div class="rates" role="group" aria-label="재생 속도">' + RATES.map(function (r) { return '<button data-rate="' + r + '" aria-pressed="' + (r === 1) + '">' + r + '×</button>'; }).join('') + '</div>' +
+      (TIMED ? '<label class="step"><input type="checkbox" id="stepmode"><span>한 문장씩 멈추기</span></label>' : '') +
+      (D.audioNote ? '<p class="player-note">' + esc(D.audioNote) + '</p>' : '') + '</div>';
+  }
+  function reading() {
+    var h = '<section class="sec" id="sec-read" aria-labelledby="h-read"><div class="sec-h"><span class="no" aria-hidden="true">1</span><div><h2 id="h-read">원문 읽기</h2><p>문장이나 작은 번호를 누르면 그 문장의 해설로 이동합니다.</p></div></div><div class="sheet">';
+    if (AUDIO) h += player();
+    h += '<div class="sheet-tools"><button class="linkbtn" data-action="allko" aria-pressed="false">해석 모두 보기</button></div>';
+    D.paragraphs.forEach(function (ns, i) {
+      h += '<p class="para" lang="de">' + ns.map(function (n) {
+        return '<span class="rs" id="r-' + n + '" data-open="' + n + '"><a href="#s-' + n + '" data-go="' + n + '" aria-label="' + n + '번 문장 해설">' + n + '</a>' + esc(byN[n].de) + '</span>';
+      }).join(' ') + '</p>';
+      h += '<div class="para-tools"><button class="linkbtn" data-action="pko" data-p="' + i + '" aria-expanded="false" aria-controls="pko-' + i + '">이 단락 해석</button></div>';
+      h += '<p class="para-ko" id="pko-' + i + '" hidden>' + ns.map(function (n) { return esc(byN[n].ko); }).join(' ') + '</p>';
+    });
+    return h + '</div></section>';
+  }
+
+  /* ---------- entries ---------- */
+  function panel(s, k) {
+    if (k === 'g') return '<ol class="gl">' + s.grammar.map(function (g) { return '<li><h4>' + fmt(g.t) + (g.core ? '<span class="gcore">핵심 문법</span>' : '') + '</h4>' + String(g.b == null ? '' : g.b).split('\n').map(function (x) { return x.trim() ? '<p>' + fmt(x) + '</p>' : ''; }).join('') + '</li>'; }).join('') + '</ol>';
+    if (k === 'v') return '<dl class="vl">' + s.vocab.map(function (v) { return '<dt lang="de">' + esc(v.term) + '</dt><dd>' + fmt(v.desc) + '</dd>'; }).join('') + '</dl>';
+    if (k === 'a') return '<ol class="ladder">' + s.apps.map(function (a) { return '<li>' + lv(a.level) + '<div><p class="app-de" lang="de">' + esc(a.de) + '</p><p class="app-ko">' + esc(a.ko) + '</p></div></li>'; }).join('') + '</ol>';
+    if (k === 'c') return s.coll.map(function (b) {
+      var h = '<div class="cb">' + (b.title ? '<h4>' + fmt(b.title) + '</h4>' : '');
+      b.items.forEach(function (it) {
+        if (it.k === 'ex') h += '<div class="ex"><p class="d" lang="de">' + esc(it.de) + '</p>' + (it.ko ? '<p class="kk">' + fmt(it.ko) + '</p>' : '') + '</div>';
+        else h += '<p class="warn"><b>주의</b>' + fmt(it.text) + '</p>';
+      });
+      if (b.cmp.length) h += '<div class="cmp">' + b.cmp.map(function (c) { return '<div><span class="lab">' + esc(c.label) + '</span><p class="d" lang="de">' + esc(c.de) + '</p>' + (c.ko ? '<p class="kk">' + fmt(c.ko) + '</p>' : '') + '</div>'; }).join('') + '</div>';
+      return h + '</div>';
+    }).join('');
+    if (k === 'p') return '<ul class="pl">' + s.points.map(function (p) { return '<li class="t' + p.tier + '"><h4><span class="tier">' + stars(p.tier) + TIER[p.tier] + '</span>' + fmt(p.title) + '</h4>' + (p.text ? '<p>' + fmt(p.text) + '</p>' : '') + '</li>'; }).join('') + '</ul>';
+    return '';
+  }
+  function entry(s) {
+    var core = s.points.some(function (p) { return p.tier === 3; });
+    var tabs = [];
+    if (s.grammar.length) tabs.push(['g', '문법 해설', s.grammar.length]);
+    if (s.vocab.length) tabs.push(['v', '중요 표현', s.vocab.length]);
+    if (s.apps.length) tabs.push(['a', '응용 문장', s.apps.length]);
+    if (s.coll.length) tabs.push(['c', '구어체', s.coll.length]);
+    if (s.points.length) tabs.push(['p', '학습 포인트', s.points.length]);
+    var h = '<article class="entry' + (doneSet[s.n] ? ' is-done' : '') + '" id="s-' + s.n + '" data-n="' + s.n + '" data-level="' + s.level + '" data-core="' + (core ? 1 : 0) + '">';
+    h += '<div class="num" aria-hidden="true">' + s.n + '</div><div class="body">';
+    h += '<div class="meta">' + lv(s.level) + (s.why ? '<span class="why">' + esc(s.why) + '</span>' : '') + (core ? '<span class="coremark">' + stars(3) + '필수 포인트</span>' : '') +
+      '<label class="done"><input type="checkbox" data-action="done"' + (doneSet[s.n] ? ' checked' : '') + '><span>학습 완료</span></label></div>';
+    h += '<div class="sent"><h3 class="de-line" lang="de"><span class="sr">' + s.n + '번 문장 </span><span class="de-t">' + esc(s.de) + '</span></h3><button class="reveal reveal-de" data-action="rev-de">독일어 문장 보기</button>';
+    h += '<p class="ko-line">' + esc(s.ko) + '</p><button class="reveal reveal-ko" data-action="rev-ko">해석 보기</button></div>';
+    if (s.points.length) h += '<ul class="chips" aria-label="이 문장의 학습 포인트">' + s.points.map(function (p) { return '<li class="t' + p.tier + '">' + stars(p.tier) + fmt(p.title) + '</li>'; }).join('') + '</ul>';
+    h += '<div class="acts"><button class="btn" data-action="toggle" aria-expanded="false" aria-controls="d-' + s.n + '">해설 보기</button>' +
+      (TIMED && s.t ? '<button class="btn ghost say" data-action="say" aria-pressed="false">' + ICON.play + '<span>문장 듣기</span></button>' : '') +
+      '<button class="btn ghost" data-action="totext">원문에서 보기</button></div>';
+    h += '<div class="details" id="d-' + s.n + '" hidden><div class="tabs" role="tablist" aria-label="' + s.n + '번 문장 해설">' + tabs.map(function (t, i) {
+      return '<button class="tab" role="tab" id="t-' + s.n + t[0] + '" aria-controls="p-' + s.n + t[0] + '" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '">' + t[1] + '<small>' + t[2] + '</small></button>';
+    }).join('') + '</div>';
+    tabs.forEach(function (t, i) {
+      h += '<section class="panel" role="tabpanel" id="p-' + s.n + t[0] + '" aria-labelledby="t-' + s.n + t[0] + '" data-label="' + t[1] + '"' + (i === 0 ? '' : ' hidden') + '>' + panel(s, t[0]) + '</section>';
+    });
+    return h + '</div></div></article>';
+  }
+  function explain() {
+    var counts = { A1: 0, A2: 0, B1: 0, B2: 0, C1: 0 };
+    D.sentences.forEach(function (s) { counts[s.level]++; });
+    var h = '<section class="sec" id="sec-exp" aria-labelledby="h-exp"><div class="sec-h"><span class="no" aria-hidden="true">2</span><div><h2 id="h-exp">문장별 해설</h2><p>해설 보기를 누르면 문법, 표현, 응용 문장을 차례로 볼 수 있습니다.</p></div></div>';
+    h += '<div class="filter" role="group" aria-label="문장 거르기"><button class="chip" data-lvf="all" aria-pressed="true">전체</button>' +
+      LV.filter(function (l) { return counts[l]; }).map(function (l) { return '<button class="chip" data-lvf="' + l + '" aria-pressed="false">' + l + ' ' + counts[l] + '</button>'; }).join('') +
+      '<button class="chip core-f" data-action="core" aria-pressed="false">' + stars(3) + '필수 포인트 문장만</button><span class="count" id="fcount" aria-live="polite"></span></div>';
+    h += D.sentences.map(entry).join('');
+    return h + '</section>';
+  }
+
+  /* ---------- summary ---------- */
+  function summary() {
+    var core = [], imp = [];
+    D.sentences.forEach(function (s) { s.points.forEach(function (p) { if (p.tier === 3) core.push([s, p]); else if (p.tier === 2) imp.push([s, p]); }); });
+    var h = '<section class="sec" id="sec-sum" aria-labelledby="h-sum"><div class="sec-h"><span class="no" aria-hidden="true">3</span><div><h2 id="h-sum">핵심 정리</h2><p>필수 포인트를 다시 읽고, 포인트마다 직접 예문을 하나씩 만들어 보세요.</p></div></div>';
+    h += '<h3 class="sum-h">필수 포인트 ' + core.length + '개</h3><ol class="core-full">' + core.map(function (c) {
+      return '<li><h4>' + fmt(c[1].title) + '</h4>' + (c[1].text ? '<p>' + fmt(c[1].text) + '</p>' : '') + '<p class="src"><a href="#s-' + c[0].n + '" data-go="' + c[0].n + '">' + c[0].n + '번 문장</a> <span lang="de">' + esc(c[0].de) + '</span></p></li>';
+    }).join('') + '</ol>';
+    h += '<h3 class="sum-h">중요 포인트 ' + imp.length + '개</h3><ul class="imp">' + imp.map(function (c) {
+      return '<li><a href="#s-' + c[0].n + '" data-go="' + c[0].n + '"><span class="cn">' + c[0].n + '</span><span>' + esc(c[1].title) + '</span></a></li>';
+    }).join('') + '</ul>';
+    h += '<h3 class="sum-h">레벨 기준</h3><table class="rubric"><tbody>' + RUBRIC.map(function (r) { return '<tr><th scope="row">' + lv(r[0]) + '</th><td><b>' + r[1] + '</b><span>' + fmt(r[2]) + '</span></td></tr>'; }).join('') + '</tbody></table>';
+    h += '<p class="rubric-note">' + (D.rubric ? '문장 옆의 레벨 표시는 위 난이도 기준에 따른 문장별 난이도입니다.' : '문장 레벨은 그 문장에 쓰인 문법 가운데 가장 높은 단계입니다. 어휘 난이도는 따지지 않습니다. 레벨 옆의 설명은 그 레벨로 정해진 이유입니다.') + '</p>';
+    h += '<h3 class="sum-h">별점 기준</h3><table class="rubric"><tbody>' + STARS.map(function (r) { return '<tr><th scope="row">' + stars(r[0]) + '</th><td><b>' + r[1] + '</b><span>' + r[2] + '</span></td></tr>'; }).join('') + '</tbody></table>';
+    h += '<footer class="foot"><p>© ' + D.year + ' ' + esc(D.academy) + '</p><p lang="de">' + esc(D.title) + ' Explikation</p></footer>';
+    return h + '</section>';
+  }
+
+  /* ---------- mount ---------- */
+  function comic() { var t = document.getElementById('tpl-comic'); return t ? t.innerHTML : ''; }
+  $('#col').innerHTML = hero() + reading() + explain() + summary();
+
+  /* ---------- behaviour ---------- */
+  var state = { level: 'all', core: false, allKo: false };
+  function scrollTo(el) { el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+  function flash(el) { el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1800); }
+  function setOpen(art, open) {
+    var b = $('[data-action="toggle"]', art), d = $('.details', art);
+    d.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? '해설 접기' : '해설 보기';
+  }
+  function openAndGo(n) {
+    var art = document.getElementById('s-' + n); if (!art) return;
+    if (art.hidden) { state.level = 'all'; state.core = false; applyFilter(); }
+    setOpen(art, true); scrollTo(art); flash(art);
+  }
+  function toText(n) { var r = document.getElementById('r-' + n); if (!r) return; scrollTo(r); flash(r); }
+  function applyFilter() {
+    var shown = 0;
+    $$('.entry').forEach(function (a) {
+      var ok = (state.level === 'all' || a.dataset.level === state.level) && (!state.core || a.dataset.core === '1');
+      a.hidden = !ok; if (ok) shown++;
+    });
+    $$('[data-lvf]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lvf === state.level); });
+    $('[data-action="core"]').setAttribute('aria-pressed', state.core);
+    $('#fcount').textContent = shown === D.sentences.length ? '' : shown + '개 문장 표시 중';
+  }
+  function selectTab(tab) {
+    var list = tab.parentNode;
+    $$('.tab', list).forEach(function (t) {
+      var on = t === tab; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+  }
+  V.addEventListener('click', function (e) {
+    var t = e.target;
+    var go = t.closest('[data-go]'); if (go) { e.preventDefault(); openAndGo(+go.dataset.go); return; }
+    var rs = t.closest('.rs'); if (rs) { openAndGo(+rs.dataset.open); return; }
+    var lf = t.closest('[data-lvf]'); if (lf) { state.level = lf.dataset.lvf; applyFilter(); return; }
+    var tab = t.closest('.tab'); if (tab) { selectTab(tab); return; }
+    var rt = t.closest('[data-rate]'); if (rt) { setRate(+rt.dataset.rate); return; }
+    var a = t.closest('[data-action]'); if (!a) return;
+    var art = a.closest('.entry');
+    switch (a.dataset.action) {
+      case 'toggle': setOpen(art, $('.details', art).hidden); break;
+      case 'totext': toText(+art.dataset.n); break;
+      case 'rev-de': art.classList.add('rev-de'); break;
+      case 'rev-ko': art.classList.add('rev-ko'); break;
+      case 'pko':
+        var p = document.getElementById('pko-' + a.dataset.p), open = p.hidden;
+        p.hidden = !open; a.setAttribute('aria-expanded', open); a.textContent = open ? '이 단락 해석 닫기' : '이 단락 해석'; break;
+      case 'allko':
+        state.allKo = !state.allKo; a.setAttribute('aria-pressed', state.allKo); a.textContent = state.allKo ? '해석 모두 닫기' : '해석 모두 보기';
+        $$('.para-ko').forEach(function (p) { p.hidden = !state.allKo; });
+        $$('[data-action="pko"]').forEach(function (b) { b.setAttribute('aria-expanded', state.allKo); b.textContent = state.allKo ? '이 단락 해석 닫기' : '이 단락 해석'; }); break;
+      case 'core': state.core = !state.core; applyFilter(); break;
+      case 'play': togglePlay(); break;
+      case 'say': playSeg(+art.dataset.n); break;
+    }
+  });
+  V.addEventListener('change', function (e) {
+    if (e.target.id === 'stepmode') { if (e.target.checked && au && !au.paused) armStep(); else stepStop = 0; return; }
+    if (!e.target.matches('[data-action="done"]')) return;
+    var art = e.target.closest('.entry'), n = +art.dataset.n;
+    if (e.target.checked) doneSet[n] = true; else delete doneSet[n];
+    art.classList.toggle('is-done', e.target.checked);
+    saveDone();
+  });
+  V.addEventListener('keydown', function (e) {
+    var tab = e.target.closest && e.target.closest('.tab'); if (!tab) return;
+    var tabs = $$('.tab', tab.parentNode), i = tabs.indexOf(tab), j = -1;
+    if (e.key === 'ArrowRight') j = (i + 1) % tabs.length; else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = tabs.length - 1;
+    if (j >= 0) { e.preventDefault(); selectTab(tabs[j]); tabs[j].focus(); }
+  });
+
+  /* ---------- audio ---------- */
+  var au = AUDIO ? document.getElementById('audio') : null, trk = null;
+  var seg = null, raf = 0, curN = 0, stepStop = 0;
+  function mmss(t) { if (!t || isNaN(t) || t === Infinity) return '0:00'; var m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
+  function sayLabel(b, on, txt) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); $('span', b).textContent = txt || (on ? '멈추기' : '문장 듣기'); }
+  function stopSeg() {
+    seg = null;
+    $$('.say[aria-pressed="true"]').forEach(function (b) { sayLabel(b, false); });
+  }
+  function follow() {
+    if (!TIMED || !au) return;
+    var t = au.currentTime, n = 0;
+    for (var i = 0; i < D.sentences.length; i++) { var x = D.sentences[i]; if (x.t && t >= x.t[0] - 0.03 && t < x.t[1]) { n = x.n; break; } }
+    if (n === curN) return;
+    if (curN) { var o = document.getElementById('r-' + curN); if (o) o.classList.remove('speaking'); }
+    if (n) { var r = document.getElementById('r-' + n); if (r) r.classList.add('speaking'); }
+    curN = n;
+  }
+  function loop() {
+    if (seg && au.currentTime >= seg.end) { au.pause(); au.currentTime = seg.end; stopSeg(); }
+    else if (!seg && stepStop && au.currentTime >= stepStop) { au.pause(); stepStop = 0; }
+    follow();
+    if (!au.paused) raf = requestAnimationFrame(loop);
+  }
+  function armStep() {
+    stepStop = 0;
+    var box = document.getElementById('stepmode');
+    if (!box || !box.checked || seg) return;
+    var t = au.currentTime;
+    for (var i = 0; i < D.sentences.length; i++) { var x = D.sentences[i]; if (x.t && t < x.t[1] - 0.05) { stepStop = x.t[1]; break; } }
+  }
+  function playSeg(n) {
+    var s = byN[n]; if (!au || !s || !s.t) return;
+    if (seg && seg.n === n && !au.paused) { au.pause(); stopSeg(); return; }
+    var b = $('#s-' + n + ' .say');
+    if (b && trk.state !== 'ready') sayLabel(b, true, '받는 중…');
+    trk.run(function () {
+      stopSeg(); seg = { n: n, end: s.t[1] };
+      au.currentTime = s.t[0]; SODA.play(au);
+      if (b) sayLabel(b, true);
+    });
+  }
+  function togglePlay() {
+    if (!au) return;
+    if (trk.state === 'ready' && !au.paused) { au.pause(); return; }
+    trk.run(function () { stopSeg(); armStep(); SODA.play(au); });
+  }
+  function setRate(r) { if (!au) return; trk.setRate(r); $$('[data-rate]').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.rate === r); }); }
+  if (au) {
+    var pb = $('.play'), seek = $('#seek'), box = $('.player', V), note = null, dragging = false;
+    var paint = function () {
+      var on = trk.state === 'ready' && !au.paused;
+      pb.innerHTML = on ? ICON.pause : ICON.play;
+      pb.setAttribute('aria-label', on ? '일시 정지' : '원문 듣기');
+      box.classList.toggle('busy', trk.state === 'loading');
+      var msg = trk.state === 'loading' ? '음원을 받는 중입니다' + (trk.pct ? ' · ' + trk.pct + '%' : '…') : trk.state === 'error' ? '음원을 받지 못했습니다. 인터넷 연결을 확인하고 재생 버튼을 다시 누르십시오.' : '';
+      if (msg && !note) { note = document.createElement('p'); note.className = 'player-note'; note.setAttribute('role', 'status'); box.appendChild(note); }
+      if (note) { note.textContent = msg; note.hidden = !msg; }
+      if (trk.state === 'error') stopSeg();
+      if (trk.state === 'ready') $('#tdur').textContent = mmss(au.duration);
+    };
+    trk = SODA.track(au, AID, paint);
+    var live = function () { return trk.state === 'ready'; };
+    au.addEventListener('timeupdate', function () { if (!live()) return; $('#tcur').textContent = mmss(au.currentTime); if (!dragging && au.duration) seek.value = Math.round(1000 * au.currentTime / au.duration); });
+    au.addEventListener('play', function () { if (!live()) return; paint(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); });
+    au.addEventListener('pause', function () { if (!live()) return; paint(); if (seg && !au.ended) stopSeg(); });
+    au.addEventListener('ended', function () { if (!live()) return; stopSeg(); follow(); paint(); });
+    au.addEventListener('seeked', function () { if (live()) follow(); });
+    seek.addEventListener('input', function () { dragging = true; if (live() && au.duration) $('#tcur').textContent = mmss(au.duration * seek.value / 1000); });
+    seek.addEventListener('change', function () {
+      var v = seek.value / 1000; dragging = false;
+      if (live()) { stopSeg(); if (au.duration) au.currentTime = au.duration * v; armStep(); }
+      else trk.run(function () { if (au.duration) au.currentTime = au.duration * v; SODA.play(au); });
+    });
+    /* 해설을 연 뒤 잠시 있으면 미리 받아 둔다 */
+    var pre = function () {
+      if (trk.state !== 'idle' || SODA.page() !== 'view' || SODA.view() !== 'exp') return;
+      setTimeout(function () { if (trk.state === 'idle' && SODA.page() === 'view' && SODA.view() === 'exp') SODA.warm(AID, function () { if (trk.state === 'idle') trk.load(); }); }, 1200);
+    };
+    document.addEventListener('soda:view', pre);
+    new MutationObserver(pre).observe(document.documentElement, { attributes: true, attributeFilter: ['data-page'] });
+    pre();
+  }
+
+
+  applyFilter();
+})();
+/* SODA Übungen · Teil 6 Schreiben mit Kurzübungen (2026-11) */
+(function(){
+/* SODA 글쓰기 자동 확인 엔진 (A2 · B1 · B2) */
+var ENG = (function(){
+  var L = 'a-zäöüß';
+  var ABBR = ['z.','b.','z.b.','bzw.','ca.','usw.','etc.','d.h.','u.a.','nr.','dr.','vgl.','evtl.','bzw.'];
+  var PRON = ['ich','du','er','sie','es','wir','ihr','man'];
+  var DET = ['der','die','das','den','dem','des','ein','eine','einen','einem','einer','mein','meine','meinen','meinem','meiner','unser','unsere','unseren','unserem','unserer','dein','deine','deinen','deinem','deiner'];
+  var FRONT = ['am samstagmorgen','am sonntagmorgen','am samstagabend','am sonntagabend','am samstag','am sonntag','am montag','am dienstag','am mittwoch','am donnerstag','am freitag',
+    'am wochenende','am morgen','am vormittag','am mittag','am nachmittag','am abend','am ende','in der nacht','in der woche','nach dem frühstück','nach dem essen','nach dem mittagessen',
+    'letztes wochenende','letzten samstag','letzten sonntag','letzten sommer','letzten winter','letztes jahr','letzte woche','im sommer','im winter','im urlaub','in den ferien',
+    'zuerst','dann','danach','später','also','deshalb','deswegen','trotzdem','außerdem','leider','dort','gestern','heute','normalerweise','meistens','manchmal','oft',
+    'schließlich','anschließend','abends','morgens','nachmittags','plötzlich','endlich','vielleicht','zum glück','zum beispiel','meiner meinung nach','am liebsten','jetzt'];
+  var FRONT_W = FRONT.map(function(p){ return p.split(' '); }).sort(function(a,b){ return b.length - a.length; });
+  var TIMEN = ['abend','morgen','nachmittag','vormittag','mittag','nacht','früh'];
+  var CONJ = ['weil','dass','wenn','ob','obwohl','nachdem','bevor','sodass','falls','sobald','seitdem'];
+  var WW = ['wann','wo','wie','was','wer','warum','wohin','woher','wieso','weshalb'];
+  var CUT = ['und','oder','aber','sondern'];
+  var FINITE = ('habe hast hat habt hatte hattest hatten hattet bin bist ist sind seid war warst waren wart kann kannst könnt konnte konntest konnten muss musst müsst musste musstest mussten '+
+    'will willst wollt wollte wolltest wollten darf darfst dürft durfte durften soll sollst sollt sollte solltest sollten mag magst möchte möchtest möchten wird wirst werdet wurde wurdest wurden '+
+    'würde würdest würden hätte hättest hätten wäre wärst wären könnte könntest könnten müsste müssten gibt gab geht ging gehst gehe kommt kam komme kommst fährt fuhr fahre fährst steht stand stehe '+
+    'liegt lag sitzt saß beginnt begann fängt fing findet fand finde macht machte mache machst kostet kostete heißt hieß bleibt blieb bleibe sieht sah sehe siehst nimmt nahm nehme isst aß esse trinkt trinke '+
+    'liest lese schläft schlafe arbeitet arbeite wohnt wohne lernt lerne spielt spiele kocht koche kauft kaufe läuft hilft zeigt bringt denkt denke glaubt glaube braucht brauche kennt kenne kannte '+
+    'dauert regnet regnete scheint gefällt gefiel schmeckt passt fehlt erinnert erinnere treffe trifft traf fährst gehst hast').split(' ');
+  var HAB = ['habe','hast','hat','haben','habt','hatte','hattest','hatten','hattet'];
+  var SEI = ['bin','bist','ist','sind','seid','war','warst','waren','wart'];
+  var PASS = ['wurde','wurden','wird','werden','worden','werde','wirst','werdet','würde','würden'];
+  var MODAL = ['kann','kannst','könnt','konnte','konnten','muss','musst','müsst','musste','mussten','will','willst','wollte','wollten','möchte','möchtest','möchten','soll','sollst','sollte','sollten','darf','darfst','durfte','durften','könnte','könnten','müsste','müssten'];
+  var SEIN_ONLY = ['gegangen','gekommen','geblieben','gewesen','geworden','aufgestanden','eingeschlafen','aufgewacht','angekommen','ausgefallen','mitgekommen','zurückgekommen','weggegangen','losgegangen',
+    'ausgestiegen','eingestiegen','umgestiegen','gestorben','passiert','geschehen','verschwunden','gereist','gewandert','aufgewachsen','abgefahren','begegnet','gestiegen','gelandet','gerannt'];
+  var HABEN_ONLY = ['gegessen','getrunken','gespielt','getanzt','gelernt','gelesen','geschlafen','gearbeitet','gelacht','gewartet','geregnet','geschienen','gefrühstückt','telefoniert','angerufen','gesehen',
+    'gelegt','geduscht','gekannt','gesagt','gefeiert','gesungen'];
+  var NOTINF = ['lassen','haben','sein','werden','können','müssen','wollen','dürfen','sollen','mögen','morgen','einen','deinen','meinen','seinen','ihren','unseren','keinen','kleinen','großen','guten','neuen','alten',
+    'schönen','anderen','vielen','allen','beiden','wenigen','oben','unten','neben','wegen','eben','offen','zusammen','eigenen','jeden','diesen','welchen','solchen','ganzen','letzten','nächsten','ersten','zweiten'];
+  var PART_RE = new RegExp('^(ge['+L+']+(t|en)|(ab|an|auf|aus|bei|ein|mit|nach|vor|weg|zu|zurück|los|fest|hin|her|teil|statt|fern|kennen|spazieren|heraus|herein|hinaus|hinein|herum|vorbei|zusammen|weiter|wieder|um|fort|nieder|voran|voraus|zurecht|frei)ge['+L+']+(t|en)|(be|emp|ent|er|ver|zer|miss)['+L+']+(t|en)|['+L+']+iert)$');
+  var WEAK_RE = new RegExp('^((ab|an|auf|aus|bei|ein|mit|nach|vor|weg|zu|zurück|los|fest|hin|her|teil|statt|fern|kennen|spazieren|heraus|herein|hinaus|hinein|herum|vorbei|zusammen|weiter|wieder|um|fort|nieder|voran|voraus|zurecht|frei)?ge['+L+']{2,}t|['+L+']{3,}iert)$');
+  var INSEP_T = new RegExp('^(be|emp|ent|er|ver|zer|miss)['+L+']{2,}t$');
+  var STRONG = ('gegeben abgegeben ausgegeben angegeben angefangen gefunden geschrieben gelesen gesehen gegessen getrunken geschlafen genommen mitgenommen gesprochen getroffen gefahren gegangen gekommen '+
+    'geblieben geholfen geworden gewesen eingeladen geschienen gebacken gewaschen gestanden gesessen gelegen geflogen gelaufen geschwommen gesungen verloren verstanden geschnitten gestohlen '+
+    'aufgestanden eingeschlafen angekommen ausgefallen mitgekommen zurückgekommen weggegangen losgegangen ausgestiegen eingestiegen umgestiegen gestorben verschwunden aufgewachsen abgefahren').split(' ');
+  var GE_INF = ['geben','gehen','gewinnen','genießen','gehören','gelingen','geschehen','gelten','gewöhnen','gestehen','gefallen','gehorchen','gebrauchen','gestalten','genügen','gefährden','gelangen','geraten','gestatten','gewähren','gewährleisten','gedenken','genesen','gebühren','geleiten','gebieten'];
+  var STRONG_RE = new RegExp('^(ab|an|auf|aus|bei|ein|mit|nach|vor|weg|zu|zurück|los|fest|hin|her|teil|statt|fern|heraus|herein|hinaus|hinein|herum|vorbei|zusammen|weiter|wieder|um|fort|nieder|voran|voraus|zurecht|frei)?(ge['+L+']{2,}en)$');
+  function isPart(n){
+    if (WEAK_RE.test(n) || STRONG.indexOf(n) >= 0 || SEIN_ONLY.indexOf(n) >= 0 || HABEN_ONLY.indexOf(n) >= 0) return true;
+    var m = n.match(STRONG_RE);
+    return !!(m && GE_INF.indexOf(m[2]) < 0);
+  }
+  function isPartLoose(n){ return isPart(n) || INSEP_T.test(n); }
+
+  function tok(t){
+    var out = [];
+    (t||'').trim().split(/\s+/).forEach(function(raw){
+      if (!new RegExp('['+L+'0-9]','i').test(raw)){
+        if (/^[–—\-:;()]+$/.test(raw) && out.length) out[out.length-1].comma = true;
+        return;
+      }
+      var core = raw.replace(/^[^A-Za-zÄÖÜäöüß0-9]+/, '').replace(/[^A-Za-zÄÖÜäöüß0-9]+$/, '');
+      var end = /[.!?]["“”»«']?$/.test(raw) && ABBR.indexOf(raw.toLowerCase()) < 0 && !/^\d+\.$/.test(raw);
+      out.push({ raw: raw, core: core, n: core.toLowerCase().replace(new RegExp('[^'+L+'0-9]','g'), ''),
+        comma: /[,;:–)]["“”»«']?$/.test(raw) || (!end && /["“”»«]$/.test(raw)), end: end, q: /\?["“”»«']?$/.test(raw) });
+    });
+    return out;
+  }
+  function sents(t){
+    var out = [], cur = [];
+    tok(t).forEach(function(w){ cur.push(w); if (w.end){ out.push(cur); cur = []; } });
+    if (cur.length) out.push(cur);
+    return out;
+  }
+  function stext(s){ return s.map(function(w){ return w.raw; }).join(' '); }
+  function wc(t){ return tok(t).length; }
+  function words(t){ return tok(t).map(function(w){ return w.n; }).filter(Boolean); }
+  function match(list, w){
+    w = w.toLowerCase();
+    var a = w.charAt(0) === '*', b = w.slice(-1) === '*', core = w.replace(/^\*|\*$/g, '');
+    return list.some(function(x){
+      if (a && b) return x.indexOf(core) >= 0;
+      if (b) return x.indexOf(core) === 0;
+      if (a) return x.slice(-core.length) === core;
+      return x === core;
+    });
+  }
+  function hasAny(t, list){
+    var ws = words(t), joined = ' ' + ws.join(' ') + ' ';
+    return list.some(function(w){
+      if (w.indexOf(' ') >= 0) return joined.indexOf(' ' + w.toLowerCase() + ' ') >= 0;
+      return match(ws, w);
+    });
+  }
+  function countAny(t, list){
+    var ws = words(t); var n = 0;
+    ws.forEach(function(x){ if (list.indexOf(x) >= 0) n++; });
+    return n;
+  }
+  function frontAt(s, i){
+    for (var k = 0; k < FRONT_W.length; k++){
+      var p = FRONT_W[k], ok = true;
+      for (var j = 0; j < p.length; j++){ if (!s[i+j] || s[i+j].n !== p[j]){ ok = false; break; } }
+      if (ok){
+        var len = p.length;
+        if ((p[0] === 'heute' || p[0] === 'gestern') && s[i+len] && TIMEN.indexOf(s[i+len].n) >= 0) len++;
+        return len;
+      }
+    }
+    return 0;
+  }
+  function clauses(s){
+    var out = [], cur = [], coord = false;
+    s.forEach(function(w, i){
+      if (CUT.indexOf(w.n) >= 0 && cur.length){ out.push({ ws: cur, coord: coord }); cur = []; coord = true; return; }
+      if (CONJ.indexOf(w.n) >= 0 && cur.length){ out.push({ ws: cur, coord: coord }); cur = []; coord = false; }
+      cur.push(w);
+      if (w.comma){ out.push({ ws: cur, coord: coord }); cur = []; coord = false; }
+    });
+    if (cur.length) out.push({ ws: cur, coord: coord });
+    return out;
+  }
+  function hasFinite(ns){ return ns.some(function(x){ return HAB.indexOf(x) >= 0 || SEI.indexOf(x) >= 0 || MODAL.indexOf(x) >= 0 || FINITE.indexOf(x) >= 0 || PASS.indexOf(x) >= 0; }); }
+  function isInf(w){
+    if (!w || w.core.charAt(0) !== w.core.charAt(0).toLowerCase()) return false;
+    var n = w.n;
+    if (n.length < 4 || !/en$/.test(n)) return false;
+    if (NOTINF.indexOf(n) >= 0) return false;
+    if (/^(ge|be|emp|ent|er|ver|zer|miss|unter|über|hinter|wider|voll)/.test(n)) return false;
+    if (isPart(n)) return false;
+    return true;
+  }
+  /* 2격 꾸밈: am Ende des Tages · am Anfang der Woche */
+  var GEN = ['des','eines','dieses','meines','deines','seines','ihres','unseres','eures','der','einer','dieser','meiner','deiner','seiner','ihrer','unserer','eurer'];
+  function isCap(w){ var c = w.core.charAt(0); return c !== c.toLowerCase(); }
+  function genEnd(s, k){
+    var last = s[k-1];
+    if (!last || last.comma || !isCap(last) || !s[k] || GEN.indexOf(s[k].n) < 0) return k;
+    for (var j = k + 1; j < s.length && j <= k + 4; j++){
+      if (isCap(s[j])) return j + 1;
+      if (s[j].comma) return k;
+    }
+    return k;
+  }
+  var QUANT = ['viele','alle','manche','einige','beide','wenige','mehrere','kein','keine','keiner','jeder','jede','jedes','diese','dieser','dieses','solche'];
+  function advSeit(nx){
+    return !!(nx && nx.core && nx.core === nx.n && PRON.indexOf(nx.n) < 0 && DET.indexOf(nx.n) < 0 && QUANT.indexOf(nx.n) < 0);
+  }
+  /* 쉼표 · 문장 끝 전까지 정동사가 있는지 */
+  function finAhead(s, from){
+    for (var q = from; q < s.length; q++){
+      var w = s[q];
+      if (FINITE.indexOf(w.n) >= 0 || HAB.indexOf(w.n) >= 0 || SEI.indexOf(w.n) >= 0 || MODAL.indexOf(w.n) >= 0 || (w.core === w.n && /^[a-zäöüß]{3,}t$/.test(w.n) && DET.indexOf(w.n) < 0)) return true;
+      if (w.comma || w.end) return false;
+    }
+    return false;
+  }
+  /* 동사 두 번째 자리 */
+  function v2(s){
+    var errs = [];
+    var k = frontAt(s, 0);
+    if (k) k = genEnd(s, k);
+    if (k && s[k]){
+      var nx = s[k].n;
+      if (s[k-1].comma ? frontAt(s, k) : (PRON.indexOf(nx) >= 0 || DET.indexOf(nx) >= 0 || frontAt(s, k))) errs.push({ s: stext(s), msg: '「' + s.slice(0, k).map(function(w){ return w.core; }).join(' ') + '」 다음에는 바로 동사를 씁니다.' });
+    }
+    var MID = ['deshalb','deswegen','trotzdem','dann','danach','außerdem','also','später','zuerst'];
+    for (var m = 1; m < s.length - 1; m++){
+      var pv = s[m-1];
+      if (MID.indexOf(s[m].n) >= 0 && (pv.comma || pv.n === 'und' || pv.n === 'aber') && !s[m].comma){
+        var n3 = s[m+1].n;
+        if (PRON.indexOf(n3) >= 0 || (DET.indexOf(n3) >= 0 && finAhead(s, m + 2))) errs.push({ s: stext(s), msg: '「' + s[m].core + '」 다음에는 바로 동사를 씁니다.' });
+      }
+    }
+    var c0 = s[0] ? s[0].n : '';
+    if (c0 === 'seitdem' && advSeit(s[1])) c0 = '';
+    var sub = (CONJ.indexOf(c0) >= 0 && !(s[1] && (FINITE.indexOf(s[1].n) >= 0 || ['weiß','weißt','wusste','wussten','lebe','lebt','lebte','lebten'].indexOf(s[1].n) >= 0))) || ((c0 === 'als' || c0 === 'während') && s[1] && PRON.indexOf(s[1].n) >= 0);
+    if (sub){
+      for (var i = 0; i < s.length - 1; i++){
+        if (s[i].comma){
+          var n2 = s[i+1].n, fin = finAhead(s, i + 2);
+          if (PRON.indexOf(n2) >= 0 || (DET.indexOf(n2) >= 0 && fin)) errs.push({ s: stext(s), msg: s[0].core + ' … 부분 다음 쉼표 뒤에는 동사를 먼저 씁니다.' });
+          break;
+        }
+      }
+    }
+    return errs;
+  }
+  /* 접속사 · 의문사 뒤 동사 맨 끝 */
+  function vEnd(s){
+    var errs = [], isQ = s.length && s[s.length-1].q;
+    for (var j = 0; j < s.length; j++){
+      var w = s[j].n, prev = s[j-1], nx = s[j+1];
+      /* 부사로 쓴 seitdem (Seitdem arbeite ich …)은 접속사가 아님 */
+      if (w === 'seitdem' && advSeit(nx)) continue;
+      var c = CONJ.indexOf(w) >= 0 ||
+        ((w === 'als' || w === 'während') && nx && PRON.indexOf(nx.n) >= 0) ||
+        (w === 'damit' && prev && prev.comma) ||
+        (WW.indexOf(w) >= 0 && prev && prev.comma && !isQ);
+      if (!c) continue;
+      var cl = [];
+      for (var k = j + 1; k < s.length; k++){
+        if (CUT.indexOf(s[k].n) >= 0 || (s[k].n === 'als' && k > j + 1)) break;
+        cl.push(s[k]);
+        if (s[k].comma || s[k].end) break;
+      }
+      if (cl.length < 2) continue;
+      for (var f = 0; f < cl.length; f++){
+        if (FINITE.indexOf(cl[f].n) >= 0 && cl[f].core.charAt(0) === cl[f].core.charAt(0).toLowerCase()){
+          if (f < cl.length - 1) errs.push({ s: stext(s), msg: s[j].core + ' 부분의 동사(' + cl[f].core + ')는 맨 끝에 씁니다.' });
+          break;
+        }
+      }
+    }
+    return errs;
+  }
+  /* 완료형 · 조동사 뒤 형태 */
+  function forms(s){
+    var errs = [], last = null;
+    clauses(s).forEach(function(c){
+      var cl = c.ws;
+      var ns = cl.map(function(w){ return w.n; });
+      var h = ns.some(function(x){ return HAB.indexOf(x) >= 0; }), se = ns.some(function(x){ return SEI.indexOf(x) >= 0; });
+      var pass = ns.some(function(x){ return PASS.indexOf(x) >= 0; });
+      var mod = ns.some(function(x){ return MODAL.indexOf(x) >= 0; });
+      var t = h && se ? 'mix' : h ? 'h' : se ? 's' : null;
+      var eff = t || (c.coord && !hasFinite(ns) ? last : null);
+      if (t) last = t;
+      if (!pass && (eff === 'h' || eff === 's')){
+        cl.forEach(function(w){
+          if (eff === 'h' && SEIN_ONLY.indexOf(w.n) >= 0) errs.push({ s: stext(s), msg: w.core + ': haben이 아니라 sein과 씁니다.' });
+          if (eff === 's' && HABEN_ONLY.indexOf(w.n) >= 0) errs.push({ s: stext(s), msg: w.core + ': sein이 아니라 haben과 씁니다.' });
+        });
+      }
+      var lastW = cl[cl.length-1], prevW = cl[cl.length-2];
+      /* 쉼표로 이어진 형용사(einer stillen, romantischen Stadt)는 동사가 아님 */
+      var li = s.indexOf(lastW), nxA = s[li+1], nxB = s[li+2];
+      var adjSeries = lastW && lastW.comma && ((prevW && DET.indexOf(prevW.n) >= 0) || (nxA && nxA.core === nxA.n && /(e|en|er|es|em)$/.test(nxA.n) && nxB && isCap(nxB)));
+      if (h && !mod && !pass && !adjSeries){
+        var zu = prevW && prevW.n === 'zu';
+        if (lastW && HAB.indexOf(lastW.n) < 0 && !zu && isInf(lastW) && !isInf(prevW)) errs.push({ s: stext(s), msg: 'haben과 함께 쓰면 ' + lastW.core + ' 대신 과거분사를 씁니다.' });
+        if (lastW && HAB.indexOf(lastW.n) >= 0 && isInf(prevW) && !(cl[cl.length-3] && cl[cl.length-3].n === 'zu')) errs.push({ s: stext(s), msg: 'haben과 함께 쓰면 ' + prevW.core + ' 대신 과거분사를 씁니다.' });
+      }
+      var passLater = s.slice(li + 1).some(function(w){ return PASS.indexOf(w.n) >= 0; });
+      if (mod && !pass && !passLater && lastW && isPart(lastW.n) && !(prevW && isPart(prevW.n))){
+        var m = cl.filter(function(w){ return MODAL.indexOf(w.n) >= 0; })[0];
+        if (!h && !se) errs.push({ s: stext(s), msg: '조동사(' + m.core + ')와 함께 쓰면 ' + lastW.core + ' 대신 원형을 씁니다.' });
+      }
+    });
+    return errs;
+  }
+  /* 명사 대문자 */
+  function nounCase(t, nouns){
+    var seen = {}, out = [], ws = tok(t);
+    ws.forEach(function(w, i){
+      var c = w.core, nx = ws[i+1];
+      if (!c || c !== c.toLowerCase() || nouns.indexOf(w.n) < 0 || seen[w.n]) return;
+      /* 꾸밈말로 쓴 형용사(die wichtigste Frage · herzliche Grüße)는 제외 */
+      if (nx && !w.comma && !w.end && nx.core && nx.core.charAt(0) !== nx.core.charAt(0).toLowerCase()) return;
+      seen[w.n] = 1; out.push(c);
+    });
+    return out;
+  }
+  function run(a, b){
+    var best = 0, prev = new Array(b.length + 1).fill(0);
+    for (var i = 1; i <= a.length; i++){
+      var cur = new Array(b.length + 1).fill(0);
+      for (var j = 1; j <= b.length; j++){ if (a[i-1] === b[j-1]){ cur[j] = prev[j-1] + 1; if (cur[j] > best) best = cur[j]; } }
+      prev = cur;
+    }
+    return best;
+  }
+  function lcs(a, b){
+    var prev = new Array(b.length + 1).fill(0);
+    for (var i = 1; i <= a.length; i++){
+      var cur = new Array(b.length + 1).fill(0);
+      for (var j = 1; j <= b.length; j++) cur[j] = a[i-1] === b[j-1] ? prev[j-1] + 1 : Math.max(prev[j], cur[j-1]);
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function copyFlags(t, src, minRun){
+    var mr = minRun || 6;
+    var srcW = src.map(function(x){ return { tag: x.tag, de: x.de, w: words(x.de) }; });
+    var out = [];
+    sents(t).forEach(function(s){
+      var a = s.map(function(w){ return w.n; }).filter(Boolean);
+      if (a.length < 4) return;
+      var best = null;
+      srcW.forEach(function(x){
+        var r = run(a, x.w), l = lcs(a, x.w);
+        if (r >= mr || (l >= mr && l / a.length >= 0.6)){ var sc = Math.max(r, l); if (!best || sc > best.sc) best = { tag: x.tag, de: x.de, sc: sc }; }
+      });
+      if (best) out.push({ s: stext(s), tag: best.tag, de: best.de });
+    });
+    return out;
+  }
+  function provided(t, starters){
+    var segs = [];
+    starters.forEach(function(st){ st.split(/…|\.\.\./).forEach(function(p){ var w = words(p); if (w.length >= 3) segs.push(w); }); });
+    var ss = sents(t), n = 0;
+    ss.forEach(function(s){
+      var a = s.map(function(w){ return w.n; }).filter(Boolean);
+      if (segs.some(function(g){ return run(a, g) >= 3; })) n++;
+    });
+    return { n: n, total: ss.length };
+  }
+  function perfCount(t){
+    var n = 0;
+    sents(t).forEach(function(s){ clauses(s).forEach(function(c){
+      var ns = c.ws.map(function(w){ return w.n; });
+      if (ns.some(function(x){ return HAB.indexOf(x) >= 0 || SEI.indexOf(x) >= 0; }) && ns.some(function(x){ return isPartLoose(x); })) n++;
+    }); });
+    return n;
+  }
+  /* 단어 이야기: 과거분사와 haben · sein */
+  function keyParts(t, keys){
+    var ss = sents(t);
+    return keys.map(function(k){
+      var found = false, auxOk = false;
+      ss.forEach(function(s){
+        var last = null;
+        clauses(s).forEach(function(c){
+          var ns = c.ws.map(function(w){ return w.n; });
+          var h = ns.some(function(x){ return HAB.indexOf(x) >= 0; }), se = ns.some(function(x){ return SEI.indexOf(x) >= 0; });
+          var t2 = h && se ? 'mix' : h ? 'h' : se ? 's' : null;
+          var eff = t2 || (c.coord && !hasFinite(ns) ? last : null); if (t2) last = t2;
+          if (ns.indexOf(k.part) >= 0){
+            found = true;
+            if (eff === 'mix' ? (k.aux === 'h' ? h : se) : eff === k.aux) auxOk = true;
+          }
+        });
+      });
+      return { k: k, found: found, ok: found && auxOk };
+    });
+  }
+  function structure(t, nouns){
+    var a = [], b = [], c = [];
+    sents(t).forEach(function(s){ a = a.concat(v2(s)); b = b.concat(vEnd(s)); c = c.concat(forms(s)); });
+    return { v2: a, vend: b, forms: c, nouns: nounCase(t, nouns) };
+  }
+  return { tok: tok, sents: sents, stext: stext, wc: wc, words: words, hasAny: hasAny, countAny: countAny, structure: structure,
+    copyFlags: copyFlags, provided: provided, perfCount: perfCount, keyParts: keyParts, v2: v2, vEnd: vEnd, forms: forms, nounCase: nounCase };
+})();
+
+var SC = (function(){
+  function norm(s){
+    return (s || '').replace(/[„“”"»«]/g, '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').trim().replace(/\s*[.!?]+$/, '');
+  }
+  function canon(s){
+    return norm(s).replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss');
+  }
+  function lf(s){ return s.charAt(0).toLowerCase() + s.slice(1); }
+  function noComma(s){ return s.replace(/,/g, '').replace(/\s+/g, ' '); }
+  /* 뜻이 같은 다른 표기를 하나로 맞춘다. 정답과 학생 답에 똑같이 적용하므로 어느 쪽으로 써도 맞는다
+     (umso/desto, gern/gerne, zuhause/zu Hause, 숫자/수사, viele/viele Menschen, Wer …, (der) …, Obwohl … (trotzdem) …, 두 문장/쉼표로 이은 문장) */
+  var NUM = { zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwoelf: 12, dreizehn: 13, vierzehn: 14, fuenfzehn: 15, sechzehn: 16, siebzehn: 17,
+    achtzehn: 18, neunzehn: 19, zwanzig: 20, dreissig: 30, vierzig: 40, fuenfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90, hundert: 100, tausend: 1000 };
+  function soft(s){
+    s = s.replace(/\bumso\b/g, 'desto').replace(/\bgerne\b/g, 'gern').replace(/\bzuhause\b/g, 'zu Hause')
+      .replace(/\b([Aa])uf Grund\b/g, '$1ufgrund').replace(/\b([Mm])it Hilfe\b/g, '$1ithilfe').replace(/\b([Aa])n Stelle\b/g, '$1nstelle')
+      .replace(/\bin Frage\b/g, 'infrage').replace(/\bso dass\b/g, 'sodass').replace(/\bim Stande\b/g, 'imstande').replace(/\bausser Stande\b/g, 'ausserstande')
+      .replace(/\bkennen zu lernen\b/g, 'kennenzulernen').replace(/\bkennen (lernen|gelernt|lernte|lernt|lerne)\b/g, 'kennen$1').replace(/\bspazieren (gehen|gegangen)\b/g, 'spazieren$1')
+      .replace(/selbststaendig/g, 'selbstaendig').replace(/\b([Vv])iele (?:Menschen|Leute)\b/g, '$1iele')
+      .replace(/[.;:!] (Deshalb|Deswegen|Daher|Darum|Trotzdem|Dennoch|Dann|Danach|Ausserdem)\b/gi, function(m, w){ return ', ' + w.toLowerCase(); })
+      .replace(/[A-Za-z]+/g, function(w){ var n = NUM[w.toLowerCase()]; return n ? String(n) : w; });
+    if (/^wer /i.test(s)) s = s.replace(/, der (?=[a-z])/, ', ');
+    if (/^(obwohl|obgleich|auch wenn|selbst wenn) /i.test(s)) s = s.replace(/ (?:trotzdem|dennoch)\b/, '');
+    return s;
+  }
+  function same(a, b){ return lf(a) === lf(b) || lf(soft(a)) === lf(soft(b)); }
+  function rw(input, item){
+    var c = canon(input);
+    if (!c) return { ok: false, empty: true, msg: '문장을 쓰십시오.' };
+    var ans = item.ans.concat(item.alt || []).map(canon); /* alt: 화면에는 보이지 않는 다른 바른 답 */
+    if (ans.some(function(a){ return same(a, c); })) return { ok: true, msg: '맞습니다.' };
+    if (ans.some(function(a){ return same(noComma(a), noComma(c)); })) return { ok: false, msg: '쉼표 자리를 확인하십시오.' };
+    if (ans.some(function(a){ return a.toLowerCase() === c.toLowerCase(); })) return { ok: false, msg: '대문자와 소문자를 확인하십시오. 명사는 대문자로 씁니다.' };
+    if (item.cue && item.cue.trim().indexOf('…') !== 0){
+      var cue = canon(item.cue.replace(/…/g, '')).replace(/,\s*$/, '').trim();
+      if (cue && lf(c).indexOf(lf(cue)) !== 0) return { ok: false, msg: '시작 말을 그대로 쓰십시오: ' + item.cue.replace(/\s*…\s*$/, '') };
+    }
+    var st = ENG.structure(input, []);
+    var fl = st.v2.concat(st.vend, st.forms);
+    if (fl.length) return { ok: false, msg: fl[0].msg };
+    var it = c.toLowerCase().split(' '), best = null;
+    ans.forEach(function(a){
+      var at = a.toLowerCase().split(' '), i = 0;
+      while (i < at.length && i < it.length && at[i] === it[i]) i++;
+      if (!best || i > best.i) best = { i: i, n: at.length };
+    });
+    if (best.i >= it.length) return { ok: false, msg: '문장이 아직 끝나지 않았습니다.' };
+    var w = (norm(input).split(' ')[best.i] || '').replace(/[,.!?]/g, '');
+    return { ok: false, msg: '「' + w + '」 부분부터 다시 확인하십시오.' };
+  }
+  /* 빈칸: 대소문자는 보지 않는다. ä·ö·ü·ß 는 ae·oe·ue·ss 로 써도 맞고, 앞의 - 와 끝의 문장부호는 보지 않는다 */
+  function gkey(s){ return canon(String(s || '').trim().replace(/^-\s*/, '').replace(/[,;:]+$/, '')).toLowerCase(); }
+  function gap(v, g){
+    var n = gkey(v);
+    return !!n && g.a.some(function(a){ return gkey(a) === n; });
+  }
+  return { rw: rw, gap: gap, canon: canon, soft: soft, same: same };
+})();
+
+var SODA_W = (function(){
+  'use strict';
+  var C = { navy: '#2E3A55', text: '#3B4863', sub: '#4A5570', gray: '#626C80', muted: '#6C768A', line: '#D9D3C3', line2: '#E4DFD3',
+    beige: '#F5F2E9', beige2: '#EEEAE0', paper: '#FBF8F1', quote: '#F7F3E8', ok: '#2F7D5B', okBg: '#E6F2EA', bad: '#A8482F', badBg: '#F7E4DE', brown: '#85571F', brownBg: '#F7EDD9' };
+  var DE = { fontFamily: 'var(--serif)' };
+  function h(){ return React.createElement.apply(React, arguments); }
+  function S(a, b){ var o = {}, k; for (k in a) o[k] = a[k]; if (b) for (k in b) o[k] = b[k]; return o; }
+  function badge(){ return null; } /* 문제 앞 레벨 표시는 쓰지 않는다 */
+  var CARD = { background: '#fff', borderRadius: 14, padding: '24px', border: '1px solid var(--border)' };
+  var CAP = { fontSize: 12, fontWeight: 600, color: C.gray, marginBottom: 8, letterSpacing: '0.02em' };
+  var INSTR = { fontSize: 14, color: C.sub, padding: '12px 16px', background: C.beige, borderRadius: 10, borderLeft: '3px solid #C9C2B0', lineHeight: 1.65 };
+  var BTN = { background: C.navy, color: '#fff', border: '1px solid ' + C.navy, padding: '7px 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer', fontWeight: 600 };
+  var BTN2 = { background: '#fff', color: C.sub, border: '1px solid ' + C.line, padding: '7px 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer' };
+  function btnOff(s){ return S(s, { opacity: 0.45, cursor: 'default' }); }
+
+  /* ── 글 확인 도우미 ── */
+  function matchW(x, p){
+    var a = p.charAt(0) === '*', b = p.slice(-1) === '*', core = p.replace(/^\*|\*$/g, '');
+    if (a && b) return x.indexOf(core) >= 0;
+    if (b) return x.indexOf(core) === 0;
+    if (a) return x.slice(-core.length) === core;
+    return x === core;
+  }
+  function countPat(t, list){
+    var ws = ENG.words(t), joined = ' ' + ws.join(' ') + ' ', n = 0;
+    list.forEach(function(p){
+      p = p.toLowerCase();
+      if (p.indexOf(' ') >= 0){
+        var i = 0, k;
+        while ((k = joined.indexOf(' ' + p + ' ', i)) >= 0){ n++; i = k + p.length + 1; }
+      } else ws.forEach(function(x){ if (matchW(x, p)) n++; });
+    });
+    return n;
+  }
+  function lastIsQ(t){ var ss = ENG.sents(t); if (!ss.length) return false; var l = ss[ss.length - 1]; return !!l[l.length - 1].q; }
+  function frontCount(t, list){
+    var n = 0;
+    ENG.sents(t).forEach(function(s){
+      var joined = s.slice(0, 3).map(function(w){ return w.n; });
+      if (list.some(function(p){ var ps = p.split(' '); return ps.every(function(x, i){ return joined[i] === x; }); })) n++;
+    });
+    return n;
+  }
+  function lenLabel(t, n){
+    if (t.unit === 's') return t.min + '–' + t.max + '문장 (현재 ' + n + '문장)';
+    if (t.max) return t.min + '–' + t.max + '단어 (현재 ' + n + '단어)';
+    return t.min + '단어 이상 (현재 ' + n + '단어)';
+  }
+  function evalTask(t, txt){
+    var w = ENG.wc(txt), sN = ENG.sents(txt).length, n = t.unit === 's' ? sN : w;
+    var inRange = n >= t.min && (!t.max || n <= t.max);
+    var items = [{ l: lenLabel(t, n), ok: inRange }], keys = null;
+    (t.checks || []).forEach(function(c){
+      var ok = false, cnt = null;
+      if (c.any) ok = ENG.hasAny(txt, c.any);
+      else if (c.all) ok = c.all.every(function(g){ return ENG.hasAny(txt, g); });
+      else if (c.cnt){ cnt = countPat(txt, c.cnt); ok = cnt >= (c.min || 1); }
+      else if (c.perf){ cnt = ENG.perfCount(txt); ok = cnt >= c.perf; }
+      else if (c.none) ok = !ENG.hasAny(txt, c.none);
+      else if (c.lastq) ok = lastIsQ(txt);
+      else if (c.front){ cnt = frontCount(txt, c.front); ok = cnt >= (c.min || 1); }
+      else if (c.keys){ keys = ENG.keyParts(txt, c.keys); cnt = keys.filter(function(x){ return x.ok; }).length; ok = cnt === c.keys.length; }
+      else if (c.prov){ var pv = ENG.provided(txt, t.starters || []); cnt = pv.n + ' / ' + pv.total; ok = pv.total > 0 && pv.n / pv.total < 0.5; }
+      items.push({ l: c.l.replace('{n}', cnt === null ? '' : cnt), ok: ok, keys: c.keys ? keys : null });
+    });
+    var flags = [];
+    if (t.copySrc && t.copySrc.length){
+      flags = ENG.copyFlags(txt, t.copySrc, t.copyRun || 6);
+      items.push({ l: t.copyL || '본문 문장을 그대로 옮긴 문장 없음', ok: !flags.length });
+    }
+    return { items: items, flags: flags, keys: keys, n: n, w: w, sN: sN, empty: w === 0, inRange: inRange };
+  }
+
+  /* ── 작문 ── */
+  function tkey(t){ return t.key || t.n; }
+  function legacyList(sec, answers){
+    var out = [], cur = {};
+    (sec.tasks || []).forEach(function(t){ if ((t.key || t.n) !== undefined) cur[tkey(t)] = 1; });
+    (sec.legacy || []).forEach(function(x){
+      var from = x.from || sec.legacyId;
+      if (from === sec.id && cur[x.n]) return;
+      var v = ((answers || {})[from] || {})[x.n];
+      if (v && String(v).trim()) out.push({ n: x.n, title: x.title, text: String(v) });
+    });
+    return out;
+  }
+  function kurzSlots(ks){
+    var out = [];
+    ((ks && ks.ex) || []).forEach(function(ex){
+      if (ex.kind === 'gap') ex.parts.forEach(function(x){ if (typeof x !== 'string') out.push(x.s); });
+      else ex.items.forEach(function(it){ out.push(it.s); });
+    });
+    return out;
+  }
+  function filled(v){ return v !== undefined && v !== null && String(v).trim() !== ''; }
+  function writingTotal(sec){ return (sec.tasks || []).length + (sec.kurz ? kurzSlots(sec.kurz).length : 0); }
+  function fixCounts(counts, answers){
+    var D = window.EXERCISE_DATA;
+    ((D && D.sections) || []).forEach(function(sec){
+      if (sec.type !== 'writing' || !sec.w6) return;
+      var a = (answers || {})[sec.id] || {}, n = 0;
+      sec.tasks.forEach(function(t){ if (filled(a[tkey(t)])) n++; });
+      if (sec.kurz){ var k = (answers || {})[sec.kurz.id] || {}; kurzSlots(sec.kurz).forEach(function(s){ if (filled(k[s])) n++; }); }
+      counts[sec.id] = n;
+    });
+    return counts;
+  }
+  function logSecs(data){
+    var out = [];
+    ((data && data.sections) || []).forEach(function(s){
+      if (s.type === 'writing' && s.kurz) out.push({ id: s.kurz.id, title: s.title + ' · Kurzübungen', titleKo: '단편 문제', type: 'kurz' });
+      out.push(s);
+    });
+    return out;
+  }
+  function logVals(log, id){
+    var v = Object.values((log || {})[id] || {}), D = window.EXERCISE_DATA;
+    var s = ((D && D.sections) || []).filter(function(x){ return x.id === id; })[0];
+    if (s && s.kurz) v = v.concat(Object.values((log || {})[s.kurz.id] || {}));
+    return v;
+  }
+  function liStyle(state){
+    return { position: 'relative', paddingLeft: 24, margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.6, color: state === 'wait' ? C.muted : C.text, textAlign: 'left' };
+  }
+  function mark(state){
+    var t = state === 'ok' ? '✓' : state === 'no' ? '✗' : '·';
+    var col = state === 'ok' ? C.ok : state === 'no' ? C.bad : C.muted;
+    return h('span', { role: 'img', 'aria-label': state === 'ok' ? '완료' : state === 'no' ? '확인 필요' : '아직', style: { position: 'absolute', left: 4, top: 0, fontWeight: 700, color: col } }, t);
+  }
+  function checkLi(key, label, state, extra){
+    return h('li', { key: key, style: liStyle(state) }, mark(state), label, extra || null);
+  }
+  function fxRow(i, s, why){
+    return h('div', { key: i, style: { margin: '4px 0 0', padding: '6px 10px', background: C.paper, borderRadius: 8, border: '1px solid ' + C.beige2 } },
+      h('div', { style: S(DE, { fontSize: 13.5, color: C.text }) }, s), h('div', { style: { fontSize: 12.5, color: C.bad, marginTop: 2 } }, why));
+  }
+  function structBox(st, empty){
+    function rows(arr){
+      var seen = {}, u = [];
+      arr.forEach(function(x){ var k = x.s + '|' + x.msg; if (!seen[k]){ seen[k] = 1; u.push(x); } });
+      var out = u.slice(0, 3).map(function(x, i){ return fxRow(i, x.s, x.msg); });
+      if (u.length > 3) out.push(h('div', { key: 'm', style: { fontSize: 12, color: C.muted, marginTop: 4 } }, '외 ' + (u.length - 3) + '곳'));
+      return out;
+    }
+    var R = [
+      ['v2', '동사 두 번째 자리 (시간 표현 · deshalb · Weil … 부분 다음)', st ? st.v2 : []],
+      ['ve', '접속사 · 의문사 뒤 동사 맨 끝 (weil · dass · wann …)', st ? st.vend : []],
+      ['fo', '완료형 · 조동사 뒤 형태 (bin gegangen · habe gespielt · kann kommen)', st ? st.forms : []]
+    ];
+    var lis = R.map(function(r){
+      var state = empty ? 'wait' : (r[2].length ? 'no' : 'ok');
+      return checkLi(r[0], r[1], state, !empty && r[2].length ? h('div', null, rows(r[2])) : null);
+    });
+    var nn = st ? st.nouns : [];
+    lis.push(checkLi('nc', '명사 대문자', empty ? 'wait' : (nn.length ? 'no' : 'ok'), !empty && nn.length ? h('div', null, fxRow(0, nn.map(function(x){ return x + ' → ' + x.charAt(0).toUpperCase() + x.slice(1); }).join(', '), '명사는 대문자로 시작합니다.')) : null));
+    return h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px dashed ' + C.line } },
+      h('div', { style: CAP }, '문장 구조 자동 확인'),
+      h('ul', { style: { listStyle: 'none', margin: 0, padding: 0 } }, lis),
+      h('p', { style: { fontSize: 12, color: C.muted, margin: '8px 0 0', lineHeight: 1.6 } }, '자주 틀리는 형태만 찾습니다.', h('br'), '관사 · 어미 · 철자는 첨삭에서 확인합니다.'));
+  }
+  function keyChips(keys, empty){
+    return h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6, margin: '6px 0 2px' } }, keys.map(function(x, i){
+      var k = x.k, aux = k.aux === 's' ? 'sein' : 'haben', st = { fontSize: 12.5, padding: '3px 9px', borderRadius: 99, border: '1px solid ' + C.line2, background: C.paper, color: C.sub };
+      if (empty) return h('span', { key: i, style: st }, '· ', h('span', { style: DE }, k.inf));
+      if (x.ok) return h('span', { key: i, style: S(st, { background: C.okBg, borderColor: '#BFDCCB', color: C.ok }) }, '✓ ', h('span', { style: DE }, k.part), ' · ' + aux);
+      if (x.found) return h('span', { key: i, style: S(st, { background: C.badBg, borderColor: '#E9C3B8', color: C.bad }) }, '✗ ', h('span', { style: DE }, k.part), ': ' + aux + '과 씁니다');
+      return h('span', { key: i, style: S(st, { background: C.badBg, borderColor: '#E9C3B8', color: C.bad }) }, '✗ ', h('span', { style: DE }, k.inf), ' → 과거분사 없음');
+    }));
+  }
+  function numDot(n, size){
+    return h('span', { style: { flexShrink: 0, width: size || 20, height: size || 20, borderRadius: 99, background: C.navy, color: '#fff', fontSize: size ? 13 : 11, fontWeight: 700,
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginTop: 2 } }, n);
+  }
+  function planBox(plan){
+    var CHIP = { display: 'inline-flex', flexDirection: 'column', gap: 1, padding: '5px 10px', borderRadius: 8, background: '#fff', border: '1px solid ' + C.line, maxWidth: '100%', boxSizing: 'border-box', textAlign: 'left' };
+    return h('div', { key: 'pl', style: { background: C.beige, border: '1px solid ' + C.beige2, borderRadius: 10, padding: '12px 16px', margin: '0 0 12px' } },
+      h('div', { style: CAP }, 'Schreibplan / 쓰기 계획'),
+      h('p', { style: { fontSize: 13, color: C.sub, margin: '0 0 4px', lineHeight: 1.6 } }, '단계마다 질문에 답하듯 한두 문장씩 쓰십시오.', h('br'), '아이디어는 단어 묶음입니다. 하나를 골라 동사 형태와 어순을 바꿔 내 문장으로 만드십시오.'),
+      plan.map(function(s, i){
+        return h('div', { key: i, style: { display: 'flex', gap: 10, padding: '10px 0 8px', borderTop: '1px solid ' + C.beige2 } }, numDot(i + 1),
+          h('div', { style: { minWidth: 0, flex: 1 } },
+            h('div', { style: S(DE, { fontSize: 14.5, fontWeight: 600, color: C.navy }) }, s.name, h('span', { style: { fontWeight: 400, fontSize: 12.5, color: C.gray, marginLeft: 8 } }, s.size)),
+            h('div', { style: { fontSize: 13.5, color: C.text, lineHeight: 1.6, margin: '2px 0 6px' } }, s.q),
+            s.ideas && s.ideas.length ? h('div', { style: { fontSize: 12, color: C.muted, margin: '0 0 4px' } }, '아이디어') : null,
+            s.ideas && s.ideas.length ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } }, s.ideas.map(function(x, j){
+              return h('span', { key: j, style: CHIP }, h('span', { lang: 'de', style: S(DE, { fontSize: 14, color: C.text, lineHeight: 1.45, overflowWrap: 'anywhere' }) }, x[0]),
+                h('span', { style: { fontSize: 12, color: C.gray, lineHeight: 1.4 } }, x[1])); })) : null,
+            s.start && s.start.length ? h('div', { style: { fontSize: 13, color: C.sub, marginTop: 8, lineHeight: 1.6 } }, '시작 말: ',
+              s.start.map(function(x, j){ return h('span', { key: j, lang: 'de', style: S(DE, { fontWeight: 600, color: C.navy, marginRight: 12, overflowWrap: 'anywhere' }) }, x.replace(/ …/g, '\u00a0…')); })) : null));
+      }));
+  }
+  function partHead(n, de, ko){
+    return h('div', { style: { display: 'flex', gap: 10, alignItems: 'center', padding: '6px 2px 0' } }, numDot(n, 28),
+      h('div', { style: { minWidth: 0 } }, h('div', { style: S(DE, { fontSize: 18, fontWeight: 600, color: C.navy }) }, de), h('div', { style: { fontSize: 13, color: C.gray } }, ko)));
+  }
+  function WTask(p){
+    var t = p.task, sec = p.sec, txt = p.answer || '';
+    var hs = React.useState(false), showHints = hs[0], setShowHints = hs[1];
+    var r = evalTask(t, txt), empty = r.empty;
+    var st = sec.struct !== false && !empty ? ENG.structure(txt, sec.nouns || []) : null;
+    var P = S(DE, { fontSize: 15, lineHeight: 1.7, color: C.text, margin: '0 0 12px', textAlign: 'justify', hyphens: 'auto', whiteSpace: 'pre-line' });
+    var kids = [];
+    kids.push(h('div', { key: 'hd', style: { display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 4 } }, badge(t.l),
+      h('h3', { style: { margin: 0, fontSize: 17, color: C.navy, fontWeight: 600 } }, t.head || ('Aufgabe ' + t.n + ': ' + t.title))));
+    kids.push(h('div', { key: 'mt', style: { fontSize: 13, color: C.gray, margin: '0 0 14px' } }, [t.ko, t.target, t.time ? '약 ' + t.time + '분' : ''].filter(Boolean).join(' · ')));
+    kids.push(h('p', { key: 'pr', className: 'ue-just', style: P }, t.prompt));
+    if (t.points && t.points.length) kids.push(h('ul', { key: 'pt', style: S(DE, { listStyle: 'none', fontSize: 15, lineHeight: 1.7, color: C.text, margin: '-4px 0 12px', padding: 0 }) },
+      t.points.map(function(x, i){ return h('li', { key: i, style: { display: 'flex', gap: 8, marginBottom: 2 } }, h('span', { style: { color: C.muted } }, '→'), h('span', null, x)); })));
+    if (t.quote) kids.push(h('div', { key: 'qt', style: { background: C.quote, borderLeft: '3px solid ' + C.line, borderRadius: 6, padding: '10px 14px', margin: '0 0 12px' } },
+      h('div', { style: { fontSize: 12, fontWeight: 600, color: C.gray, marginBottom: 4 } }, t.quote.src || 'Online-Gästebuch'),
+      h('p', { style: S(DE, { fontSize: 15, lineHeight: 1.7, color: C.text, margin: 0 }) }, '„' + t.quote.text + '“'),
+      h('div', { style: S(DE, { fontSize: 13.5, color: C.gray, marginTop: 4, textAlign: 'right' }) }, t.quote.who)));
+    if (t.prompt2) kids.push(h('p', { key: 'p2', style: P }, t.prompt2));
+    if (t.keyLines) kids.push(h('div', { key: 'kl', style: { background: C.beige, border: '1px solid ' + C.beige2, borderRadius: 10, padding: '12px 16px', margin: '0 0 12px' } },
+      h('div', { style: CAP }, 'Stichwörter / 단어'),
+      t.keyLines.map(function(k, i){ return h('div', { key: i, style: S(DE, { fontSize: 14.5, lineHeight: 1.6, color: C.text, padding: '4px 0', borderTop: i ? '1px solid ' + C.beige2 : 'none', textAlign: 'left' }) },
+        h('strong', { style: { color: C.navy } }, k[0]), h('span', { style: { color: C.muted } }, ' → '), k[1]); })));
+    if (t.outline) kids.push(h('div', { key: 'ol', style: { background: C.beige, border: '1px solid ' + C.beige2, borderRadius: 10, padding: '12px 16px', margin: '0 0 12px' } },
+      h('div', { style: CAP }, 'Gliederung / 아웃라인'),
+      t.outline.map(function(o, i){ return h('div', { key: i, style: { display: 'flex', gap: 10, padding: '5px 0', borderTop: i ? '1px solid ' + C.beige2 : 'none' } },
+        h('span', { style: { flexShrink: 0, width: 20, height: 20, borderRadius: 99, background: C.navy, color: '#fff', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginTop: 2 } }, i + 1),
+        h('div', { style: { minWidth: 0 } }, h('div', { style: S(DE, { fontSize: 14.5, fontWeight: 600, color: C.navy }) }, o[0], h('span', { style: { fontWeight: 400, fontSize: 12.5, color: C.gray, marginLeft: 8 } }, o[1])),
+          h('div', { style: S(DE, { fontSize: 14, color: C.text, lineHeight: 1.6 }) }, o[2]))); })));
+    if (t.plan) kids.push(planBox(t.plan));
+    if (!t.plan && t.starters && t.starters.length) kids.push(h('div', { key: 'st', style: { margin: '0 0 12px' } }, h('div', { style: CAP }, 'Satzanfänge / 문장 첫머리 예시'),
+      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } }, t.starters.map(function(s, i){ return h('span', { key: i, style: S(DE, { fontSize: 14, padding: '3px 10px', borderRadius: 8, background: '#F1EDE0', border: '1px solid ' + C.line, color: C.text }) }, s); }))));
+    if ((t.hints && t.hints.length) || (t.nv && t.nv.length)){
+      kids.push(h('button', { key: 'hb', type: 'button', onClick: function(){ setShowHints(!showHints); }, 'aria-expanded': showHints,
+        style: { background: 'none', border: '1px solid ' + C.line, padding: '6px 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer', color: C.sub, margin: '2px 0 12px', display: 'flex', alignItems: 'center', gap: 6 } },
+        showHints ? '−' : '+', ' Nützliche Ausdrücke / 유용한 표현'));
+      if (showHints) kids.push(h('div', { key: 'hl', style: { background: C.beige, borderRadius: 10, padding: '14px 18px', marginBottom: 14, border: '1px solid ' + C.beige2 } },
+        [['Ausdrücke', t.hints], ['Nomen-Verb-Verbindungen', t.nv]].filter(function(g){ return g[1] && g[1].length; }).map(function(g, gi){
+          return h('div', { key: gi, style: { marginTop: gi ? 12 : 0 } }, h('div', { style: CAP }, g[0]), g[1].map(function(x, i){
+            return h('div', { key: i, style: { fontSize: 13.5, lineHeight: 1.6, color: C.text } }, h('span', { style: S(DE, { fontWeight: 600 }) }, '• ' + x[0]), h('span', { style: { color: C.gray } }, ' — ' + x[1])); })); })));
+    }
+    kids.push(h('textarea', { key: 'ta', value: txt, lang: 'de', spellCheck: false, 'aria-label': (t.head || 'Aufgabe ' + t.n) + ' 답안', rows: t.rows || 9,
+      onChange: function(e){ p.onChange(sec.id, tkey(t), e.target.value); }, placeholder: 'Schreiben Sie hier …',
+      style: { width: '100%', padding: '14px 16px', fontSize: 15, borderRadius: 12, border: '1.5px solid ' + C.line, outline: 'none', resize: 'vertical', fontFamily: 'var(--serif)',
+        lineHeight: 1.7, color: C.navy, background: C.paper, boxSizing: 'border-box', minHeight: 180, transition: 'border-color 0.2s' },
+      onFocus: function(e){ e.target.style.borderColor = C.navy; }, onBlur: function(e){ e.target.style.borderColor = C.line; } }));
+    kids.push(h('div', { key: 'wc', style: { textAlign: 'right', fontSize: 12.5, color: r.inRange ? C.ok : C.muted, marginTop: 6, fontWeight: r.inRange ? 600 : 400 } },
+      (t.unit === 's' ? r.sN + ' Sätze · ' + r.w + ' Wörter' : r.w + ' Wörter') + ' · Ziel: ' + t.goal));
+    var lis = r.items.map(function(it, i){
+      var state = empty ? 'wait' : (it.ok ? 'ok' : 'no');
+      return checkLi(i, it.l, state, it.keys ? keyChips(it.keys, empty) : null);
+    });
+    var flagEls = empty ? [] : r.flags.map(function(f, i){
+      return h('div', { key: i, style: { margin: '6px 0 0', padding: '8px 12px', background: C.badBg, borderRadius: 8, border: '1px solid #E9C3B8' } },
+        h('div', { style: { fontSize: 12.5, fontWeight: 600, color: C.bad } }, f.tag + ' 문장과 거의 같은 문장입니다. 내 말로 바꾸어 쓰십시오.'),
+        h('div', { style: S(DE, { fontSize: 13.5, color: C.text, marginTop: 2 }) }, f.s),
+        h('div', { style: S(DE, { fontSize: 12.5, color: C.gray, marginTop: 2 }) }, f.tag + ': ' + f.de));
+    });
+    kids.push(h('div', { key: 'ck', style: { marginTop: 12, padding: '12px 16px', background: '#fff', border: '1px solid ' + C.line2, borderRadius: 10 } },
+      h('div', { style: CAP }, '스스로 점검' + (empty ? ' · 글을 쓰면 바로 확인됩니다' : '')),
+      h('ul', { style: { listStyle: 'none', margin: 0, padding: 0 } }, lis), flagEls,
+      sec.struct !== false ? structBox(st, empty) : null));
+    return h('div', { style: CARD, className: 'q-card' }, kids);
+  }
+  function LegacyBox(p){
+    return h('div', { style: S(CARD, { background: C.paper }) },
+      h('div', { style: { fontSize: 15, fontWeight: 600, color: C.navy, marginBottom: 4 } }, '이전 작문 과제에 쓴 글'),
+      h('p', { style: { fontSize: 13.5, color: C.sub, margin: '0 0 12px', lineHeight: 1.6 } }, '작문 과제가 바뀌기 전에 쓴 글입니다.', h('br'), '여기서는 고칠 수 없고, 제출하면 새 과제 답안과 함께 전송됩니다.'),
+      p.items.map(function(x, i){ return h('div', { key: i, style: { marginTop: i ? 12 : 0 } },
+        h('div', { style: { fontSize: 13, fontWeight: 600, color: C.gray, marginBottom: 4 } }, 'Aufgabe ' + x.n + ': ' + x.title),
+        h('div', { style: S(DE, { fontSize: 14.5, lineHeight: 1.7, color: C.text, whiteSpace: 'pre-wrap', background: '#fff', border: '1px solid ' + C.line2, borderRadius: 10, padding: '10px 14px' }) }, x.text)); }));
+  }
+  function WritingSection(p){
+    var sec = p.section, secAns = p.secAns || {}, kids = [], A = p.answers || {};
+    if (sec.instruction || sec.note) kids.push(h('div', { key: 'in', style: INSTR }, sec.instruction ? h('div', { style: S(DE, { color: C.text }) }, sec.instruction) : null,
+      sec.note ? h('div', { style: { marginTop: sec.instruction ? 6 : 0, whiteSpace: 'pre-line' } }, sec.note) : null));
+    if (sec.kurz){
+      kids.push(h('div', { key: 'k0' }, partHead(1, 'Kurzübungen', '단편 문제 · 작문 전에 문장 구조를 연습합니다' + (sec.kurz.minutes ? ' (약 ' + sec.kurz.minutes + '분)' : ''))));
+      kids.push(h(KurzSection, { key: 'k1', section: sec.kurz, secAns: A[sec.kurz.id] || {}, answers: A, onChange: p.onChange }));
+      kids.push(h('div', { key: 'w0' }, partHead(2, 'Schreibaufgabe', '작문 · 위에서 연습한 구조를 한 번 이상 써 봅니다')));
+    }
+    var leg = legacyList(sec, A);
+    if (leg.length) kids.push(h(LegacyBox, { key: 'lg', items: leg }));
+    sec.tasks.forEach(function(t){ kids.push(h(WTask, { key: 'w' + tkey(t), task: t, sec: sec, answer: secAns[tkey(t)], onChange: p.onChange })); });
+    return h('div', { style: { display: 'grid', gap: 24 } }, kids);
+  }
+
+  /* ── 단편 문제 ── */
+  function parseSt(v){ try { return v ? JSON.parse(v) || {} : {}; } catch (e) { return {}; } }
+  /* 확인 기록 한 번 더하기. 처음 답을 남기기 전의 옛 기록에는 v1 이 없다 */
+  function tally(sv, ok, v1, o1){
+    var old = sv.c || (sv.t || 0) + (sv.ok ? 1 : 0), o = { t: (sv.t || 0) + (ok ? 0 : 1), s: sv.s || 0, ok: ok ? 1 : 0, c: old + 1 };
+    if (!old){ o.v1 = v1; o.o1 = o1; } else if (sv.v1 !== undefined){ o.v1 = sv.v1; o.o1 = sv.o1; }
+    return o;
+  }
+  function shownSt(sv, ok){ var o = {}, k; for (k in sv) o[k] = sv[k]; o.t = sv.t || 0; o.s = 1; o.ok = ok; return o; }
+  function fbLine(fb){
+    if (!fb) return null;
+    return h('div', { role: 'status', style: { marginTop: 8, fontSize: 13.5, lineHeight: 1.55, color: fb.ok ? C.ok : C.bad, fontWeight: 600 } }, (fb.empty ? '' : fb.ok ? '✓ ' : '✗ ') + fb.msg);
+  }
+  function KItem(p){
+    var it = p.it, sid = p.sec.id, v = p.secAns[it.s] || '', sv = parseSt(p.st[it.s]);
+    var fs = React.useState(null), fb = fs[0], setFb = fs[1];
+    var ss = React.useState(!!sv.s), shown = ss[0], setShown = ss[1];
+    function save(o){ p.onChange(sid + '_st', it.s, JSON.stringify(o)); }
+    function check(){
+      var r = SC.rw(v, it);
+      if (r.empty){ setFb({ ok: false, empty: true, msg: r.msg }); return; }
+      setFb({ ok: r.ok, msg: r.msg });
+      save(tally(sv, r.ok, v.trim(), r.ok ? 1 : 0));
+    }
+    var canShow = (sv.t || 0) >= 2 || shown;
+    var cueLab = it.cue && it.cue.trim().indexOf('…') === 0 ? '문장 모양: ' : '시작 말: ';
+    return h('div', { style: { padding: '14px 0', borderTop: p.i ? '1px solid ' + C.beige2 : 'none' } },
+      h('div', { style: { display: 'flex', gap: 10, alignItems: 'flex-start' } },
+        h('strong', { style: { fontSize: 14, color: C.navy, minWidth: 18, paddingTop: 7 } }, (p.i + 1) + '.'),
+        h('div', { style: { flex: 1, minWidth: 0 } },
+          h('div', { style: S(DE, { fontSize: 15, lineHeight: 1.65, color: C.text, background: C.beige, borderRadius: 8, padding: '7px 12px' }) }, it.src),
+          h('div', { style: { fontSize: 13.5, color: C.sub, margin: '8px 0 6px', lineHeight: 1.55 } }, it.ins ? it.ins + ' ' : '', it.cue ? h('span', null, cueLab, h('span', { style: S(DE, { fontWeight: 600, color: C.navy }) }, it.cue)) : null),
+          h('textarea', { value: v, lang: 'de', spellCheck: false, autoComplete: 'off', rows: it.ans[0].length > 64 ? 3 : 2, 'aria-label': p.ex.t + ' ' + (p.i + 1) + '번 답',
+            onChange: function(e){ setFb(null); p.onChange(sid, it.s, e.target.value.replace(/\s*\n\s*/g, ' ')); },
+            onKeyDown: function(e){ if (e.key === 'Enter'){ e.preventDefault(); check(); } },
+            placeholder: 'Schreiben Sie den Satz hier …',
+            style: { width: '100%', boxSizing: 'border-box', padding: '9px 14px', fontSize: 16, lineHeight: 1.5, borderRadius: 10, outline: 'none', color: C.navy, fontFamily: 'var(--serif)', background: C.paper, resize: 'vertical', display: 'block',
+              border: '1.5px solid ' + (fb && !fb.empty ? (fb.ok ? C.ok : C.bad) : C.line) } }),
+          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 } },
+            h('button', { type: 'button', onClick: check, style: BTN }, '확인하기'),
+            h('button', { type: 'button', disabled: !canShow, title: canShow ? '' : '두 번 틀린 뒤에 볼 수 있습니다', onClick: function(){ if (!canShow) return; setShown(true); if (!sv.s) save(shownSt(sv, sv.ok || 0)); },
+              style: canShow ? BTN2 : btnOff(BTN2) }, '정답 보기')),
+          fbLine(fb),
+          shown ? h('div', { style: { marginTop: 8, padding: '8px 12px', background: C.okBg, borderRadius: 8, fontSize: 14, color: C.text, lineHeight: 1.6 } },
+            h('div', { style: { fontSize: 12, fontWeight: 600, color: C.ok } }, '정답'), h('div', { style: DE }, it.ans[0]),
+            it.ans.length > 1 ? h('div', { style: { fontSize: 12, fontWeight: 600, color: C.ok, marginTop: 4 } }, '다른 정답') : null,
+            it.ans.slice(1).map(function(a, i){ return h('div', { key: i, style: DE }, a); })) : null)));
+  }
+  function KGap(p){
+    var ex = p.ex, sid = p.sec.id, gaps = ex.parts.filter(function(x){ return typeof x !== 'string'; }), key = gaps[0].s, sv = parseSt(p.st[key]);
+    var fs = React.useState(null), fb = fs[0], setFb = fs[1];
+    var ms = React.useState({}), marks = ms[0], setMarks = ms[1];
+    var bs = React.useState(false), bank = bs[0], setBank = bs[1];
+    function save(o){ p.onChange(sid + '_st', key, JSON.stringify(o)); }
+    function val(g){ return p.secAns[g.s] || ''; }
+    function check(){
+      var bad = 0, blank = 0, m = {};
+      gaps.forEach(function(g){ var v = val(g).trim(); if (!v){ blank++; return; } var ok = SC.gap(v, g); m[g.s] = ok ? 'ok' : 'no'; if (!ok) bad++; });
+      setMarks(m);
+      if (blank){ setFb({ ok: false, empty: true, msg: '빈칸 ' + blank + '곳을 채우십시오.' }); return; }
+      setFb(bad ? { ok: false, msg: bad + '곳을 다시 확인하십시오.' } : { ok: true, msg: '모두 맞았습니다.' });
+      save(tally(sv, !bad, gaps.map(function(g){ return val(g).trim(); }), gaps.map(function(g){ return SC.gap(val(g), g) ? 1 : 0; })));
+    }
+    function reset(){ gaps.forEach(function(g){ if (val(g)) p.onChange(sid, g.s, ''); }); setMarks({}); setFb(null); }
+    var canShow = (sv.t || 0) >= 2 || !!sv.s;
+    function show(){ if (!canShow) return; var m = {}; gaps.forEach(function(g){ m[g.s] = 'ok'; if (val(g) !== g.a[0]) p.onChange(sid, g.s, g.a[0]); }); setMarks(m); setFb({ ok: true, msg: '정답을 넣었습니다.' }); if (!sv.s) save(shownSt(sv, 0)); }
+    function gin(g, idx){
+      var mk = marks[g.s], w = g.w || (ex.end ? 2.6 : 3.8);
+      return h('input', { key: 'g' + idx, type: 'text', value: val(g), lang: 'de', spellCheck: false, autoComplete: 'off', 'aria-label': '빈칸 ' + (idx + 1),
+        onChange: function(e){ var m2 = S(marks); delete m2[g.s]; setMarks(m2); setFb(null); p.onChange(sid, g.s, e.target.value); },
+        style: { width: w + 'em', margin: '0 3px', padding: '2px 6px', fontSize: 15, fontFamily: 'var(--serif)', color: C.navy, textAlign: 'center', borderRadius: 6, outline: 'none',
+          background: mk === 'ok' ? C.okBg : mk === 'no' ? C.badBg : C.paper, border: '1.5px solid ' + (mk === 'ok' ? C.ok : mk === 'no' ? C.bad : C.line), verticalAlign: 'baseline' } });
+    }
+    var out = [], gi = 0;
+    for (var i = 0; i < ex.parts.length; i++){
+      var x = ex.parts[i], nx = ex.parts[i + 1];
+      if (typeof x !== 'string'){ out.push(gin(x, gi++)); continue; }
+      if (ex.end && nx && typeof nx !== 'string'){
+        var m = x.match(/^([\s\S]*?)(\S+)$/);
+        if (m){ out.push(m[1]); out.push(h('span', { key: 'n' + i, style: { whiteSpace: 'nowrap' } }, m[2], gin(nx, gi++))); i++; continue; }
+      }
+      out.push(x);
+    }
+    return h('div', { style: { paddingTop: 6 } },
+      h('div', { style: S(DE, { fontSize: 15.5, lineHeight: 2.3, color: C.text, textAlign: 'left' }) }, out),
+      ex.bank && bank ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0 0' } }, ex.bank.map(function(b, i){ return h('span', { key: i, style: S(DE, { fontSize: 14, padding: '3px 10px', borderRadius: 8, background: '#F1EDE0', border: '1px solid ' + C.line, color: C.text }) }, b); })) : null,
+      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 } },
+        h('button', { type: 'button', onClick: check, style: BTN }, '확인하기'),
+        ex.bank ? h('button', { type: 'button', onClick: function(){ setBank(!bank); }, 'aria-expanded': bank, style: BTN2 }, bank ? '보기 단어 닫기' : '보기 단어 보기') : null,
+        h('button', { type: 'button', onClick: reset, style: BTN2 }, '처음부터'),
+        h('button', { type: 'button', disabled: !canShow, title: canShow ? '' : '두 번 틀린 뒤에 볼 수 있습니다', onClick: show, style: canShow ? BTN2 : btnOff(BTN2) }, '정답 보기')),
+      fbLine(fb));
+  }
+  function KEx(p){
+    var ex = p.ex;
+    return h('div', { style: CARD, className: 'q-card' },
+      h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 10px', marginBottom: 6 } },
+        h('span', { style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 24, height: 24, borderRadius: 6, background: C.navy, color: '#fff', fontSize: 13, fontWeight: 700 } }, ex.tag),
+        h('h3', { style: { margin: 0, fontSize: 16.5, color: C.navy, fontWeight: 600 } }, ex.t),
+        h('span', { style: S(DE, { fontSize: 13.5, color: C.gray }) }, ex.de)),
+      ex.aim ? h('div', { style: { fontSize: 13, color: C.gray, margin: '0 0 6px' } }, '연습: ' + ex.aim) : null,
+      h('div', { style: { fontSize: 13.5, color: C.sub, fontWeight: 600, margin: '8px 0 2px' } }, ex.cap || (ex.kind === 'gap' ? (ex.end ? '빈칸에 어미를 쓰십시오.' : '빈칸에 알맞은 말을 쓰십시오.') : '시작 말에 이어 문장 전체를 쓰십시오.')),
+      ex.kind === 'gap' ? h(KGap, p) : ex.items.map(function(it, i){ return h(KItem, { key: i, it: it, i: i, ex: ex, sec: p.sec, secAns: p.secAns, st: p.st, onChange: p.onChange }); }));
+  }
+  function KurzSection(p){
+    var sec = p.section, secAns = p.secAns || {}, st = (p.answers || {})[sec.id + '_st'] || {};
+    return h('div', { style: { display: 'grid', gap: 20 } },
+      h('div', { style: INSTR }, h('div', { style: S(DE, { color: C.text }) }, sec.instruction), sec.note ? h('div', { style: { marginTop: 6, whiteSpace: 'pre-line' } }, sec.note) : null),
+      sec.ex.map(function(ex, i){ return h(KEx, { key: i, ex: ex, sec: sec, secAns: secAns, st: st, onChange: p.onChange }); }));
+  }
+  function kurzTotal(sec){
+    var n = 0;
+    (sec.ex || []).forEach(function(ex){ n += ex.kind === 'gap' ? ex.parts.filter(function(x){ return typeof x !== 'string'; }).length : ex.items.length; });
+    return n;
+  }
+
+  /* ── 답안 파일 ── */
+  function exportWriting(sec, secAns, answers, log, lines, sub, stamp){
+    log = log || {};
+    if (sec.kurz){
+      lines.push('  [1단계] 단편 문제 (Kurzübungen)');
+      lines.push('');
+      exportKurz(sec.kurz, (answers || {})[sec.kurz.id] || {}, answers, log, lines, sub, stamp);
+      lines.push('  [2단계] 작문 (Schreibaufgabe)');
+      lines.push('');
+    }
+    sec.tasks.forEach(function(t){
+      var txt = secAns[tkey(t)] || '', s = stamp ? stamp((log[sec.id] || {})[tkey(t)]) : '';
+      var info = t.unit === 's' ? ENG.sents(txt).length + ' Sätze · ' + ENG.wc(txt) + ' Wörter' : ENG.wc(txt) + ' Wörter';
+      lines.push('  ' + (t.head || 'Aufgabe ' + t.n + ': ' + t.title) + (txt.trim() ? '  (' + info + ')' : '') + (s ? '   (작성 ' + s + ')' : ''));
+      lines.push('  ' + sub);
+      (txt || '(keine Antwort)').split('\n').forEach(function(l){ lines.push('  ' + l); });
+      lines.push('');
+    });
+    legacyList(sec, answers).forEach(function(x){
+      lines.push('  (이전 과제) Aufgabe ' + x.n + ': ' + x.title);
+      lines.push('  ' + sub);
+      x.text.split('\n').forEach(function(l){ lines.push('  ' + l); });
+      lines.push('');
+    });
+  }
+  /* 처음 확인한 답 · 확인 횟수 */
+  function firstRw(sv, v){
+    if (!sv.c) return v && !sv.t && !sv.ok && !sv.s ? ' · 확인하기를 누르지 않음' : ''; /* 횟수를 남기기 전의 옛 기록이면 아무 말도 붙이지 않는다 */
+    return (typeof sv.v1 === 'string' && sv.v1 !== v ? ' · 처음 답: ' + sv.v1 + (sv.o1 ? ' ✓' : ' ✗') : '') + ' · 확인 ' + sv.c + '회';
+  }
+  function firstGap(sv, n){
+    if (!sv.c) return '';
+    var o = Array.isArray(sv.o1) ? sv.o1.filter(Boolean).length : -1;
+    return (o >= 0 ? ' · 처음 확인에서 맞은 곳 ' + o + '/' + n : '') + ' · 확인 ' + sv.c + '회';
+  }
+  function exportKurz(sec, secAns, answers, log, lines, sub, stamp){
+    log = log || {};
+    var st = (answers || {})[sec.id + '_st'] || {};
+    sec.ex.forEach(function(ex){
+      lines.push('  단편 ' + ex.tag + ' · ' + ex.t + ' (' + ex.de + ')');
+      if (ex.kind === 'gap'){
+        var gaps = ex.parts.filter(function(x){ return typeof x !== 'string'; }), sv = parseSt(st[gaps[0].s]);
+        var cells = gaps.map(function(g){ var v = (secAns[g.s] || '').trim(); if (!v) return '—'; return v + (SC.gap(v, g) ? ' ✓' : ' ✗(' + g.a[0] + ')'); });
+        var s = stamp ? stamp((log[sec.id] || {})[gaps[0].s]) : '';
+        lines.push('  ' + ex.tag + '1–' + ex.tag + gaps.length + '. ' + cells.join(' · ') + firstGap(sv, gaps.length) + (sv.s ? ' · 정답 보기 사용' : '') + (s ? '   (' + s + ')' : ''));
+      } else {
+        ex.items.forEach(function(it, i){
+          var v = (secAns[it.s] || '').trim(), sv = parseSt(st[it.s]), ok = v ? SC.rw(v, it).ok : false;
+          var s = stamp ? stamp((log[sec.id] || {})[it.s]) : '';
+          lines.push('  ' + ex.tag + (i + 1) + '. ' + (v || '(keine Antwort)') + (v ? (ok ? '  ✓' : '  ✗') : '') + firstRw(sv, v) + (sv.s ? ' · 정답 보기 사용' : '') + (s ? '   (' + s + ')' : ''));
+          if (v && !ok) lines.push('     정답 예: ' + it.ans[0]);
+        });
+      }
+      lines.push('');
+    });
+  }
+  return { ENG: ENG, SC: SC, evalTask: evalTask, WritingSection: WritingSection, KurzSection: KurzSection, kurzTotal: kurzTotal,
+    exportWriting: exportWriting, exportKurz: exportKurz, legacyList: legacyList, writingTotal: writingTotal, fixCounts: fixCounts,
+    logSecs: logSecs, logVals: logVals };
+})();
+window.SODA_W = SODA_W;
+
+})();
+/* SODA Übungen · 직접 쓰기 문항 (빈칸 쓰기 · 문장 쓰기) (2026-12)
+   객관식 섹션(type 'mc') 안에 섞어 쓰는 문항 유형입니다. 문항에 t 가 있으면 이 모듈이 그립니다.
+   - t: 'gap'  빈칸 쓰기. q(빈칸 ___ 이 하나 있는 문장), a(정답 목록, 첫째가 대표 표기),
+                cue(괄호 안 힌트: 기본형 · 뜻), ko · fl(어휘 문항의 뜻 · 첫 글자), w({틀린 답: 안내}), exp({t, r})
+   - t: 'satz' 문장 쓰기. ko(한국어 문장), hint(쓸 말 목록), a(정답 목록), cue(시작 말, 선택),
+                fb([[정규식, 안내], …]), pt(수업 문형 이름), exp({r})
+   - head: 묶음 머리말 [표시, 한국어 제목, 독일어 지시문, 설명] — 묶음의 첫 문항에 둡니다.
+   답은 answers[섹션][번호], 확인 기록은 answers[섹션 + '_st'][번호] 에 JSON 으로 저장합니다
+   ({ c: 확인 횟수, t: 틀린 확인 횟수, s: 정답 보기 사용, v1: 처음 확인한 답, o1: 그 답의 정오 }).
+   채점: ä · ö · ü · ß 는 ae · oe · ue · ss 로 써도 맞습니다. 끝의 마침표 · 쉼표는 보지 않습니다.
+   대문자와 소문자는 구별합니다(문장 첫머리 빈칸의 첫 글자만 예외). */
+(function () {
+  'use strict';
+  var h = React.createElement;
+  var C = { navy: '#2E3A55', text: '#3B4863', sub: '#4A5570', gray: '#626C80', muted: '#6C768A', line: '#D9D3C3', line2: '#E4DFD3',
+    beige: '#F5F2E9', beige2: '#EEEAE0', paper: '#FBF8F1', ok: '#2F7D5B', okBg: '#E6F2EA', bad: '#A8482F', badBg: '#F7E4DE', brown: '#85571F', brownBg: '#F7EDD9' };
+  var DE = { fontFamily: 'var(--serif)' };
+  var CSS = '#v-ueb .tq-row{display:flex;gap:10px;align-items:flex-start}' +
+    '#v-ueb .tq-sent{font-family:var(--serif);font-size:16px;line-height:2.15;color:#2E3A55;text-align:left}' +
+    '#v-ueb .tq-in{display:inline-block;max-width:100%;margin:0 4px;padding:3px 8px;font-size:16px;line-height:1.4;font-family:var(--serif);color:#2E3A55;text-align:center;border-radius:7px;outline:none;vertical-align:baseline}' +
+    '#v-ueb .tq-cue{white-space:nowrap;font-size:14.5px;color:#85571F;margin-left:6px}' +
+    '#v-ueb .tq-meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;font-size:13.5px;line-height:1.6;color:#4A5570}' +
+    '#v-ueb .tq-meta b{font-weight:600;color:#626C80;margin-right:6px}' +
+    '#v-ueb .tq-meta span span{font-family:var(--serif);font-size:15px;font-weight:600;color:#2E3A55}' +
+    '#v-ueb .tq-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 12px}' +
+    '#v-ueb .tq-chips b{font-size:13px;font-weight:600;color:#626C80;margin-right:2px}' +
+    '#v-ueb .tq-chip{display:inline-block;background:#F1EDE0;padding:4px 12px;border-radius:8px;font-family:var(--serif);font-size:15px;font-weight:600;color:#3B4863;border:1px solid #D9D3C3}' +
+    '#v-ueb .tq-chip small{font-family:var(--sans);font-size:12.5px;font-weight:400;color:#626C80;margin-left:5px}' +
+    '#v-ueb .tq-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}' +
+    '#v-ueb .tq-note{font-size:12.5px;color:#626C80;line-height:1.5}' +
+    '#v-ueb .tq-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:10px;padding:12px 16px;background:#F5F2E9;border-radius:10px;border-left:3px solid #2E3A55}' +
+        '#v-ueb .tq-tag{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:6px;background:#2E3A55;color:#fff;font-size:13px;font-weight:700}' +
+    '#v-ueb .tq-head h3{font-size:16px;font-weight:600;color:#2E3A55}' +
+    '#v-ueb .tq-head i{font-style:normal;font-family:var(--serif);font-size:14.5px;color:#4A5570}' +
+    '#v-ueb .tq-head p{flex-basis:100%;font-size:13px;line-height:1.6;color:#626C80}' +
+    '#v-ueb .tq-pt{display:inline-block;margin-bottom:8px;padding:2px 10px;border-radius:8px;background:#F7EDD9;color:#85571F;font-size:12.5px;font-weight:700;line-height:1.6}' +
+    '#v-ueb .tq-pt span{font-family:var(--serif);font-size:13.5px;font-weight:600;margin-left:6px}' +
+    '@media (max-width:640px){#v-ueb .tq-card{padding:16px 14px!important}#v-ueb .tq-sent{line-height:2.3}#v-ueb .tq-in{margin:0 2px}#v-ueb .tq-head{padding:10px 12px}}';
+  var BTN = { padding: '6px 16px', borderRadius: 8, border: '1.5px solid ' + C.navy, background: C.navy, color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
+  var BTN2 = { padding: '6px 14px', borderRadius: 8, border: '1.5px solid ' + C.navy, background: '#fff', color: C.navy, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
+  function S(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
+  function off(s) { return S(s, { opacity: 0.45, cursor: 'not-allowed' }); }
+  function parseSt(v) { try { return v ? JSON.parse(v) || {} : {}; } catch (e) { return {}; } }
+
+  /* ── 채점 ── */
+  function clean(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/[„“”"»«]/g, '').replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+  }
+  function fold(s) {
+    return s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss');
+  }
+  function bare(s) { return clean(s).replace(/[.,;:!?]+$/, ''); }
+  function gapNorm(s) { return fold(bare(s)); }
+  function lf(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
+  function noComma(s) { return s.replace(/,/g, '').replace(/\s+/g, ' '); }
+  function isInit(q) { return /^\s*_{3,}/.test(q.q || ''); }
+  function isNoun(q) { var a = (q.a || [])[0] || ''; return !isInit(q) && a.charAt(0) !== a.charAt(0).toLowerCase(); }
+  /* 두 낱말이 얼마나 다른지 (글자를 넣기 · 빼기 · 바꾸기 · 이웃한 두 글자 맞바꾸기 횟수). 셋 이상이면 3 */
+  function dist(a, b) {
+    var m = a.length, n = b.length, i, j, d = [];
+    if (Math.abs(m - n) > 2) return 3;
+    for (i = 0; i <= m; i++) d[i] = [i];
+    for (j = 0; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      if (i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[m][n];
+  }
+  function checkGap(v, q) {
+    var n = gapNorm(v), i;
+    if (!n) return { ok: false, empty: true, msg: '빈칸에 답을 쓰십시오.' };
+    var acc = (q.a || []).map(gapNorm), init = isInit(q), nl = n.toLowerCase();
+    for (i = 0; i < acc.length; i++) {
+      if (acc[i] === n || (init && lf(acc[i]) === lf(n))) return { ok: true, msg: bare(v) === q.a[i] ? '맞습니다.' : '맞습니다. 바른 표기: ' + q.a[i] };
+    }
+    for (i = 0; i < acc.length; i++) {
+      if (acc[i].toLowerCase() === nl) return { ok: false, msg: '철자는 맞습니다. 대문자와 소문자를 확인하십시오.' + (isNoun(q) ? ' 명사는 대문자로 씁니다.' : '') };
+    }
+    var w = q.w || {}, keys = Object.keys(w);
+    for (i = 0; i < keys.length; i++) if (gapNorm(keys[i]).toLowerCase() === nl) return { ok: false, msg: w[keys[i]] };
+    /* 정답 앞뒤에 다른 말을 덧붙인 답 (빈칸 앞뒤에 이미 있는 말, 관사 등) */
+    for (i = 0; i < acc.length; i++) {
+      if ((' ' + nl + ' ').indexOf(' ' + acc[i].toLowerCase() + ' ') >= 0) return { ok: false, msg: '빈칸에는 들어갈 말만 씁니다. 빈칸 앞뒤에 이미 있는 말이나 덧붙인 말은 빼십시오.' };
+    }
+    if (q.fl) {
+      var f = fold(q.fl.replace(/…/g, '')).toLowerCase();
+      if (f && nl.slice(0, f.length) !== f) return { ok: false, msg: '첫 글자를 확인하십시오: ' + q.fl };
+    }
+    /* 철자나 어미가 조금 다른 답 (세 글자 이하의 짧은 말은 보지 않는다) */
+    for (i = 0; i < acc.length; i++) {
+      var al = acc[i].toLowerCase(), lim = al.length <= 3 ? 0 : al.length <= 5 ? 1 : 2;
+      if (lim && dist(nl, al) <= lim) return { ok: false, msg: '거의 맞습니다. 철자나 어미를 확인하십시오.' };
+    }
+    return { ok: false, msg: '다시 확인하십시오.' };
+  }
+  function checkSatz(v, q) {
+    var SC = window.SODA_W && window.SODA_W.SC;
+    var canon = SC ? SC.canon : function (x) { return fold(bare(x).replace(/\s*,\s*/g, ', ')); };
+    var c = canon(v), i;
+    if (!c) return { ok: false, empty: true, msg: '문장을 쓰십시오.' };
+    var ans = (q.a || []).concat(q.alt || []).map(canon);
+    var same = SC ? SC.same : function (a, b) { return lf(a) === lf(b); };
+    if (ans.some(function (a) { return same(a, c); })) return { ok: true, msg: '맞습니다.' };
+    if (ans.some(function (a) { return same(noComma(a), noComma(c)); })) return { ok: false, msg: '쉼표 자리를 확인하십시오.' };
+    if (ans.some(function (a) { return a.toLowerCase() === c.toLowerCase(); })) return { ok: false, msg: '대문자와 소문자를 확인하십시오. 명사는 대문자로 씁니다.' };
+    var fb = q.fb || [], t = clean(v);
+    /* 안내 규칙은 ä·ö·ü·ß 를 ae·oe·ue·ss 로 바꾼 글자끼리 견준다 (학생이 어느 쪽으로 써도 같은 안내가 나오도록) */
+    for (i = 0; i < fb.length; i++) { try { if (new RegExp(fold(fb[i][0]), 'i').test(fold(t))) return { ok: false, msg: fb[i][1] }; } catch (e) {} }
+    if (SC) { try { var r = SC.rw(v, { ans: q.a, cue: q.cue || '' }); if (r && !r.ok && r.msg) return { ok: false, msg: r.msg }; } catch (e) {} }
+    return { ok: false, msg: '다시 확인하십시오.' };
+  }
+  function check(v, q) { return q.t === 'satz' ? checkSatz(v, q) : checkGap(v, q); }
+  /* 맞았는지만 가볍게 본다 (화면을 그릴 때마다 부르므로 안내 문구는 만들지 않는다) */
+  function right(v, q) {
+    var i;
+    if (q.t === 'satz') {
+      var SC = window.SODA_W && window.SODA_W.SC, canon = SC ? SC.canon : function (x) { return fold(bare(x).replace(/\s*,\s*/g, ', ')); };
+      var c = canon(v), all = (q.a || []).concat(q.alt || []); if (!c) return false;
+      for (i = 0; i < all.length; i++) { var x = canon(all[i]); if (SC ? SC.same(x, c) : lf(x) === lf(c)) return true; }
+      return false;
+    }
+    var n = gapNorm(v); if (!n) return false;
+    var init = isInit(q);
+    for (i = 0; i < (q.a || []).length; i++) { var a = gapNorm(q.a[i]); if (a === n || (init && lf(a) === lf(n))) return true; }
+    return false;
+  }
+  function isTyped(sec, n) {
+    return !!(sec && Array.isArray(sec.questions) && sec.questions.some(function (q) { return q && q.t && String(q.n) === String(n); }));
+  }
+
+  /* ── 해설 ── */
+  function rich(s, key) {
+    return String(s || '').split(/\*\*(.+?)\*\*/).map(function (p, i) { return i % 2 ? h('strong', { key: key + i, style: S(DE, { fontWeight: 700, color: C.navy }) }, p) : p; });
+  }
+  function filledSent(q) {
+    var parts = String(q.q || '').split(/_{3,}/);
+    if (parts.length !== 2) return null;
+    return [parts[0], h('strong', { key: 'f', style: { color: C.ok, fontWeight: 700 } }, q.a[0]), parts[1]];
+  }
+  function TExplain(p) {
+    var q = p.q, e = q.exp || {}, w = q.w || {}, wk = Object.keys(w).slice(0, 4);  /* 해설에는 네 개까지만 보인다 (안내는 모두 쓰인다) */
+    var head = function (t) { return h('div', { style: { fontSize: 12, fontWeight: 700, color: C.brown, margin: '12px 0 3px', letterSpacing: '0.02em' } }, t); };
+    var filled = q.t === 'satz' ? null : filledSent(q);
+    return h('div', { className: 'mc-exp', style: { marginTop: 10, padding: '14px 16px 15px', background: C.paper, border: '1px solid ' + C.line2, borderLeft: '3px solid ' + C.navy, borderRadius: 10, color: C.navy, fontSize: 14, lineHeight: 1.75, textAlign: 'left', wordBreak: 'keep-all', overflowWrap: 'anywhere' } },
+      h('div', { style: { fontSize: 13, fontWeight: 700, color: C.navy, letterSpacing: '0.02em' } }, q.t === 'satz' ? '정답 예' : '정답과 해설'),
+      q.t === 'satz'
+        ? (q.show || q.a.slice(0, 2)).map(function (a, i) { return h('div', { key: i, lang: 'de', style: S(DE, { fontSize: 15, lineHeight: 1.65, marginTop: i ? 2 : 8, color: i ? C.sub : C.navy }) }, a); })
+        : h('div', { lang: 'de', style: S(DE, { fontSize: 15, lineHeight: 1.65, marginTop: 8 }) }, filled || q.a[0]),
+      q.t !== 'satz' && q.a.length > 1 ? h('div', { style: { fontSize: 13.5, color: C.gray, marginTop: 2 } }, '다른 정답: ', h('span', { lang: 'de', style: S(DE, { fontSize: 14.5, color: C.sub }) }, q.a.slice(1).join(' · '))) : null,
+      e.t ? h('div', { style: { fontSize: 13.5, color: C.gray, marginTop: 2 } }, e.t) : null,
+      e.r ? head(q.t === 'satz' ? '확인할 점' : '정답의 근거') : null,
+      e.r ? h('div', null, rich(e.r, 'r')) : null,
+      wk.length ? head('자주 틀리는 답') : null,
+      wk.map(function (k) { return h('div', { key: k, style: { marginTop: 4 } }, h('span', { lang: 'de', style: S(DE, { fontWeight: 600, color: C.bad, marginRight: 6 }) }, k), h('span', null, rich(w[k], 'w' + k))); }));
+  }
+
+  /* ── 묶음 머리말 ── */
+  function GroupHead(p) {
+    var g = p.g;
+    return h('div', { className: 'tq-head' },
+      p.first ? h('style', null, CSS) : null,
+      h('span', { className: 'tq-tag' }, g[0]),
+      h('h3', null, g[1]),
+      g[2] ? h('i', { lang: 'de' }, g[2]) : null,
+      g[3] ? h('p', null, g[3]) : null);
+  }
+
+  /* ── 문항 ── */
+  function TQuestion(p) {
+    var q = p.q, sid = p.sectionId, v = p.answer || '', satz = q.t === 'satz';
+    var st = parseSt(((p.answers || {})[sid + '_st'] || {})[q.n]);
+    var fs = React.useState(null), fb = fs[0], setFb = fs[1];
+    var os = React.useState(false), open = os[0], setOpen = os[1];
+    var solved = !!st.c && right(v, q);
+    var canShow = (st.t || 0) >= 2 || !!st.s;
+    var canExp = solved || !!st.s;
+    function save(o) { p.onChange(sid + '_st', q.n, JSON.stringify(o)); }
+    function doCheck() {
+      var r = check(v, q);
+      if (r.empty) { setFb({ ok: false, empty: true, msg: r.msg }); return; }
+      save({ c: (st.c || 0) + 1, t: (st.t || 0) + (r.ok ? 0 : 1), s: st.s || 0, v1: st.c ? st.v1 : clean(v), o1: st.c ? st.o1 : (r.ok ? 1 : 0) });
+      setFb({ ok: r.ok, msg: r.msg });
+    }
+    function reveal() {
+      if (!canShow) return;
+      if (!st.s) save({ c: st.c || 0, t: st.t || 0, s: 1, v1: st.v1, o1: st.o1 });
+      setOpen(true);
+    }
+    var mark = fb && !fb.empty ? (fb.ok ? 'ok' : 'no') : (solved ? 'ok' : '');
+    var bd = mark === 'ok' ? C.ok : mark === 'no' ? C.bad : C.line, bg = mark === 'ok' ? C.okBg : mark === 'no' ? C.badBg : C.paper;
+    var common = { value: v, lang: 'de', spellCheck: false, autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off',
+      onKeyDown: function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doCheck(); } } };
+    var body;
+    if (satz) {
+      body = h('div', { style: { flex: 1, minWidth: 0 } },
+        q.pt ? h('div', { className: 'tq-pt' }, '수업 문형' + (q.pn ? ' ' + [].concat(q.pn).join(' · ') : ''), h('span', { lang: 'de' }, q.pt)) : null,
+        h('div', { style: { fontSize: 15.5, lineHeight: 1.65, color: C.navy, fontWeight: 500 } }, q.ko),
+        h('div', { className: 'tq-chips' }, h('b', null, '쓸 말'),
+          (q.hint || []).map(function (x, i) { var m = /^(.*?)\s*(\([^)]*\))$/.exec(x); return h('span', { key: i, className: 'tq-chip', lang: 'de' }, m ? m[1] : x, m ? h('small', { lang: 'ko' }, m[2]) : null); })),
+        q.cue ? h('div', { style: { fontSize: 13.5, color: C.sub, margin: '0 0 6px' } }, '시작 말: ', h('span', { lang: 'de', style: S(DE, { fontWeight: 600, color: C.navy, fontSize: 15 }) }, q.cue)) : null,
+        h('textarea', S(common, { rows: q.a[0].length > 64 ? 3 : 2, 'aria-label': q.n + '번 문장', placeholder: 'Schreiben Sie den Satz hier …',
+          onChange: function (e) { setFb(null); p.onChange(sid, q.n, e.target.value.replace(/\s*\n\s*/g, ' ')); },
+          style: { width: '100%', boxSizing: 'border-box', padding: '9px 14px', fontSize: 16, lineHeight: 1.5, borderRadius: 10, outline: 'none', color: C.navy, fontFamily: 'var(--serif)', background: mark ? bg : C.paper, resize: 'vertical', display: 'block', border: '1.5px solid ' + bd } })));
+    } else {
+      var parts = String(q.q || '').split(/_{3,}/), len = q.a.reduce(function (m, a) { return Math.max(m, a.length); }, 0);
+      var wEm = len <= 6 ? 6.5 : len <= 12 ? 10 : len <= 18 ? 13.5 : 17;
+      var input = h('input', S(common, { key: 'in', type: 'text', className: 'tq-in', 'aria-label': q.n + '번 빈칸',
+        onChange: function (e) { setFb(null); p.onChange(sid, q.n, e.target.value); },
+        style: { width: wEm + 'em', background: bg, border: '1.5px solid ' + bd, marginRight: parts.length === 2 && /^[.,;:!?]/.test(parts[1]) ? 1 : undefined } }));
+      body = h('div', { style: { flex: 1, minWidth: 0 } },
+        h('div', { className: 'tq-sent', lang: 'de' },
+          parts.length === 2 ? [parts[0], input, parts[1]] : [q.q, ' ', input],
+          q.cue ? h('span', { key: 'cue', className: 'tq-cue', lang: /[가-힣]/.test(q.cue) ? 'ko' : 'de', style: /[가-힣]/.test(q.cue) ? { fontFamily: 'var(--sans)', fontSize: 13.5 } : null }, '(' + q.cue + ')') : null),
+        q.ko || q.fl ? h('div', { className: 'tq-meta' },
+          q.ko ? h('span', null, h('b', null, '뜻'), q.ko) : null,
+          q.fl ? h('span', null, h('b', null, '첫 글자'), h('span', { lang: 'de' }, q.fl)) : null) : null);
+    }
+    var info = st.c ? '처음 확인한 답이 기록되었습니다 · 확인 ' + st.c + '회' + (st.s ? ' · 정답 봄' : '') : (st.s ? '정답 봄' : '');
+    return h('div', { className: 'q-card tq-card', style: { background: '#fff', borderRadius: 14, padding: '20px 24px', border: '1px solid var(--border)', transition: 'border-color 0.2s' } },
+      h('div', { className: 'tq-row' },
+        h('strong', { style: S(DE, { fontSize: 16, lineHeight: satz ? 1.65 : 2.15, color: C.navy, flexShrink: 0 }) }, q.n + '.'),
+        body),
+      h('div', { className: 'tq-btns' },
+        h('button', { type: 'button', onClick: doCheck, style: BTN }, '확인하기'),
+        h('button', { type: 'button', disabled: !canShow, title: canShow ? '' : '두 번 틀린 뒤에 볼 수 있습니다', onClick: reveal, style: canShow ? BTN2 : off(BTN2) }, '정답 보기'),
+        canExp ? h('button', { type: 'button', onClick: function () { setOpen(!open); }, 'aria-expanded': open, style: open ? S(BTN2, { background: C.beige }) : BTN2 }, open ? '해설 닫기' : '해설 보기') : null,
+        info ? h('span', { className: 'tq-note' }, info) : null),
+      fb ? h('div', { role: 'status', style: { marginTop: 8, fontSize: 13.5, lineHeight: 1.55, color: fb.ok ? C.ok : C.bad, fontWeight: 600 } }, (fb.empty ? '' : fb.ok ? '✓ ' : '✗ ') + fb.msg) : null,
+      open && canExp ? h(TExplain, { q: q }) : null);
+  }
+
+  /* 섹션 안 문항 목록: 묶음 머리말 + 객관식(MC) 또는 쓰기 문항 */
+  function renderList(section, secAns, answers, onChange, MC) {
+    var out = [], first = true;
+    /* 섹션 이름을 열쇠에 넣는다: 문법 9번과 어휘 9번이 같은 화면 부품을 이어 쓰지 않게 (확인 결과 · 해설이 다른 섹션에 남지 않도록) */
+    (section.questions || []).forEach(function (q) {
+      if (q.head) { out.push(h(GroupHead, { key: section.id + ':g' + q.n, g: q.head, first: first })); first = false; }
+      out.push(q.t ? h(TQuestion, { key: section.id + ':t' + q.n, q: q, sectionId: section.id, answer: secAns[q.n], answers: answers, onChange: onChange })
+        : h(MC, { key: section.id + ':' + q.n, q: q, sectionId: section.id, answer: secAns[q.n], onChange: onChange }));
+    });
+    if (first && (section.questions || []).some(function (q) { return q.t; })) out.unshift(h('style', { key: 'tq-css' }, CSS));
+    return out;
+  }
+
+  /* ── 답안 파일 ── */
+  function exportItem(lines, sec, q, answers, log, tail) {
+    var v = clean(((answers || {})[sec.id] || {})[q.n]), st = parseSt(((answers || {})[sec.id + '_st'] || {})[q.n]);
+    var tag = q.t === 'satz' ? '[문장]' : '[쓰기]', mk = function (b) { return b ? '✓' : '✗'; };
+    tail = tail || '';
+    if (!v) { lines.push('  ' + q.n + '. ' + tag + ' (keine Antwort)' + (st.c && st.v1 ? ' · 처음 확인한 답: ' + st.v1 + ' ' + mk(st.o1) + ' · 확인 ' + st.c + '회' : '') + (st.s ? ' · 정답 보기 사용' : '')); return; }
+    var ok = right(v, q), s;
+    if (st.c) {
+      s = (st.v1 !== undefined && st.v1 !== v) ? '처음 답: ' + st.v1 + ' ' + mk(st.o1) + ' → 마지막 답: ' + v + ' ' + mk(ok) : '처음 답: ' + v + ' ' + mk(st.o1 !== undefined ? st.o1 : ok);
+      s += ' · 확인 ' + st.c + '회';
+    } else s = '답: ' + v + ' ' + mk(ok) + ' (확인하기를 누르지 않음)';
+    if (st.s) s += ' · 정답 보기 사용';
+    lines.push('  ' + q.n + '. ' + tag + ' ' + s + tail);
+    if (!ok) lines.push('       ' + (q.t === 'satz' ? '정답 예: ' : '정답: ') + q.a[0]);
+  }
+  /* 섹션에 쓰기 문항이 있는지 (답안 파일 머리말용) */
+  function hasTyped(data) {
+    return !!(data && (data.sections || []).some(function (s) { return (s.questions || []).some(function (q) { return q && q.t; }); }));
+  }
+  var NOTE = '※ 쓰기 문항([쓰기] 빈칸 · [문장] 문장)은 처음 「확인하기」를 누른 답과 마지막 답, 확인 횟수, 「정답 보기」 사용 여부가 함께 제출됩니다.';
+
+  window.SODA_T = { check: check, right: right, checkGap: checkGap, checkSatz: checkSatz, isTyped: isTyped, renderList: renderList, exportItem: exportItem, hasTyped: hasTyped, NOTE: NOTE, Question: TQuestion, GroupHead: GroupHead };
+})();
