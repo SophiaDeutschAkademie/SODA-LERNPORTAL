@@ -905,10 +905,14 @@
   const SCH_MIN = sum(TM.sch) + 25;
   const WDH = secOf('wiederholung'); /* 지난 과 복습: 앞 과에서 푼 문항을 4일차 「복습 10분」에 다시 낸다 */
   const ORD = (secOf('satzbildung') || { questions: [] }).questions.some(q => q && q.k); /* 문장 만들기에 「확인하기」가 있는 챕터 */
+  const HV_N = ((secOf('hoerverstehen') || {}).questionGroups || []).length;
+  /* 듣기가 긴 챕터(50분 이상)는 3일차가 너무 길어지지 않게 Hörskript 1을 1 · 2일차 가운데 짧은 날에 먼저 한다. 0이면 나누지 않는다 */
+  const HO_DAY = HV_N >= 3 && TM.ho >= 50 && TM.wo + TM.ho - Math.min(sum(TM.lv), TM.gr + TM.sa) >= 20 ? (sum(TM.lv) <= TM.gr + TM.sa ? 1 : 2) : 0;
+  const HO_MIN = HO_DAY ? Math.round(TM.ho / HV_N / 5) * 5 : 0, HO_REST = 'Hörskript 2–' + HV_N;
   const STUDY_PLAN = [
-    { day: 1, sections: ['leseverstehen'], minutes: sum(TM.lv), goal: '지문을 꼼꼼히 읽고 근거 문장으로 답 찾기' },
-    { day: 2, sections: ['grammatik', 'satzbildung'], minutes: TM.gr + TM.sa, goal: '이 과의 문법을 이유와 함께 익히기' },
-    { day: 3, sections: ['wortschatz', 'hoerverstehen'], minutes: TM.wo + TM.ho, goal: '비슷한 단어의 차이 구분 · 듣기 5단계 루틴' },
+    { day: 1, sections: ['leseverstehen'], minutes: sum(TM.lv) + (HO_DAY === 1 ? HO_MIN : 0), goal: '지문을 꼼꼼히 읽고 근거 문장으로 답 찾기' },
+    { day: 2, sections: ['grammatik', 'satzbildung'], minutes: TM.gr + TM.sa + (HO_DAY === 2 ? HO_MIN : 0), goal: '이 과의 문법을 이유와 함께 익히기' },
+    { day: 3, sections: ['wortschatz', 'hoerverstehen'], minutes: TM.wo + TM.ho - HO_MIN, goal: '비슷한 단어의 차이 구분 · 듣기 5단계 루틴' },
     { day: 4, sections: ['schreiben2', 'sprechen'].concat(WDH ? ['wiederholung'] : []), minutes: SCH_MIN + CFG.speak.min, goal: '단편 문제 · 작문 1편 · 말하기 연습 · 복습 · 답안 제출' }
   ];
   const DAY_RANGE = Math.min(...STUDY_PLAN.map(p => p.minutes)) + '\u2060–\u2060' + Math.max(...STUDY_PLAN.map(p => p.minutes)) + '분'; /* 줄이 숫자 사이에서 바뀌지 않게 */
@@ -932,7 +936,6 @@
   const RT_POST = RT_LISTEN_STEPS.map((s, i) => i).filter(i => i >= RT_SCRIPT); /* 문제를 푼 뒤의 단계 */
   const RT_CAUSES = ['모르는 단어', '소리·발음', '문법 구조', '말 속도', '문제 없음'];
 
-  const HV_N = ((secOf('hoerverstehen') || {}).questionGroups || []).length;
   const nq = id => { const s = secOf(id); return s && s.questions ? s.questions.length : 0; };
   const PART_GUIDES = {
     leseverstehen: {
@@ -970,12 +973,12 @@
     },
     hoerverstehen: {
       minutes: TM.ho, check: 'Hörskript ' + HV_N + '개를 모두 성찰까지 마쳤나요? 같은 원인이 반복되면 노트에 적어 두세요.',
-      steps: [['예측 · 30초', '핵심 단어 칩과 문장 틀을 소리 내어 읽고 두 항목을 체크합니다. 어떤 상황·표현이 나올지 미리 그려 봅니다.'],
+      steps: (HO_DAY ? [['이틀에 나누기', '이 과의 듣기는 깁니다. Hörskript 1은 ' + HO_DAY + '일차에 먼저 하고, ' + HO_REST + '는 3일차에 합니다.']] : []).concat([['예측 · 30초', '핵심 단어 칩과 문장 틀을 소리 내어 읽고 두 항목을 체크합니다. 어떤 상황·표현이 나올지 미리 그려 봅니다.'],
         ['듣기 · ' + RT_PRE.length + '단계', RT_PRE.map(i => RT_LISTEN_STEPS[i][0]).join(' → ') + '. 스크립트 없이 듣습니다. 단계마다 듣고 체크하면 문제가 열립니다.'],
         ['이해도 · 문제 풀기', '들은 내용으로 답을 고릅니다. 확신이 없으면 문제를 읽은 뒤 한 번 더 듣습니다.'],
         ['지문 확인', '문제를 다 풀면 스크립트가 열립니다. 정답의 근거가 된 문장을 스크립트에서 찾고, 안 들린 부분을 다시 듣습니다.'],
         ['성찰 · 1분', '못 들은 원인(모르는 단어 / 소리·발음 / 문법 구조 / 말 속도)을 고르고 메모를 남깁니다. 제출하는 답안에 함께 들어갑니다.'],
-        ['다음 Hörskript', '문제를 다 풀면 다음 Hörskript가 열립니다. 모두 같은 루틴으로 진행합니다.']]
+        ['다음 Hörskript', '문제를 다 풀면 다음 Hörskript가 열립니다. 모두 같은 루틴으로 진행합니다.']])
     },
     schreiben2: {
       minutes: SCH_MIN, check: '단편 문제를 모두 확인했고, 작문은 쓰기 계획의 네 단계를 모두 썼으며 「스스로 점검」이 모두 ✓인가요?',
@@ -1292,8 +1295,8 @@
         style: {
           color: '#626C80'
         }
-      }, "(", s.titleKo, ")"));
-    }), !over && todayPlan.day === 4 ? React.createElement("span", null, " · ", React.createElement("strong", null, "복습·제출")) : null);
+      }, "(", s.titleKo, ")"), HO_DAY && id === 'hoerverstehen' ? ' ' + HO_REST : '');
+    }), !over && todayPlan.day === HO_DAY ? React.createElement("span", null, " · ", React.createElement("strong", null, "Hörskript 1"), " ", React.createElement("span", { style: { color: '#626C80' } }, "(듣기)")) : null, !over && todayPlan.day === 4 ? React.createElement("span", null, " · ", React.createElement("strong", null, "복습·제출")) : null);
   };
   const PlanGrid = ({
     data,
@@ -1393,8 +1396,12 @@
           style: {
             color: '#626C80'
           }
-        }, s.titleKo)));
-      }), p.day === 4 && React.createElement("div", {
+        }, s.titleKo, HO_DAY && id === 'hoerverstehen' ? ' · ' + HO_REST : '')));
+      }), p.day === HO_DAY && React.createElement("div", {
+        style: { display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, color: '#2E3A55' }
+      }, React.createElement("span", {
+        style: { width: 8, height: 8, borderRadius: 4, background: SECTION_COLORS[data.sections.indexOf(secById('hoerverstehen'))], flexShrink: 0 }
+      }), React.createElement("span", { style: { whiteSpace: 'nowrap' } }, React.createElement("strong", null, "Hörskript 1"), " ", React.createElement("span", { style: { color: '#626C80' } }, "듣기"))), p.day === 4 && React.createElement("div", {
         style: {
           display: 'flex',
           alignItems: 'center',
@@ -1669,7 +1676,7 @@
         color,
         whiteSpace: 'nowrap'
       }
-    }, "Tag ", plan.day, " · ", plan.day, "일차"), React.createElement("strong", {
+    }, HO_DAY && section.id === 'hoerverstehen' ? "Tag " + HO_DAY + " · Tag " + plan.day : "Tag " + plan.day + " · " + plan.day + "일차"), React.createElement("strong", {
       style: {
         fontSize: 14.5,
         color: '#2E3A55',
