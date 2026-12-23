@@ -38,6 +38,146 @@
         h('p', { className: 'spk-st', style: { color: rec ? '#2F6B4F' : '#7A5C26' } }, st),
         h('a', { className: 'spk-go', href: CFG.speak.href, target: '_blank', rel: 'noopener' }, '말하기 연습 열기')));
   };
+  /* ───── 시험 유형 연습 카드(선택) ─────
+     챕터의 작문은 의견 글, 말하기는 챕터 주제 대화다. 메일 쓰기와 시험 방식의 말하기는 Lehrwerk 의 쓰기 훈련(schreibtraining)과 말하기 연습(sprechen)으로 이어 준다.
+     PR_CH: 챕터 → [쓰기 훈련 과제, 말하기 시험, Teil, 이름] · PR_W: 쓰기 훈련 과제 → [제목, 유형, 분, 단어 수](schreibtraining/data/chapters.js 와 같게) */
+  const PR_CH = {
+    'a2-01': ['a2-01', 'goethe-a2', 2, '사는 곳 이야기하기'],
+    'a2-02': ['a2-06', 'goethe-a2-5', 3, '일요일 자전거 여행 시간 정하기'],
+    'a2-03': ['a2-02', 'goethe-a2-4', 2, '건강 유지 방법 이야기하기'],
+    'a2-04': ['a2-03', 'goethe-a2-7', 3, '친구 선물을 살 시간 정하기'],
+    'a2-05': ['a2-07', 'goethe-a2-2', 2, '생일 이야기하기'],
+    'a2-06': ['a2-11', 'goethe-a2-4', 2, '가족과 함께 하는 일 이야기하기'],
+    'a2-07': ['a2-15', 'goethe-a2-6', 2, '친구 · 가족과 연락하는 방법 이야기하기'],
+    'a2-08': ['a2-08', 'goethe-a2-9', 2, '독일어 공부 방법 이야기하기'],
+    'a2-09': ['a2-13', 'goethe-a2-8', 2, '좋아하는 음식 이야기하기'],
+    'a2-10': ['a2-14', 'goethe-a2-7', 2, '출퇴근 · 통학 이야기하기'],
+    'a2-11': ['a2-05', 'goethe-a2-8', 3, '호수로 자전거 타러 갈 시간 정하기'],
+    'a2-12': ['a2-10', 'goethe-a2-3', 3, '방을 꾸밀 시간 정하기'],
+    'a2-13': ['a2-04', 'goethe-a2-9', 2, '장보는 곳과 방법 이야기하기'],
+    'a2-14': ['a2-12', 'goethe-a2', 2, '휴대폰 사용 이야기하기'],
+    'a2-15': ['b1-13', 'goethe-a2-4', 3, '카이저 씨를 도울 시간 정하기'],
+    'a2-16': ['a2-09', 'goethe-a2-10', 2, '지난 휴가 이야기하기'],
+    'b1-01': ['b1-06', 'goethe-b1-6', 1, '시험공부 함께 계획하기'],
+    'b1-02': ['b1-05', 'goethe-b1-3', 2, '어린이의 개인 휴대전화'],
+    'b1-03': ['b1-10', 'goethe-b1-9', 1, '친구 이사 함께 계획하기'],
+    'b1-04': ['b1-09', 'goethe-b1-5', 2, '직접 요리 또는 간편 조리식'],
+    'b1-05': ['b1-15', 'goethe-b1-6', 2, '재택근무'],
+    'b1-06': ['b1-14', 'goethe-b1-5', 2, '노후의 거주'],
+    'b1-07': ['b1-12', 'goethe-b1-3', 2, '도시 생활 또는 시골 생활'],
+    'b1-08': ['b1-04', 'goethe-b1-9', 2, '일상에서 플라스틱 줄이기'],
+    'b1-09': ['b1-13', 'goethe-b1-8', 1, '입원한 이웃을 도울 계획 세우기'],
+    'b1-10': ['b1-08', 'goethe-b1-2', 2, '온라인 쇼핑 또는 매장 쇼핑'],
+    'b1-11': ['b1-01', 'goethe-b1', 2, '집에서 보내는 휴가'],
+    'b1-12': ['b1-02', 'goethe-b1-9', 2, '큰 결혼식 또는 작은 잔치'],
+    'b1-13': ['b1-15', 'goethe-b1-10', 2, '혼자 여행하기'],
+    'b1-14': ['b1-06', 'goethe-b1-7', 2, '종이책 또는 전자책'],
+    'b1-15': ['b1-09', 'goethe-b1-8', 2, '인터넷에서 친구 사귀기'],
+    'b1-16': ['b1-04', 'goethe-b1-2', 2, '동호회 운동 또는 혼자 운동'],
+    'b1-17': ['b1-05', 'goethe-b1-4', 1, '친구의 주말 방문 함께 계획하기'],
+    'b1-18': ['b1-14', 'goethe-b1-7', 1, '자전거 여행 함께 계획하기'],
+    'b1-19': ['b1-08', 'goethe-b1', 1, '벼룩시장 판매대 함께 계획하기'],
+    'b1-20': ['b1-13', 'goethe-b1-7', 2, '학생의 아르바이트'],
+    'b1-21': ['b1-01', 'goethe-b1-10', 1, '깜짝 파티 함께 계획하기'],
+    'b1-22': ['b1-10', 'goethe-b1-4', 2, '어린이 용돈'],
+    'b1-23': ['b1-12', 'goethe-b1-2', 1, '송별회 함께 계획하기'],
+    'b1-24': ['b1-02', 'goethe-b1-3', 1, '이웃 잔치 함께 계획하기'],
+    'b2-01': ['b2-06', 'telc-b2-5', 1, '오래 준비한 시험'],
+    'b2-02': ['b2-03', 'telc-b2-2', 2, '현금은 사라질까?'],
+    'b2-03': ['b2-05', 'telc-b2', 1, '독일어 외에 배운 언어'],
+    'b2-04': ['b2-14', 'telc-b2-4', 1, '어린 시절의 놀이'],
+    'b2-05': ['b2-01', 'telc-b2', 2, '모두에게 사회봉사 의무를?'],
+    'b2-06': ['b2-09', 'telc-b2-4', 2, '소셜 미디어는 16세부터?'],
+    'b2-07': ['b2-15', 'telc-b2', 1, '내 도시 · 동네의 변화'],
+    'b2-08': ['b2-08', 'telc-b2-5', 1, '이웃'],
+    'b2-09': ['b2-10', 'telc-b2-3', 2, '도시 전체를 시속 30km로?'],
+    'b2-10': ['b2-13', 'telc-b2-3', 1, '언어 · 문화 때문에 생긴 오해'],
+    'b2-11': ['b2-06', 'telc-b2-5', 2, '불꽃놀이는 시에서만?'],
+    'b2-12': ['b2-12', 'telc-b2-4', 1, '바꾼 습관'],
+    'b2-13': ['b2-04', 'telc-b2-2', 1, '삶을 바꾼 결정'],
+    'b2-14': ['b2-05', 'telc-b2-6', 2, '일요일에도 장보기?'],
+    'b2-15': ['b2-15', 'telc-b2-3', 1, '고향의 전통'],
+    'b2-16': ['b2-01', 'telc-b2-2', 1, '다녀온 전시'],
+    'b2-17': ['b2-14', 'telc-b2', 1, '일이 잘못 풀린 하루'],
+    'b2-18': ['b2-13', 'telc-b2-6', 1, '본 영화'],
+    'b2-19': ['b2-10', 'telc-b2-7', 1, '관람한 스포츠 경기'],
+    'b2-20': ['b2-03', 'telc-b2-7', 2, '버스 · 기차 요금을 없앨까?'],
+    'c1-01': ['c1-07'],
+    'c1-02': ['c1-04']
+  };
+  const PR_W = {
+    'a2-01': ['친구에게 이사 소식 전하기', 'Goethe-Zertifikat A2 쓰기와 같은 유형', 15, '40–60'],
+    'a2-02': ['선생님께 결석 알리기', 'Goethe-Zertifikat A2 쓰기와 같은 유형', 15, '40–60'],
+    'a2-03': ['선물에 고맙다고 답장하기', 'Goethe-Zertifikat A2 쓰기와 같은 유형', 15, '40–60'],
+    'a2-04': ['중고 거래 광고에 문의하기', 'Goethe-Zertifikat A2 쓰기와 같은 유형', 15, '40–60'],
+    'a2-05': ['친구들에게 나들이 제안하기', 'Goethe-Zertifikat A2 쓰기와 같은 유형', 15, '40–60'],
+    'a2-06': ['늦는다고 알리는 문자 쓰기', 'Goethe-Zertifikat A2 쓰기 Teil 1(SMS)과 같은 유형', 10, '20–30'],
+    'a2-07': ['상사의 초대에 답장하기', 'Goethe-Zertifikat A2 쓰기 Teil 2와 같은 유형', 15, '35–50'],
+    'a2-08': ['집주인에게 고장 알리기', 'Goethe-Zertifikat A2 쓰기 Teil 2와 비슷한 유형 · 독일 생활에서 자주 쓰는 메일', 15, '40–60'],
+    'a2-09': ['친구에게 휴가 이야기 전하기', 'Goethe-Zertifikat A2 쓰기와 같은 분량 · 지난 일을 현재완료로 전하는 연습', 15, '40–60'],
+    'a2-10': ['강좌에 등록 문의하기', 'Goethe-Zertifikat A2 쓰기 Teil 2와 비슷한 유형', 15, '40–60'],
+    'a2-11': ['시험에 붙은 친구 축하하기', 'Goethe-Zertifikat A2 쓰기와 같은 분량 · 축하 카드와 메시지에 그대로 쓸 수 있는 표현', 15, '40–60'],
+    'a2-12': ['분실물 센터에 메일 쓰기', 'Goethe-Zertifikat A2 쓰기 Teil 2와 비슷한 유형 · 독일 생활에서 쓰는 분실물 문의', 15, '40–60'],
+    'a2-13': ['동료에게 근무 바꿔 달라고 부탁하기', 'Goethe-Zertifikat A2 쓰기 Teil 2와 같은 유형 · 아르바이트·직장에서 자주 쓰는 메시지', 15, '40–60'],
+    'a2-14': ['파티에 오는 친구에게 길 알려 주기', 'Goethe-Zertifikat A2 쓰기와 같은 분량 · 집으로 오는 길을 알려 주는 메일', 15, '40–60'],
+    'a2-15': ['게시판에 영화 추천 글 쓰기', 'Goethe-Zertifikat A2 쓰기와 같은 분량 · 수업 게시판·SNS에 올리는 짧은 추천 글', 15, '40–60'],
+    'b1-01': ['집들이 초대에 답장하기', 'telc Deutsch B1 · Goethe-Zertifikat B1 개인 이메일 유형', 25, '80–110'],
+    'b1-02': ['이웃에게 파티 알리고 부탁하기', 'telc Deutsch B1 반격식 편지 유형', 25, '80–110'],
+    'b1-04': ['친구에게 경험 전하기', 'Goethe-Zertifikat B1 쓰기 Aufgabe 1과 같은 유형', 20, '80–110'],
+    'b1-05': ['정보를 요청하는 격식 메일 쓰기', 'telc Deutsch B1 · DTZ 쓰기처럼 요구 사항 네 가지에 답하는 문의 메일 유형', 30, '80–110'],
+    'b1-06': ['약속을 정중하게 취소하기', 'Goethe-Zertifikat B1 쓰기 Aufgabe 3과 같은 유형', 15, '40–60'],
+    'b1-08': ['고장 난 물건에 대해 항의 메일 쓰기', 'telc Deutsch B1 · DTZ 쓰기의 항의(Reklamation) 유형', 30, '80–110'],
+    'b1-09': ['고민하는 친구에게 조언하기', 'telc Deutsch B1 · Goethe-Zertifikat B1 개인 이메일 유형', 25, '80–110'],
+    'b1-10': ['집 광고에 문의 메일 쓰기', 'telc Deutsch B1 · DTZ 쓰기처럼 요구 사항 네 가지에 답하는 메일 유형 · 독일에서 집을 구할 때 쓰는 메일', 30, '80–110'],
+    'b1-12': ['관리 회사에 소음 문제 알리기', 'telc Deutsch B1 · DTZ 쓰기의 격식 편지 유형 · 독일 생활에서 실제로 쓰는 메일', 30, '80–110'],
+    'b1-13': ['동물 보호소에 봉사 지원 메일 쓰기', 'telc Deutsch B1 격식 편지 유형 · 봉사·아르바이트에 지원하는 짧은 메일', 30, '80–110'],
+    'b1-14': ['반 소식지에 고향 명절 소개하기', '수업 소식지·발표 원고로 쓰는 소개 글 · telc·Goethe B1 쓰기와 같은 분량', 25, '80–110'],
+    'b1-15': ['상사에게 휴가 신청하기', 'Goethe-Zertifikat B1 쓰기 Aufgabe 3과 같은 유형', 15, '40–60'],
+    'b2-01': ['온라인 쇼핑몰에 항의 편지 쓰기', 'telc Deutsch B2 쓰기(Schriftlicher Ausdruck) 항의 편지 유형', 30, '140–180'],
+    'b2-03': ['상사에게 사정 알리고 제안하기', 'Goethe-Zertifikat B2 쓰기 Teil 2와 같은 유형', 25, '100–140'],
+    'b2-04': ['지원 편지(Anschreiben) 쓰기', '독일어권에서 일자리·아르바이트·인턴에 지원할 때 쓰는 Anschreiben', 35, '150–200'],
+    'b2-05': ['신문 기사에 독자 편지 쓰기', '기사를 읽고 편집부에 의견을 보내는 독자 편지(Leserbrief) 유형', 30, '150–190'],
+    'b2-06': ['교육 과정에 대해 자세히 문의하기', 'telc Deutsch B2 쓰기(Schriftlicher Ausdruck) 정보 요청(Bitte um Informationen) 유형', 30, '140–180'],
+    'b2-08': ['광고와 달랐던 어학연수에 항의하기', 'telc Deutsch B2 쓰기(Schriftlicher Ausdruck) 항의 편지 유형 · 광고와 실제를 비교하는 과제', 30, '140–180'],
+    'b2-09': ['그래프를 설명하고 내 생각 쓰기', 'B2 수업과 대학 준비 과정에서 쓰는 그래프 설명 유형 · C1 그래프 설명의 앞 단계', 30, '130–170'],
+    'b2-10': ['계약 해지 통지서 쓰기', '독일 생활에서 실제로 쓰는 해지 통지서(Kündigung) · 헬스장, 휴대폰, 보험 계약에 그대로 쓸 수 있는 형식', 20, '90–130'],
+    'b2-12': ['휴가 전 동료에게 업무 인계 메일 쓰기', 'Goethe-Zertifikat B2 쓰기 Teil 2(직장 메시지)와 비슷한 유형 · 직장에서 실제로 쓰는 메일', 25, '100–140'],
+    'b2-13': ['어학연수 기관 후기 쓰기', '여행·교육 사이트에 올리는 후기(Rezension) · B2 수업에서 쓰는 평가 글', 30, '130–170'],
+    'b2-14': ['고객 항의에 답장 쓰기', 'telc Deutsch B2 쓰기의 격식 편지 유형 · 직장에서 고객에게 쓰는 답장', 30, '140–180'],
+    'b2-15': ['시청에 공동 텃밭 만들기 제안하기', '관청·단체에 보내는 격식 제안 편지 · telc Deutsch B2 쓰기의 격식 편지와 같은 분량', 35, '150–190'],
+    'c1-04': ['글 요약하기', '대학 과제에서 쓰는 요약문 · digital TestDaF 쓰기 Aufgabe 2(글과 그래프 요약)에 필요한 요약 연습', 35, '80–110'],
+    'c1-07': ['결정에 이의 제기하기', '독일 대학과 관청의 결정에 이의를 제기하는 격식 서한(Widerspruch) · 대학 생활에서 실제로 쓰는 글', 30, '140–190']
+  };
+  const PR_TEIL = { 'goethe-a2': ['Goethe-Zertifikat A2', { 2: '내 이야기 하기', 3: '함께 계획하기' }], 'goethe-b1': ['Goethe-Zertifikat B1', { 1: '함께 계획하기', 2: '주제 발표' }], 'telc-b2': ['telc Deutsch B2', { 1: '경험 발표', 2: '토론' }] };
+  const LW = 'https://sophiadeutschakademie.github.io/SODA-Lehrwerk/';
+  const PR = PR_CH[String(CFG.speak.exam || '').replace(/^ueb-/, '')];
+  const PrCard = ({ kind }) => {
+    let title, meta, desc, href, go;
+    if (kind === 'w') {
+      const w = PR && PR_W[PR[0]];
+      if (!w) return null;
+      const t = (secOf('schreiben2') || { tasks: [] }).tasks[0] || {};
+      title = '다른 글 쓰기 · ' + w[0];
+      meta = w[1] + ' · ' + w[2] + '분 · ' + w[3] + '단어';
+      desc = '위의 작문은 ' + String(t.ko || '의견 글').split(' –')[0] + '입니다. 메일처럼 다른 종류의 글은 「쓰기 훈련」에서 연습합니다. 글의 구성, 표현, 모범 답안이 있고, 쓴 글은 그 화면에서 선생님께 제출할 수 있습니다.';
+      href = LW + 'schreibtraining/#/' + PR[0].replace('-', '/');
+      go = '쓰기 훈련 열기';
+    } else {
+      if (!PR || !PR[1]) return null;
+      const m = PR[1].match(/^([a-z]+-[a-z]\d)(?:-(\d+))?$/), T = m && PR_TEIL[m[1]];
+      if (!T) return null;
+      title = '시험 말하기 · ' + PR[3];
+      meta = T[0] + ' · Modelltest ' + (m[2] || 1) + ' · Teil ' + PR[2] + ' ' + T[1][PR[2]];
+      desc = '위의 말하기 연습은 이 과의 주제로 대화하는 연습입니다. 시험과 같은 방식은 여기에서 연습합니다. 열린 화면에서 Teil ' + PR[2] + (PR[2] === 2 ? '를' : '을') + ' 고르십시오.';
+      href = LW + 'sprechen/#' + PR[1];
+      go = '시험 말하기 열기';
+    }
+    return h('div', { className: 'spk-card pr-card' },
+      h('div', { className: 'spk-top' }, h('span', { className: 'spk-badge' }, '선택'), h('strong', { className: 'spk-title' }, title)),
+      h('p', { className: 'pr-meta' }, meta),
+      h('p', { className: 'pr-desc' }, desc),
+      h('div', { className: 'pr-foot' }, h('a', { className: 'pr-go', href: href, target: '_blank', rel: 'noopener' }, go)));
+  };
   const DE = {
     fontFamily: 'var(--serif)'
   };
@@ -1601,9 +1741,9 @@
         onChange
       });
     }
-    if (section.type === 'speaking') return React.createElement(SpeakCard, null);
+    if (section.type === 'speaking') return h(React.Fragment, null, h(SpeakCard), h(PrCard, { kind: 's' }));
     if (section.type === 'writing') {
-      return React.createElement(window.SODA_W.WritingSection, { section, secAns, answers, onChange });
+      return h(React.Fragment, null, h(window.SODA_W.WritingSection, { section, secAns, answers, onChange }), h(PrCard, { kind: 'w' }));
     }
     return null;
   };
