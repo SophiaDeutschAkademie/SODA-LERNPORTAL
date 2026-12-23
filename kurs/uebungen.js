@@ -226,7 +226,9 @@
       key: 'b' + i,
       lang: 'de',
       style: { ...DE, fontSize: 15, lineHeight: 1.65, marginTop: i ? 6 : 2, padding: '2px 0 2px 12px', borderLeft: '2px solid #D9D3C3' }
-    }, expRich(b, 'q' + i))), e.r ? head(quotes.length ? '설명' : '정답의 근거') : null, e.r ? React.createElement('div', null, expRich(e.r, 'r')) : null, others.length ? head('다른 선택지') : null, others.map(k => React.createElement('div', {
+    }, expRich(b, 'q' + i))), quotes.length && e.bt ? React.createElement('div', {
+      style: { fontSize: 13.5, color: '#626C80', marginTop: 4, paddingLeft: 14 }
+    }, e.bt) : null, e.r ? head(quotes.length ? '설명' : '정답의 근거') : null, e.r ? React.createElement('div', null, expRich(e.r, 'r')) : null, others.length ? head('다른 선택지') : null, others.map(k => React.createElement('div', {
       key: k,
       style: { marginTop: 4 }
     }, React.createElement('span', {
