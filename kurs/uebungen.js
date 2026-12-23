@@ -168,7 +168,7 @@
       if (!T) return null;
       title = '시험 말하기 · ' + PR[3];
       meta = T[0] + ' · Modelltest ' + (m[2] || 1) + ' · Teil ' + PR[2] + ' ' + T[1][PR[2]];
-      desc = '위의 말하기 연습은 이 과의 주제로 대화하는 연습입니다. 시험과 같은 방식은 여기에서 연습합니다. 열린 화면에서 Teil ' + PR[2] + (PR[2] === 2 ? '를' : '을') + ' 고르십시오.';
+      desc = '위의 말하기 연습은 이 과의 주제로 대화하는 연습입니다. 시험과 같은 방식은 「말하기 실전 연습」에서 연습합니다. 열린 화면에서 Teil ' + PR[2] + (PR[2] === 2 ? '를' : '을') + ' 고르십시오.';
       href = LW + 'sprechen/#' + PR[1];
       go = '시험 말하기 열기';
     }
@@ -825,6 +825,62 @@
   }
   const saveName = n => put(NAME_KEY, n);
 
+  /* ───── 틀린 문항 → Lehrwerk 「오늘 복습」 ─────
+     문법 · 어휘에서 처음에 틀린 문항(객관식 · 빈칸)을 내용과 함께 적는다: localStorage['soda-kurs-w:a2-05'] = { v: 1, it: { g3: {…}, w7: {…} } }
+       k 'mc' | 'gap', s 파트, q 문제, o 보기, a 정답(보기 차례 · 맞는 답 목록), m 뜻, r 설명, x 다른 보기의 이유, c 주어진 말, e 자주 쓰는 틀린 답의 설명, w 처음 푼 때
+     SODA-Lehrwerk 의 wiederholung/app.js(A.ku)와 assets/lern/core.js(scan)가 읽어 1 · 3 · 7일 뒤에 다시 낸다. 모양을 바꾸면 그쪽도 고친다.
+     지난 과 복습에서 틀린 문항은 원래 과(q.id 의 앞부분)에 적는다. 한 번 적은 문항은 지우지 않고, 푼 지 14일이 지난 문항은 새로 넣지 않는다(예전 챕터를 열었을 때 한꺼번에 쌓이지 않게) */
+  const CID = String(CFG.speak.exam || '').replace(/^ueb-/, '');
+  const WB_PRE = 'soda-kurs-w:', WB_AGE = 14 * 86400000;
+  function peek(k) { /* 동기화가 지켜보지 않는 읽기: 다른 기기에서 바뀌어도 이 화면을 새로 불러오지 않는다 */
+    try { const S = window.SodaSync; return JSON.parse((S && typeof S._get === 'function' ? S._get(k) : localStorage.getItem(k)) || 'null'); } catch (e) { return null; }
+  }
+  function keepWrong(answers, log) {
+    const by = {};
+    [['grammatik', 'g'], ['wortschatz', 'w'], ['wiederholung', '']].forEach(([sid, kd]) => {
+      const sec = secOf(sid);
+      if (!sec) return;
+      const A = answers[sid] || {}, G = log[sid] || {}, ST = answers[sid + '_st'] || {};
+      sec.questions.forEach(q => {
+        if (!q || q.t === 'satz') return;
+        const e = G[q.n] || {}, x = q.exp || {}, at = Date.parse(e.f) || 0;
+        const id = kd ? [CID, kd + q.n] : String(q.id || '').split(':');
+        if (!id[0] || !id[1]) return;
+        let it = null;
+        if (!q.t) {
+          const v = e.v1 || A[q.n];
+          if (v && typeof q.ans === 'string' && v !== q.ans) it = { k: 'mc', q: q.q, o: q.o, a: 'abcd'.indexOf(q.ans), m: x.t, r: x.r, x: x.x };
+        } else if (q.t === 'gap') {
+          let st = null;
+          try { st = JSON.parse(ST[q.n] || 'null'); } catch (_) {}
+          if (st && (st.o1 === 0 || (st.o1 === undefined && st.t > 0))) it = { k: 'gap', q: q.q, a: q.a, c: q.cue, m: x.t || q.ko, r: x.r, e: q.w };
+        }
+        if (!it) return;
+        it.s = id[1].charAt(0) === 'w' ? '어휘' : '문법';
+        it.w = at;
+        (by[id[0]] = by[id[0]] || {})[id[1]] = it;
+      });
+    });
+    let n = 0;
+    Object.keys(by).forEach(cid => {
+      const old = peek(WB_PRE + cid), had = old && old.it && typeof old.it === 'object' ? old.it : {}, out = Object.assign({}, had);
+      Object.keys(by[cid]).forEach(id => {
+        const it = by[cid][id], h0 = had[id];
+        if (!h0 && it.w < Date.now() - WB_AGE) return;
+        if (h0 && h0.w > it.w) it.w = h0.w;
+        out[id] = it;
+        n++;
+      });
+      const text = JSON.stringify({ v: 1, it: out });
+      if (Object.keys(out).length && text !== JSON.stringify({ v: 1, it: had })) { try { localStorage.setItem(WB_PRE + cid, text); } catch (e) {} }
+    });
+    return n;
+  }
+  const WrongCard = ({ n }) => h('div', { className: 'spk-card pr-card' },
+    h('div', { className: 'spk-top' }, h('span', { className: 'spk-badge' }, '복습'), h('strong', { className: 'spk-title' }, '틀린 문항 다시 풀기')),
+    h('p', { className: 'pr-desc' }, (n ? '이 챕터에서 처음에 틀린 문법 · 어휘 문항 ' + n + '개가 Lehrwerk의 「오늘 복습」에 들어 있습니다.' : '처음에 틀린 문법 · 어휘 문항은 Lehrwerk의 「오늘 복습」에 들어갑니다.') + ' 1일, 3일, 7일 뒤에 다시 나오고, 세 번 모두 맞히면 익힌 문항이 됩니다.'),
+    h('div', { className: 'pr-foot' }, h('a', { className: 'pr-go', href: LW + 'wiederholung/', target: '_blank', rel: 'noopener' }, '오늘 복습 열기')));
+
   /* ───── 4일 학습 플랜 · 공통 규칙 · 파트별 공부법 ─────
      권장 시간만 챕터마다 다르다: CFG.tm = { lv: [1차 읽기, 2차 읽기, 문제, 사전, 낭독], gr, sa, wo, ho, sch: [단편, 계획, 초고] } */
   const TM = CFG.tm, HIGH = CFG.level === 'B2' || CFG.level === 'C1';
@@ -847,7 +903,8 @@
     ['이어서 하기', '답안은 이 기기에 자동으로 저장됩니다. 학습 포탈에 로그인하고 풀면 다른 기기에서도 이어서 할 수 있습니다.'],
     ['풀이 시각 자동 기록', '문항마다 푼 날짜·시각이 기록되어, 제출하는 답안에 함께 들어갑니다.'],
     ['객관식은 처음 클릭한 답이 저장됩니다', '문항마다 처음 클릭한 답이 제출됩니다. 나중에 다른 보기를 눌러도 제출 답은 바뀌지 않고, 바꾼 기록만 함께 전달됩니다. 「정답 확인」은 답을 고른 뒤에 누를 수 있습니다.'],
-    ['쓰기 문항은 바로 확인', (TYPED ? '빈칸 쓰기와 문장 쓰기' : '단편 문제') + (ORD ? ', 문장 만들기' : '') + '는 답을 쓰고 「확인하기」를 누릅니다. 처음 확인한 답이 기록되어 제출되고, 두 번 틀리면 「정답 보기」를 쓸 수 있습니다. ä · ö · ü · ß는 ae · oe · ue · ss로 써도 됩니다.']
+    ['쓰기 문항은 바로 확인', (TYPED ? '빈칸 쓰기와 문장 쓰기' : '단편 문제') + (ORD ? ', 문장 만들기' : '') + '는 답을 쓰고 「확인하기」를 누릅니다. 처음 확인한 답이 기록되어 제출되고, 두 번 틀리면 「정답 보기」를 쓸 수 있습니다. ä · ö · ü · ß는 ae · oe · ue · ss로 써도 됩니다.'],
+    ['틀린 문항은 「오늘 복습」에', '처음에 틀린 문법 · 어휘 문항은 Lehrwerk의 「오늘 복습」에 1일, 3일, 7일 뒤 다시 나옵니다.']
   ];
 
   /* ───── 듣기 루틴 단계 ───── */
@@ -2342,6 +2399,11 @@
       });
       setLastSaved(new Date());
     };
+    const [wrongN, setWrongN] = React.useState(0);
+    React.useEffect(() => { /* 틀린 문항을 「오늘 복습」에 적기: 답이 바뀌고 잠시 뒤에 한 번 */
+      const t = setTimeout(() => { try { setWrongN(keepWrong(answers, log)); } catch (e) {} }, 700);
+      return () => clearTimeout(t);
+    }, [answers, log]);
     const [sending, setSending] = React.useState(false);
     /* 제출: 서버(Google Apps Script)의 답을 읽어 정말 저장되었을 때만 「제출되었습니다」라고 알린다.
        답을 읽지 못하면(브라우저가 막은 경우 등) 연결을 한 번 더 살펴, 보냈지만 확인하지 못한 것인지 아예 못 보낸 것인지 나눠 알린다. 답안을 두 번 보내지는 않는다 */
@@ -2778,7 +2840,7 @@
       section,
       answers,
       onChange: handleAnswerChange
-    })), navButtons)), downloadBar, modal));
+    }), currentSection === data.sections.length - 1 ? h(WrongCard, { n: wrongN }) : null), navButtons)), downloadBar, modal));
   };
 
   /* 다른 학습 도구가 읽는 이름 */
