@@ -73,7 +73,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
 (function () {
   'use strict';
   /* 공통 파일 번호: kurs/ 의 파일을 고칠 때마다 올린다 */
-  var V = '20261223g';
+  var V = '20261223h';
   var PARAMS = { N: 65536, r: 8, p: 1 }, PWLEN = 10;
   var root = document.documentElement, META = JSON.parse(document.getElementById('meta').textContent);
   var KURS = window.SODA_KURS || {}, LV = KURS.lv || 'A2', LVK = LV.toLowerCase();

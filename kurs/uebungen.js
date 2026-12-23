@@ -749,7 +749,7 @@
   function readingAudio() { return SODA.hasAudio('reading-ueb') ? 'reading-ueb' : SODA.hasAudio('reading') ? 'reading' : ''; }
   const STORAGE_KEY = CFG.key;
   /* 문항을 다시 짜기 전에 저장한 답을 새 번호로 옮긴다(새 저장이 없을 때 한 번). 이전 저장은 그대로 둔다.
-     CFG.old = { key: 이전 저장 이름, m: {파트: {이전 번호: 새 번호}}, rt: 듣기 단계 번호 옮기기, to: 옮길 이름(없으면 지금 저장 이름) }
+     CFG.old = { key: 이전 저장 이름, m: {파트: {이전 번호: 새 번호}}, rt: 듣기 단계 번호 옮기기, to: 옮길 이름(없으면 지금 저장 이름), l: 보기를 다시 쓴 문항의 글자 {파트: {새 번호: {이전 글자: 새 글자}}} }
      여러 번 바꾼 챕터는 오래된 것부터 늘어놓은 배열이다: 앞 단계가 만든 저장을 다음 단계가 이어서 옮긴다 */
   [].concat(CFG.old || []).forEach(function (O) {
     const OLD = O.key, NEW = O.to || STORAGE_KEY, M = O.m || {}, RT = O.rt;
@@ -757,11 +757,28 @@
       const LS = window.localStorage;
       if (LS.getItem(NEW) !== null || LS.getItem(OLD) === null) return;
       if (O.to && LS.getItem(STORAGE_KEY) !== null) return; /* 이미 지금 이름으로 옮긴 기기에서는 중간 저장을 새로 만들지 않는다 */
+      /* 보기를 다시 쓴 객관식(l): 뜻이 같은 보기를 골랐던 답만 새 글자로 옮기고, 다른 답은 다시 풀게 둔다 */
+      const tr = (x, v, ans) => {
+        if (v && typeof v === 'object') {
+          const e = Object.assign({}, v);
+          if (e.v1) { if (!x[e.v1]) return undefined; e.v1 = x[e.v1]; }
+          if (Array.isArray(e.ch)) e.ch = e.ch.filter(c => x[c.v]).map(c => Object.assign({}, c, { v: x[c.v] }));
+          return e;
+        }
+        return ans === undefined ? x[v] : (x[ans] ? v : undefined);
+      };
       const mv = o => {
         const out = {};
         Object.keys(o).forEach(s => {
-          const T = M[s] || (/_st$/.test(s) ? M[s.slice(0, -3)] : null);
-          if (T && o[s] && typeof o[s] === 'object') { out[s] = {}; Object.keys(o[s]).forEach(k => { if (T[k]) out[s][T[k]] = o[s][k]; }); }
+          const st = /_st$/.test(s), base = st ? s.slice(0, -3) : s, T = M[s] || (st ? M[base] : null), L = (O.l || {})[base] || {};
+          if (T && o[s] && typeof o[s] === 'object') {
+            out[s] = {};
+            Object.keys(o[s]).forEach(k => {
+              const n = T[k]; if (!n) return;
+              const v = L[n] ? tr(L[n], o[s][k], st ? String((o[base] || {})[k]) : undefined) : o[s][k];
+              if (v !== undefined) out[s][n] = v;
+            });
+          }
           else out[s] = o[s];
         });
         return out;
@@ -890,7 +907,7 @@
   const ORD = (secOf('satzbildung') || { questions: [] }).questions.some(q => q && q.k); /* 문장 만들기에 「확인하기」가 있는 챕터 */
   const STUDY_PLAN = [
     { day: 1, sections: ['leseverstehen'], minutes: sum(TM.lv), goal: '지문을 꼼꼼히 읽고 근거 문장으로 답 찾기' },
-    { day: 2, sections: ['grammatik', 'satzbildung'], minutes: TM.gr + TM.sa, goal: '한 단계 높은 문법을 이유와 함께 익히기' },
+    { day: 2, sections: ['grammatik', 'satzbildung'], minutes: TM.gr + TM.sa, goal: '이 과의 문법을 이유와 함께 익히기' },
     { day: 3, sections: ['wortschatz', 'hoerverstehen'], minutes: TM.wo + TM.ho, goal: '비슷한 단어의 차이 구분 · 듣기 5단계 루틴' },
     { day: 4, sections: ['schreiben2', 'sprechen'].concat(WDH ? ['wiederholung'] : []), minutes: SCH_MIN + CFG.speak.min, goal: '단편 문제 · 작문 1편 · 말하기 연습 · 복습 · 답안 제출' }
   ];
@@ -928,7 +945,7 @@
     },
     grammatik: {
       minutes: TM.gr, check: '답을 고른 이유를 문법 용어 하나(격·어순·시제·접속사…)로 설명할 수 있나요?',
-      steps: [['먼저 알기', (HIGH ? '이 파트는 현재 레벨보다 한 단계 높은 문법입니다.' : '이 파트에는 현재 레벨보다 한 단계 높은 문법이 섞여 있습니다.') + ' 틀려도 정상이며, 모르는 문제도 반드시 답합니다.'],
+      steps: [['먼저 알기', '이 과의 해설과 학습지에서 배운 문법을 묻습니다. 막히면 해설에서 같은 문형을 다시 보고, 모르는 문제도 반드시 답합니다.'],
         [TYPED ? 'A 고르기' : '답 고르기', '문항마다 「무엇을 묻는가」를 한 단어로 정합니다: 격? 어순? 시제? 접속사? 전치사? 답을 고른 뒤 이유를 한 줄로 말해 봅니다("weil 뒤라서 동사가 끝에").']]
         .concat(TYPED ? [['B 빈칸 쓰기', '보기 없이 알맞은 형태를 직접 씁니다. 괄호 안은 기본형이나 뜻입니다. 「확인하기」를 누르면 바로 확인되고, 두 번 틀리면 「정답 보기」를 쓸 수 있습니다.'],
           ['C 문장 쓰기', '수업에서 말한 문형으로 문장 전체를 씁니다. 「쓸 말」을 모두 쓰고, 동사 자리와 격을 확인한 뒤 「확인하기」를 누릅니다.']] : [])
