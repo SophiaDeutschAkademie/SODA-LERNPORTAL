@@ -240,6 +240,7 @@
     D.sentences.forEach(function (s) { s.points.forEach(function (p) { if (p.tier === 3) core.push({ n: s.n, t: p.title }); }); });
     var h = '<header class="hero" id="hero"><p class="eyebrow">Explikation · 문장별 해설</p><h1 lang="de">' + esc(D.title) + '</h1>';
     if (D.subtitle) h += '<p class="sub" lang="de">' + esc(D.subtitle) + '</p>';
+    if (D.note) h += '<p class="lead note">' + esc(D.note) + '</p>'; /* 다른 과와의 관계 같은 안내(예: B2 17) */
     h += '<p class="lead">문장 ' + D.sentences.length + '개를 차례로 풀어 봅니다. 원문을 먼저 끝까지 읽고, 문장별 해설에서 문법과 표현을 확인한 다음, 핵심 정리로 마무리하세요.</p>';
     h += '<div class="dist" role="img" aria-label="레벨 분포: ' + LV.filter(function (l) { return counts[l]; }).map(function (l) { return l + ' ' + counts[l] + '문장'; }).join(', ') + '">' +
       LV.map(function (l) { return counts[l] ? '<div class="seg seg-' + l + '" style="flex:' + counts[l] + '"><span>' + l + '</span><b>' + counts[l] + '</b></div>' : ''; }).join('') + '</div>';
