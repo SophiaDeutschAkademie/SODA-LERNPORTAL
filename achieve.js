@@ -11,8 +11,11 @@
    한 주에 쌓이는 점수는 한 챕터 분량까지입니다. */
 (function(){
 'use strict';
-var C={"wpm":4.333333333333333,"gramMonths":2.0,"gramClassH":21.3333,"gramHwH":41.3472,"gramSessions":16,"classMin":140,"a1":{"need":168.0,"g":0.3403,"c":1.0},"saving":0.5,"rho":2.5,"tau":2.0,"crit":{"theta":0.64,"hRef":0.8,"sRef":0.8,"mulRef":0.75},"levels":[{"name":"A2","hw":338.4,"ch":16,"need":168.0,"g":0.3403,"c":0.9242,"vt":1571,"minRatio":0.5952,"tRef":410.72},{"name":"B1","hw":355.4,"ch":20,"need":264.0,"g":0.3369,"c":0.692,"vt":3132,"minRatio":0.5778,"tRef":424.32},{"name":"B2","hw":359.2,"ch":20,"need":240.0,"g":0.3566,"c":0.375,"vt":4146,"minRatio":0.7143,"tRef":427.36}]};
-var LV=C.levels, GW=C.gramMonths*C.wpm, DG=C.gramClassH+C.gramHwH, TH=C.crit.theta, EPS=1e-9;
+/* 챕터를 더하거나 과제 분량을 바꾸면 아래 levels 의 값을 함께 고칩니다.
+   ch: 그 과정의 챕터 수(한 주에 한 챕터), hw: 한 챕터 과제의 평균 시간(분, Übungen 의 4일 계획에 적힌 시간), classMin: 한 주 수업 시간(80분 + 50분) */
+var C={"wpm":4.333333333333333,"gramMonths":2.0,"gramClassH":21.3333,"gramHwH":41.3472,"gramSessions":16,"classMin":130,"a1":{"need":168.0,"g":0.3403,"c":1.0},"saving":0.5,"rho":2.5,"tau":2.0,"crit":{"theta":0.64,"hRef":0.8,"sRef":0.8,"mulRef":0.75},"levels":[{"name":"A2","hw":258.9,"ch":18,"need":168.0,"g":0.3403,"c":0.9242,"vt":1571,"minRatio":0.5952},{"name":"B1","hw":278.1,"ch":24,"need":264.0,"g":0.3369,"c":0.692,"vt":3132,"minRatio":0.5778},{"name":"B2","hw":323.5,"ch":20,"need":240.0,"g":0.3566,"c":0.375,"vt":4146,"minRatio":0.7143}]};
+var LV=C.levels; LV.forEach(function(L){L.tRef=C.classMin+C.crit.hRef*L.hw;});   /* 과제의 80%를 내는 학생의 한 주 수업·과제 시간(분) */
+var GW=C.gramMonths*C.wpm, DG=C.gramClassH+C.gramHwH, TH=C.crit.theta, EPS=1e-9;
 var NAMES=['A2','B1','B2'], REG=['A2','B1','B2'], BASE=['grammar','vocab','reading','listening','satz','writing'];
 var INC=[LV[0].vt,LV[1].vt-LV[0].vt,LV[2].vt-LV[1].vt];   /* 레벨별 필수 단어 수: A2 1,571 · B1 1,561 · B2 1,014 */
 var WIN=8;            /* 최근 흐름을 보는 기간(주) */
@@ -508,7 +511,7 @@ function render(pane,d){
   +'<li><b>학습 시간.</b> 수업, 과제, 단어 암기, 자습 시간을 더한 값이 레벨마다 정한 최소 학습 시간 이상입니다.</li>'
   +'<li><b>추가 자습.</b> 자습을 하면 과제 점수가 그만큼 빨리 쌓이는 것으로 계산합니다. 한 주에 쌓이는 점수는 한 챕터 분량까지여서, 가장 빠른 도달은 과정의 '+pct(TH)+'% 지점입니다.</li>'
   +'<li><b>시작 위치.</b> B1, B2 과정은 그 과정에 들어올 때 이전 레벨의 필수 단어와 최소 학습 시간을 채운 것으로 봅니다. 다만 VOKA 리포트로 보아 이전 레벨의 단어장을 아직 하고 있으면 남은 단어도 외워야 하는 것으로 계산합니다. 지금 과정에서는 등록된 과제의 점수를 그대로 셉니다.</li>'
-  +'<li>수업은 주 1회 80분과 독해 강의 주 1회 60분, 문법 과정은 2개월(주 2회)로 계산합니다. 쉬는 주는 넣지 않았습니다.</li>'
+  +'<li>한 주에 한 챕터를 하고 수업은 주 2회(80분 + 50분), 문법 과정은 2개월(주 2회)로 계산합니다. 쉬는 주는 넣지 않았습니다.</li>'
   +'</ul></details>';
  pane.innerHTML=h;
  function q(id){return pane.querySelector('#'+id);}
