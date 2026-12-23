@@ -1,6 +1,8 @@
 /* SODA 과정 Übungen 앱 (A2·B1·B2·C1 62개 챕터가 함께 쓴다)
    자료는 챕터 본문의 window.EXERCISE_DATA(문항), 챕터마다 다른 값은 window.SODA_UEB(저장 이름 · 권장 시간 · 제출 제목 · 말하기 연습)에서 읽는다.
    쓰기 과제는 kapitel.js 의 SODA_W, 직접 쓰는 문항은 SODA_T 가 그린다. 고친 뒤에는 shell.js 의 V 를 올린다.
+   듣기는 예측 → 듣기 → 문제 → 지문 확인 → 성찰 순서다. 스크립트는 문제를 다 푼 뒤에 열린다(2026-12).
+   문장 만들기 문항에 k(정답 순서의 카드와 자리 표시)가 있으면 kapitel.js 의 SODA_T.Ord 가 「확인하기」를 붙여 그린다.
    저장: localStorage[key] 답 {파트:{번호:답}}, key_log 풀이 기록 {파트:{번호:{f 처음, l 마지막, v1 처음 고른 답, ch 바꾼 기록}}}, key_ui 화면 설정 · 마지막 제출 */
 (function () {
   'use strict';
@@ -202,7 +204,8 @@
   };
   const MCExplain = ({ q }) => {
     const e = q.exp;
-    if (!e || !e.r) return null;
+    if (!e || !(e.r || e.b)) return null;
+    const quotes = e.b ? [].concat(e.b) : [];
     const labels = ['a', 'b', 'c', 'd'];
     const filled = expFill(q);
     const head = t => React.createElement('div', {
@@ -219,7 +222,11 @@
       style: { ...DE, fontSize: 15, lineHeight: 1.65, marginTop: 8 }
     }, filled) : null, e.t ? React.createElement('div', {
       style: { fontSize: 13.5, color: '#626C80', marginTop: filled ? 2 : 8 }
-    }, e.t) : null, head('정답의 근거'), React.createElement('div', null, expRich(e.r, 'r')), others.length ? head('다른 선택지') : null, others.map(k => React.createElement('div', {
+    }, e.t) : null, quotes.length ? head('근거 문장') : null, quotes.map((b, i) => React.createElement('div', {
+      key: 'b' + i,
+      lang: 'de',
+      style: { ...DE, fontSize: 15, lineHeight: 1.65, marginTop: i ? 6 : 2, padding: '2px 0 2px 12px', borderLeft: '2px solid #D9D3C3' }
+    }, expRich(b, 'q' + i))), e.r ? head(quotes.length ? '설명' : '정답의 근거') : null, e.r ? React.createElement('div', null, expRich(e.r, 'r')) : null, others.length ? head('다른 선택지') : null, others.map(k => React.createElement('div', {
       key: k,
       style: { marginTop: 4 }
     }, React.createElement('span', {
@@ -309,7 +316,7 @@
     return React.createElement('div', {
       style: cardStyle,
       className: 'q-card'
-    }, React.createElement('div', {
+    }, q.src ? React.createElement(window.SODA_T.Src, { src: q.src }) : null, React.createElement('div', {
       style: qTextStyle
     }, React.createElement('span', {
       lang: 'de',
@@ -600,17 +607,19 @@
   function readingAudio() { return SODA.hasAudio('reading-ueb') ? 'reading-ueb' : SODA.hasAudio('reading') ? 'reading' : ''; }
   const STORAGE_KEY = CFG.key;
   /* 문항을 다시 짜기 전에 저장한 답을 새 번호로 옮긴다(새 저장이 없을 때 한 번). 이전 저장은 그대로 둔다.
-     CFG.old = { key: 이전 저장 이름, m: {파트: {이전 번호: 새 번호}}, rt: 듣기 단계 번호 옮기기 } */
-  (function () {
-    if (!CFG.old) return;
-    const OLD = CFG.old.key, NEW = STORAGE_KEY, M = CFG.old.m || {}, RT = CFG.old.rt;
+     CFG.old = { key: 이전 저장 이름, m: {파트: {이전 번호: 새 번호}}, rt: 듣기 단계 번호 옮기기, to: 옮길 이름(없으면 지금 저장 이름) }
+     여러 번 바꾼 챕터는 오래된 것부터 늘어놓은 배열이다: 앞 단계가 만든 저장을 다음 단계가 이어서 옮긴다 */
+  [].concat(CFG.old || []).forEach(function (O) {
+    const OLD = O.key, NEW = O.to || STORAGE_KEY, M = O.m || {}, RT = O.rt;
     try {
       const LS = window.localStorage;
       if (LS.getItem(NEW) !== null || LS.getItem(OLD) === null) return;
+      if (O.to && LS.getItem(STORAGE_KEY) !== null) return; /* 이미 지금 이름으로 옮긴 기기에서는 중간 저장을 새로 만들지 않는다 */
       const mv = o => {
         const out = {};
         Object.keys(o).forEach(s => {
-          if (M[s] && o[s] && typeof o[s] === 'object') { out[s] = {}; Object.keys(o[s]).forEach(k => { if (M[s][k]) out[s][M[s][k]] = o[s][k]; }); }
+          const T = M[s] || (/_st$/.test(s) ? M[s.slice(0, -3)] : null);
+          if (T && o[s] && typeof o[s] === 'object') { out[s] = {}; Object.keys(o[s]).forEach(k => { if (T[k]) out[s][T[k]] = o[s][k]; }); }
           else out[s] = o[s];
         });
         return out;
@@ -625,6 +634,7 @@
         });
         a.hv_routine = r;
       }
+      (O.drop || []).forEach(k => { if (a.hv_routine) delete a.hv_routine[k]; }); /* 듣기 묶음이 바뀐 챕터: 바뀐 묶음의 단계 표시는 옮기지 않는다 */
       LS.setItem(NEW, JSON.stringify(a));
       ['_log', '_mc'].forEach(x => {
         const v = LS.getItem(OLD + x);
@@ -633,7 +643,7 @@
       const u = LS.getItem(OLD + '_ui');
       if (u !== null && LS.getItem(NEW + '_ui') === null) LS.setItem(NEW + '_ui', u);
     } catch (e) {}
-  })();
+  });
 
   const NAME_KEY = CFG.name;
   const LOG_KEY = STORAGE_KEY + '_log';
@@ -678,11 +688,13 @@
   const TM = CFG.tm, HIGH = CFG.level === 'B2' || CFG.level === 'C1';
   const sum = a => a.reduce((x, y) => x + y, 0);
   const SCH_MIN = sum(TM.sch) + 25;
+  const WDH = secOf('wiederholung'); /* 지난 과 복습: 앞 과에서 푼 문항을 4일차 「복습 10분」에 다시 낸다 */
+  const ORD = (secOf('satzbildung') || { questions: [] }).questions.some(q => q && q.k); /* 문장 만들기에 「확인하기」가 있는 챕터 */
   const STUDY_PLAN = [
     { day: 1, sections: ['leseverstehen'], minutes: sum(TM.lv), goal: '지문을 꼼꼼히 읽고 근거 문장으로 답 찾기' },
     { day: 2, sections: ['grammatik', 'satzbildung'], minutes: TM.gr + TM.sa, goal: '한 단계 높은 문법을 이유와 함께 익히기' },
-    { day: 3, sections: ['wortschatz', 'hoerverstehen'], minutes: TM.wo + TM.ho, goal: '비슷한 단어의 차이 구분 · 듣기 4단계 루틴' },
-    { day: 4, sections: ['schreiben2', 'sprechen'], minutes: SCH_MIN + CFG.speak.min, goal: '단편 문제 · 작문 1편 · 말하기 연습 · 복습 · 답안 제출' }
+    { day: 3, sections: ['wortschatz', 'hoerverstehen'], minutes: TM.wo + TM.ho, goal: '비슷한 단어의 차이 구분 · 듣기 5단계 루틴' },
+    { day: 4, sections: ['schreiben2', 'sprechen'].concat(WDH ? ['wiederholung'] : []), minutes: SCH_MIN + CFG.speak.min, goal: '단편 문제 · 작문 1편 · 말하기 연습 · 복습 · 답안 제출' }
   ];
   const DAY_RANGE = Math.min(...STUDY_PLAN.map(p => p.minutes)) + '\u2060–\u2060' + Math.max(...STUDY_PLAN.map(p => p.minutes)) + '분'; /* 줄이 숫자 사이에서 바뀌지 않게 */
   const TYPED = window.SODA_T.hasTyped(DATA);
@@ -693,15 +705,18 @@
     ['이어서 하기', '답안은 이 기기에 자동으로 저장됩니다. 학습 포탈에 로그인하고 풀면 다른 기기에서도 이어서 할 수 있습니다.'],
     ['풀이 시각 자동 기록', '문항마다 푼 날짜·시각이 기록되어, 제출하는 답안에 함께 들어갑니다.'],
     ['객관식은 처음 클릭한 답이 저장됩니다', '문항마다 처음 클릭한 답이 제출됩니다. 나중에 다른 보기를 눌러도 제출 답은 바뀌지 않고, 바꾼 기록만 함께 전달됩니다. 「정답 확인」은 답을 고른 뒤에 누를 수 있습니다.'],
-    ['쓰기 문항은 바로 확인', (TYPED ? '빈칸 쓰기와 문장 쓰기' : '단편 문제') + '는 답을 쓰고 「확인하기」를 누릅니다. 처음 확인한 답이 기록되어 제출되고, 두 번 틀리면 「정답 보기」를 쓸 수 있습니다. ä · ö · ü · ß는 ae · oe · ue · ss로 써도 됩니다.']
+    ['쓰기 문항은 바로 확인', (TYPED ? '빈칸 쓰기와 문장 쓰기' : '단편 문제') + (ORD ? ', 문장 만들기' : '') + '는 답을 쓰고 「확인하기」를 누릅니다. 처음 확인한 답이 기록되어 제출되고, 두 번 틀리면 「정답 보기」를 쓸 수 있습니다. ä · ö · ü · ß는 ae · oe · ue · ss로 써도 됩니다.']
   ];
 
   /* ───── 듣기 루틴 단계 ───── */
   const RT_PRED_CHECKS = ['중요 단어를 소리 내어 읽었다', '문장 틀을 소리 내어 읽었다'];
   const RT_LISTEN_STEPS = CFG.listen || [['전체 듣기', '멈추지 않고 흐름만 따라가기'], ['내용 듣기', '누가·무엇을·언제·왜'], ['지문 확인', '스크립트를 보면서 듣기']];
-  const RT_SCRIPT = Math.max(0, RT_LISTEN_STEPS.findIndex(s => s[0] === '지문 확인')); /* 스크립트를 볼 수 있는 단계 */
+  const RT_SCRIPT = Math.max(0, RT_LISTEN_STEPS.findIndex(s => s[0] === '지문 확인')); /* 스크립트를 보는 단계 */
+  const RT_PRE = RT_LISTEN_STEPS.map((s, i) => i).filter(i => i < RT_SCRIPT);   /* 문제를 풀기 전에 스크립트 없이 듣는 단계 */
+  const RT_POST = RT_LISTEN_STEPS.map((s, i) => i).filter(i => i >= RT_SCRIPT); /* 문제를 푼 뒤의 단계 */
   const RT_CAUSES = ['모르는 단어', '소리·발음', '문법 구조', '말 속도', '문제 없음'];
 
+  const HV_N = ((secOf('hoerverstehen') || {}).questionGroups || []).length;
   const nq = id => { const s = secOf(id); return s && s.questions ? s.questions.length : 0; };
   const PART_GUIDES = {
     leseverstehen: {
@@ -725,8 +740,9 @@
       steps: [['동사 먼저', '주어진 단어에서 동사를 찾아 자리를 정합니다: 주문장은 두 번째 자리, weil·dass 등 부문장은 문장 끝.'],
         ['말로 먼저', '입력하기 전에 문장을 소리 내어 말해 봅니다. 말해서 어색하면 어순을 다시 봅니다.'],
         ['형태 점검', '동사 변화(인칭·시제), 관사와 형용사의 격, 분리동사(auf|stehen), 명사 대문자, 마침표를 확인하고 입력합니다.'],
-        ['부사 위치', '시간–이유–방법–장소(TeKaMoLo) 순서와 nicht의 위치를 점검합니다.'],
-        ['다시 읽기', '문장을 모두 쓴 뒤 처음부터 소리 내어 읽고, 자신 없는 문장은 ★.']]
+        ['부사 위치', '시간–이유–방법–장소(TeKaMoLo) 순서와 nicht의 위치를 점검합니다.']]
+        .concat(ORD ? [['확인하기', '문장마다 「확인하기」를 누릅니다. 처음 확인한 답이 기록되고, 두 번 틀리면 「정답 보기」를 쓸 수 있습니다. 정답 예와 어순이 달라도 규칙에 맞으면 맞은 답입니다.']] : [])
+        .concat([['다시 읽기', '문장을 모두 쓴 뒤 처음부터 소리 내어 읽고, 자신 없는 문장은 ★.']])
     },
     wortschatz: {
       minutes: TM.wo, check: '정답이 아닌 세 단어의 차이를 각각 한 줄로 설명할 수 있나요?',
@@ -737,12 +753,13 @@
         ['4일차 복습', '카드를 4일차에 한 번 더 봅니다. 예문을 가리고 단어만 보고 문장을 떠올려 봅니다.']]
     },
     hoerverstehen: {
-      minutes: TM.ho, check: '4개 Hörskript 모두 성찰까지 마쳤나요? 같은 원인이 반복되면 노트에 적어 두세요.',
+      minutes: TM.ho, check: 'Hörskript ' + HV_N + '개를 모두 성찰까지 마쳤나요? 같은 원인이 반복되면 노트에 적어 두세요.',
       steps: [['예측 · 30초', '핵심 단어 칩과 문장 틀을 소리 내어 읽고 두 항목을 체크합니다. 어떤 상황·표현이 나올지 미리 그려 봅니다.'],
-        ['듣기 루틴 · ' + RT_LISTEN_STEPS.length + '단계', RT_LISTEN_STEPS.map(s => s[0]).join(' → ') + '. 단계마다 듣고 체크합니다.'],
-        ['이해도 · 문제 풀기', '듣기 루틴을 마치면 문제가 열립니다. 답을 고르고, 근거가 된 문장을 떠올려 봅니다.'],
+        ['듣기 · ' + RT_PRE.length + '단계', RT_PRE.map(i => RT_LISTEN_STEPS[i][0]).join(' → ') + '. 스크립트 없이 듣습니다. 단계마다 듣고 체크하면 문제가 열립니다.'],
+        ['이해도 · 문제 풀기', '들은 내용으로 답을 고릅니다. 확신이 없으면 문제를 읽은 뒤 한 번 더 듣습니다.'],
+        ['지문 확인', '문제를 다 풀면 스크립트가 열립니다. 정답의 근거가 된 문장을 스크립트에서 찾고, 안 들린 부분을 다시 듣습니다.'],
         ['성찰 · 1분', '못 들은 원인(모르는 단어 / 소리·발음 / 문법 구조 / 말 속도)을 고르고 메모를 남깁니다. 제출하는 답안에 함께 들어갑니다.'],
-        ['다음 Hörskript', '문제를 다 풀면 다음 Hörskript가 열립니다. 4개 모두 같은 루틴으로 진행합니다.']]
+        ['다음 Hörskript', '문제를 다 풀면 다음 Hörskript가 열립니다. 모두 같은 루틴으로 진행합니다.']]
     },
     schreiben2: {
       minutes: SCH_MIN, check: '단편 문제를 모두 확인했고, 작문은 쓰기 계획의 네 단계를 모두 썼으며 「스스로 점검」이 모두 ✓인가요?',
@@ -750,8 +767,14 @@
         ['쓰기 계획 · ' + TM.sch[1] + '분', '「쓰기 계획」의 단계마다 질문을 읽고 아이디어를 하나씩 고릅니다. 맞는 아이디어가 없으면 내 생각을 한국어로 짧게 적어 둡니다.'],
         ['초고 쓰기 · ' + TM.sch[2] + '분', '계획의 순서대로 단계마다 한두 문장씩 씁니다. 아이디어는 단어 묶음이므로 동사 형태와 어순을 바꿔 내 문장으로 만듭니다. 단편 문제에서 연습한 구조를 한 번 이상 씁니다. 사전 없이 끝까지 씁니다.'],
         ['스스로 점검 · 10분', '입력란 아래 「스스로 점검」에서 ✗ 항목을 고칩니다. 「문장 구조 자동 확인」에 나온 문장은 동사 자리와 형태를 다시 봅니다. 사전은 이때만 씁니다.'],
-        ['복습 · 10분', '1–3일차에 ★ 표시한 문항으로 돌아가 다시 봅니다. 여전히 모르겠으면 그대로 두고 수업에서 질문합니다.'],
+        ['복습 · 10분', (WDH ? '「지난 과 복습」을 풀고, ' : '') + '1–3일차에 ★ 표시한 문항으로 돌아가 다시 봅니다. 여전히 모르겠으면 그대로 두고 수업에서 질문합니다.'],
         ['제출 · 5분', '이름을 확인하고 하단의 「제출하기」를 누르면 답안이 선생님께 바로 전송됩니다. 답안에 문항별 풀이 시각과 학습일 기록이 함께 들어갑니다.']]
+    },
+    wiederholung: {
+      minutes: 8, check: '틀린 문항이 어느 과의 내용인지 확인했나요?',
+      steps: [['떠올리기', '앞 과에서 배운 문법과 단어입니다. 노트를 보지 않고 먼저 답합니다.'],
+        ['해설 읽기', '답을 확인하고, 틀린 문항은 해설을 읽습니다.'],
+        ['돌아가기', '문항 위에 적힌 과로 돌아가 그 부분의 해설(Explikation)이나 학습지를 한 번 더 봅니다.']]
     }
   };
   function planDayFor(secId) {
@@ -987,6 +1010,7 @@
       if (sec.type === 'text-input') {
         sec.questions.forEach(q => {
           lines.push('  ' + q.n + '. ' + (secAns[q.n] || '(keine Antwort)') + stampOf(sec.id, q.n));
+          if (q.k) window.SODA_T.exportOrd(lines, sec, q, answers);
         });
       }
       if (sec.type === 'listening') {
@@ -1552,7 +1576,14 @@
         }
       }, React.createElement('div', {
         style: instrStyle
-      }, section.instruction), section.questions.map(q => React.createElement(TextInputQuestion, {
+      }, section.instruction), ORD ? React.createElement('style', null, window.SODA_T.CSS) : null, section.questions.map(q => q.k ? React.createElement(window.SODA_T.Ord, {
+        key: q.n,
+        q,
+        sectionId: section.id,
+        answer: secAns[q.n],
+        answers,
+        onChange
+      }) : React.createElement(TextInputQuestion, {
         key: q.n,
         q,
         sectionId: section.id,
@@ -1575,8 +1606,8 @@
     return null;
   };
 
-  /* ───── 듣기 루틴 (예측 → 듣기 → 이해도 → 성찰) ───── */
-  const RT_COLORS = ['#85571F', '#2E3A55', '#2E3A55', '#2E3A55'];
+  /* ───── 듣기 루틴 (예측 → 듣기 → 이해도 → 지문 확인 → 성찰) ───── */
+  const RT_COLORS = ['#85571F', '#2E3A55', '#2E3A55', '#2E3A55', '#2E3A55'];
   const rtArr = (rtAns, key) => String(rtAns[key] || '').split(',').filter(s => s !== '').map(Number);
   const RoutineCheckRow = ({
     checked,
@@ -1712,9 +1743,9 @@
       causes = rtArr(rtAns, 'causes' + si);
     const memo = rtAns['memo' + si] || '';
     const predDone = pred.length >= RT_PRED_CHECKS.length;
-    const listenDone = listen.length >= RT_LISTEN_STEPS.length;
+    const listenDone = RT_PRE.every(i => listen.includes(i));
+    const scriptDone = RT_POST.every(i => listen.includes(i));
     const qsDone = group.questions.every(q => secAns[q.n]);
-    const scriptCheckOn = listen.includes(RT_SCRIPT);
     const begun = group.questions.some(q => secAns[q.n]); /* 이미 답한 문제는 단계를 체크하지 않았어도 보인다 */
     const aid = hsAudio((typeof group.scriptIdx === 'number' ? group.scriptIdx : si) + 1);
     React.useEffect(() => { if (!locked) SODA.warm(aid); }, [locked, aid]);
@@ -1722,6 +1753,14 @@
       const next = arr.includes(i) ? arr.filter(x => x !== i) : [...arr, i];
       onChange('hv_routine', key + si, next.join(','));
     };
+    const stepRow = i => React.createElement(RoutineCheckRow, {
+      key: i,
+      checked: listen.includes(i),
+      label: RT_LISTEN_STEPS[i][0],
+      sub: RT_LISTEN_STEPS[i][1],
+      color: RT_COLORS[1],
+      onToggle: () => toggle('listen', listen, i)
+    });
     if (locked) return React.createElement('div', {
       style: {
         borderRadius: 14,
@@ -1846,56 +1885,13 @@
     // 2 듣기 루틴
     React.createElement(RoutinePhaseCard, {
       idx: 1,
-      title: '듣기 루틴 — 단계별로 반복',
+      title: '듣기 — 스크립트 없이 단계별로',
       done: listenDone,
       locked: !predDone && !begun
     }, React.createElement(Player, {
       id: aid,
       label: script.title
-    }), RT_LISTEN_STEPS.map((s, i) => React.createElement(RoutineCheckRow, {
-      key: i,
-      checked: listen.includes(i),
-      label: s[0],
-      sub: s[1],
-      color: RT_COLORS[1],
-      onToggle: () => toggle('listen', listen, i)
-    })), scriptCheckOn && React.createElement('button', {
-      onClick: () => setShowScript(v => !v),
-      style: {
-        padding: '8px 14px',
-        borderRadius: 8,
-        fontSize: 13,
-        cursor: 'pointer',
-        fontFamily: 'inherit',
-        background: showScript ? '#2E3A55' : '#fff',
-        color: showScript ? '#fff' : '#2E3A55',
-        border: '1.5px solid #2E3A55',
-        fontWeight: 600,
-        justifySelf: 'start'
-      }
-    }, showScript ? '지문 숨기기' : '지문 보기 (지문 확인 단계용)'), scriptCheckOn && showScript && React.createElement('div', {
-      style: {
-        display: 'grid',
-        gap: 8,
-        padding: '12px 14px',
-        background: '#fff',
-        borderRadius: 10,
-        border: '1px solid #D9D3C3',
-        maxHeight: 320,
-        overflow: 'auto'
-      }
-    }, script.lines.map((l, i) => React.createElement('div', {
-      key: i,
-      style: {
-        fontSize: 13.5,
-        lineHeight: 1.6,
-        color: '#2E3A55'
-      }
-    }, l.s && React.createElement('b', {
-      style: {
-        color: '#2E3A55'
-      }
-    }, l.s + ': '), l.t)))),
+    }), RT_PRE.map(i => stepRow(i))),
     // 3 이해도
     React.createElement(RoutinePhaseCard, {
       idx: 2,
@@ -1909,9 +1905,60 @@
       answer: secAns[q.n],
       onChange
     }))),
-    // 4 성찰
+    // 4 지문 확인: 문제를 다 푼 뒤에 스크립트가 열린다
     React.createElement(RoutinePhaseCard, {
       idx: 3,
+      title: '지문 확인 — 스크립트를 보면서 다시 듣기',
+      done: scriptDone,
+      locked: !qsDone
+    }, React.createElement('div', {
+      style: {
+        fontSize: 12.5,
+        color: '#626C80'
+      }
+    }, '정답의 근거가 된 문장을 스크립트에서 찾고, 안 들린 부분을 다시 들으십시오.'), React.createElement('button', {
+      type: 'button',
+      'aria-expanded': showScript,
+      onClick: () => setShowScript(v => !v),
+      style: {
+        padding: '8px 14px',
+        borderRadius: 8,
+        fontSize: 13,
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+        background: showScript ? '#2E3A55' : '#fff',
+        color: showScript ? '#fff' : '#2E3A55',
+        border: '1.5px solid #2E3A55',
+        fontWeight: 600,
+        justifySelf: 'start'
+      }
+    }, showScript ? '스크립트 닫기' : '스크립트 보기'), showScript && React.createElement(Player, {
+      id: aid,
+      label: script.title + ' 다시 듣기'
+    }), showScript && React.createElement('div', {
+      lang: 'de',
+      style: {
+        display: 'grid',
+        gap: 8,
+        padding: '12px 14px',
+        background: '#fff',
+        borderRadius: 10,
+        border: '1px solid #D9D3C3',
+        maxHeight: 360,
+        overflow: 'auto'
+      }
+    }, script.lines.map((l, i) => React.createElement('div', {
+      key: i,
+      style: {
+        ...DE,
+        fontSize: 15,
+        lineHeight: 1.65,
+        color: '#2E3A55'
+      }
+    }, l.s && React.createElement('b', null, l.s + ': '), l.t))), RT_POST.map(i => stepRow(i))),
+    // 5 성찰
+    React.createElement(RoutinePhaseCard, {
+      idx: 4,
       title: '성찰 — 1분',
       done: causes.length > 0,
       locked: !qsDone
@@ -2016,7 +2063,7 @@
         color: '#6C768A',
         marginTop: 6
       }
-    }, 'Hörskript마다 루틴으로 진행합니다: 예측 → 듣기 루틴 → 문제 → 성찰 · 진행 ' + doneCount + '/' + section.questionGroups.length)), section.questionGroups.map((group, gi) => React.createElement(RoutineScript, {
+    }, 'Hörskript마다 루틴으로 진행합니다: 예측 → 듣기 → 문제 → 지문 확인 → 성찰 · 진행 ' + doneCount + '/' + section.questionGroups.length)), section.questionGroups.map((group, gi) => React.createElement(RoutineScript, {
       key: gi,
       si: gi,
       script: section.scripts[group.scriptIdx],
@@ -2027,13 +2074,16 @@
       onChange,
       locked: gi > 0 && !section.questionGroups[gi - 1].questions.every(q => secAns[q.n])
     })), React.createElement('button', {
+      type: 'button',
+      disabled: doneCount < section.questionGroups.length,
       onClick: () => downloadAllScripts(section, window.EXERCISE_DATA.title),
       style: {
         marginTop: 4,
         padding: '12px 20px',
         borderRadius: 10,
         fontSize: 14,
-        cursor: 'pointer',
+        cursor: doneCount < section.questionGroups.length ? 'not-allowed' : 'pointer',
+        opacity: doneCount < section.questionGroups.length ? 0.55 : 1,
         background: '#fff',
         border: '1.5px solid #2E3A55',
         color: '#2E3A55',
@@ -2044,7 +2094,7 @@
         justifyContent: 'center',
         gap: 8
       }
-    }, '전체 스크립트 다운로드 (txt)'));
+    }, doneCount < section.questionGroups.length ? '전체 스크립트 다운로드 (문제를 모두 풀면 열립니다)' : '전체 스크립트 다운로드 (txt)'));
   };
   /* 저장 표시 */
   const SaveIndicator = ({ lastSaved, failed }) => failed

@@ -1384,7 +1384,11 @@ window.SODA_W = SODA_W;
    답은 answers[섹션][번호], 확인 기록은 answers[섹션 + '_st'][번호] 에 JSON 으로 저장합니다
    ({ c: 확인 횟수, t: 틀린 확인 횟수, s: 정답 보기 사용, v1: 처음 확인한 답, o1: 그 답의 정오 }).
    채점: ä · ö · ü · ß 는 ae · oe · ue · ss 로 써도 맞습니다. 끝의 마침표 · 쉼표는 보지 않습니다.
-   대문자와 소문자는 구별합니다(문장 첫머리 빈칸의 첫 글자만 예외). */
+   대문자와 소문자는 구별합니다(문장 첫머리 빈칸의 첫 글자만 예외).
+   문장 만들기(낱말 카드)는 Ord 가 그립니다: k 카드(정답 순서, 문장 가운데 표기), l 자리 표시(카드마다 한 글자), p 바른 순서 목록(첫째가 정답 예,
+   쉼표 포함), a 정답 예 문장, ko 뜻. 자리 표시: v 주문장의 변화한 동사 · i 문장 첫머리의 동사 · q 의문사 · p 주어 대명사 · o 다른 대명사(sich 등) ·
+   s 주어 · x y 앞자리에 올 수 있는 말(y 끼리는 자리를 바꿔도 됨) · m 가운데 말 · n 다음 카드에 붙는 말 · g 앞 카드에 붙는 말 · e 끝자리 ·
+   k K 접속사 등(K 는 절 순서를 바꿔도 됨) · f 순서가 굳은 말. 절 사이는 , (쉼표) ; (쉼표 없음) : (쉼표를 써도 안 써도 됨), [ ] 는 앞 말을 꾸미는 관계절, { } 는 앞에만 쉼표가 있는 덧붙임. */
 (function () {
   'use strict';
   var h = React.createElement;
@@ -1594,6 +1598,7 @@ window.SODA_W = SODA_W;
     }
     var info = st.c ? '처음 확인한 답이 기록되었습니다 · 확인 ' + st.c + '회' + (st.s ? ' · 정답 봄' : '') : (st.s ? '정답 봄' : '');
     return h('div', { className: 'q-card tq-card', style: { background: '#fff', borderRadius: 14, padding: '20px 24px', border: '1px solid var(--border)', transition: 'border-color 0.2s' } },
+      q.src ? h(Src, { src: q.src }) : null,
       h('div', { className: 'tq-row' },
         h('strong', { style: S(DE, { fontSize: 16, lineHeight: satz ? 1.65 : 2.15, color: C.navy, flexShrink: 0 }) }, q.n + '.'),
         body),
@@ -1604,6 +1609,201 @@ window.SODA_W = SODA_W;
         info ? h('span', { className: 'tq-note' }, info) : null),
       fb ? h('div', { role: 'status', style: { marginTop: 8, fontSize: 13.5, lineHeight: 1.55, color: fb.ok ? C.ok : C.bad, fontWeight: 600 } }, (fb.empty ? '' : fb.ok ? '✓ ' : '✗ ') + fb.msg) : null,
       open && canExp ? h(TExplain, { q: q }) : null);
+  }
+
+  /* ── 문장 만들기 (낱말 카드) ── */
+  var SY = '0123456789abcdefghijklmnop';
+  function ordToks(t) {
+    return clean(t).replace(/\s*,\s*/g, ' , ').split(/\s+/).map(function (w) { return w === ',' ? w : w.replace(/^[(„"]+|[.;:!?)"]+$/g, '').replace(/^[–-]+$/, ''); }).filter(Boolean);
+  }
+  function lw(w) { return fold(w).toLowerCase(); }
+  /* 자리 표시를 절과 묶음으로 나눈다: [{ s: 앞 구분, u: [{ l: 자리, c: [카드 번호] }] }] */
+  function ordClauses(l) {
+    var out = [], cur = { s: '', u: [] }, n = 0, next = false;
+    String(l).replace(/[?!]$/, '').split('').forEach(function (ch) {
+      if (ch === ',' || ch === ';' || ch === ':') { out.push(cur); cur = { s: ch, u: [] }; return; }
+      if ('[]{}'.indexOf(ch) >= 0) return;
+      var last = cur.u[cur.u.length - 1];
+      if (ch === 'g' && last) { last.c.push(n++); next = false; return; }
+      if (ch === 'g') { cur = out.pop(); cur.u[cur.u.length - 1].c.push(n++); return; }
+      if (next) { last.c.push(n); last.l = ch; next = false; } else cur.u.push({ l: ch, c: [n] });
+      if (ch === 'n') next = true;
+      n++;
+    });
+    out.push(cur);
+    return out;
+  }
+  /* 순서가 목록에 없을 때 어디가 틀렸는지 본다. 뼈대(절 · 동사 · 끝자리 · 대명사)에 문제가 없으면 '' */
+  function ordDiag(seq, q) {
+    var CL = ordClauses(q.l), at = {}, i, j, k, uOf = {}, cOf = {};
+    seq.forEach(function (c, p) { at[c] = p; });
+    var nm = function (u) { return '「' + u.c.map(function (c) { return q.k[c]; }).join(' ') + '」'; };
+    CL.forEach(function (cl, ci) { cl.u.forEach(function (u) { u.p = at[u.c[0]]; u.c.forEach(function (c) { uOf[c] = u; cOf[c] = ci; }); }); });
+    for (i = 0; i < CL.length; i++) for (j = 0; j < CL[i].u.length; j++) {
+      var U = CL[i].u[j];
+      for (k = 1; k < U.c.length; k++) if (at[U.c[k]] !== at[U.c[k - 1]] + 1) return '「' + q.k[U.c[k - 1]] + '」 바로 뒤에 이어서 쓸 말: 「' + q.k[U.c[k]] + '」';
+    }
+    var runs = [];
+    seq.forEach(function (c) { if (runs[runs.length - 1] !== cOf[c]) runs.push(cOf[c]); });
+    if (runs.length > CL.length) {
+      var kk = null; CL.forEach(function (cl) { if (!kk && cl.u[0] && /^[kK]$/.test(cl.u[0].l)) kk = cl.u[0]; });
+      return kk ? '두 절의 말이 섞였습니다. ' + nm(kk) + ' 절의 말을 한곳에 모아 쓰십시오.' : '두 절의 말이 섞였습니다. 한 절의 말은 한곳에 모아 쓰십시오.';
+    }
+    for (i = 0; i < runs.length; i++) {
+      var cl = CL[runs[i]], u = cl.u.slice().sort(function (a, b) { return a.p - b.p; }), L = u.map(function (x) { return x.l; }).join('');
+      var main = /[vi]/.test(L), e = cl.u.filter(function (x) { return x.l === 'e'; });
+      if (/f/.test(L)) { for (j = 0; j < u.length; j++) if (u[j] !== cl.u[j]) return nm(u[j]) + '의 자리를 확인하십시오.'; continue; }
+      var ks = cl.u.filter(function (x) { return /[kK]/.test(x.l); });
+      for (j = 0; j < ks.length; j++) if (u[j] !== ks[j]) return nm(ks[j]) + '의 자리를 확인하십시오. 절의 맨 앞에 옵니다.';
+      if (main) {
+        var prev = i > 0 && !/[vif]/.test(CL[runs[i - 1]].u.map(function (x) { return x.l; }).join('')), noV = prev || (ks.length && /^k+v/.test(cl.u.map(function (x) { return x.l; }).join('')));
+        var vi = -1, want = ks.length + (noV ? 0 : 1);
+        for (j = 0; j < u.length; j++) if (/[vi]/.test(u[j].l)) vi = j;
+        if (u[vi].l === 'i') want = ks.length;
+        if (vi !== want) return '동사 ' + nm(u[vi]) + '의 자리를 확인하십시오. ' + (u[vi].l === 'i' ? '이 문장에서는 동사가 맨 앞에 옵니다.' : prev ? '앞에 부문장이 있으면 동사가 바로 이어서 옵니다.' : '주문장에서 변화한 동사는 두 번째 자리에 옵니다.');
+        if (/q/.test(L) && u[ks.length].l !== 'q') return '의문사를 문장 맨 앞에 쓰십시오.';
+      }
+      for (j = 0; j < e.length; j++) if (u[u.length - e.length + j] !== e[j]) return nm(e[j]) + '의 자리를 확인하십시오. ' + (main ? '과거분사 · 동사원형 · 분리되는 앞부분은 절의 끝에 옵니다.' : '부문장과 zu 부정사 구문에서는 동사가 절의 끝에 옵니다.');
+      for (j = 0; j < u.length; j++) {
+        if (u[j].l === 'p' && !(main ? j === vi - 1 || j === vi + 1 : j === ks.length)) return '주어 ' + nm(u[j]) + '의 자리를 확인하십시오. ' + (main ? '동사 바로 앞이나 바로 뒤에 씁니다.' : '접속사 바로 뒤에 씁니다.');
+        if (u[j].l === 'o' && main && (j < vi || !/^[pso]*$/.test(L.slice(vi + 1, j)))) return '대명사 ' + nm(u[j]) + '의 자리를 확인하십시오. 동사와 주어 바로 뒤에 씁니다.';
+      }
+    }
+    return '';
+  }
+  function checkOrd(v, q) {
+    var tk = ordToks(v), words = [], com = {}, i, j;
+    tk.forEach(function (w) { if (w === ',') com[words.length] = 1; else words.push(w); });
+    if (!words.length) return { ok: false, empty: true, msg: '문장을 쓰십시오.' };
+    var cards = q.k.map(function (c) { return ordToks(c).filter(function (w) { return w !== ','; }); });
+    var need = {}, W = words.map(lw), left = [], miss = [];
+    cards.forEach(function (c) { c.forEach(function (w) { w = lw(w); need[w] = (need[w] || 0) + 1; }); });
+    W.forEach(function (w, n) { if (need[w]) need[w]--; else left.push(n); });
+    Object.keys(need).forEach(function (w) { for (var n = 0; n < need[w]; n++) miss.push(w); });
+    for (i = 0; i < left.length; i++) for (j = 0; j < miss.length; j++) {
+      var m = miss[j], lim = m.length <= 3 ? 0 : m.length <= 5 ? 1 : 2;
+      if (lim && dist(W[left[i]], m) <= lim) return { ok: false, msg: '철자나 어미를 확인하십시오: 「' + words[left[i]] + '」' };
+    }
+    if (left.length) { var x = words[left[0]]; return { ok: false, msg: W.indexOf(W[left[0]]) < left[0] ? '두 번 쓴 말이 있습니다: 「' + x + '」. 주어진 말은 한 번씩만 씁니다.' : '주어진 말에 없는 낱말이 있습니다: 「' + x + '」' }; }
+    if (miss.length) { var cc = q.k.filter(function (c) { return ordToks(c).map(lw).indexOf(miss[0]) >= 0; }); return { ok: false, msg: '아직 쓰지 않은 말이 있습니다: 「' + cc[cc.length - 1] + '」' }; }
+    /* 쓴 문장을 카드로 나눈다. 같은 카드가 둘이면 바꾸어 넣은 경우까지 살펴본다 */
+    var segs = [], used = [], path = [];
+    (function go(p) {
+      if (segs.length > 60) return;
+      if (p === W.length) { segs.push(path.slice()); return; }
+      for (var c = 0; c < cards.length; c++) {
+        if (used[c]) continue;
+        var ok = true;
+        for (var n = 0; n < cards[c].length; n++) if (W[p + n] !== lw(cards[c][n])) { ok = false; break; }
+        if (!ok) continue;
+        used[c] = 1; path.push(c); go(p + cards[c].length); path.pop(); used[c] = 0;
+      }
+    })(0);
+    if (!segs.length) {
+      for (i = 0; i < cards.length; i++) if (cards[i].length > 1 && (' ' + W.join(' ') + ' ').indexOf(' ' + cards[i].map(lw).join(' ') + ' ') < 0) return { ok: false, msg: '한 묶음으로 준 말은 나누지 말고 그대로 쓰십시오: 「' + q.k[i] + '」' };
+      return { ok: false, msg: '다시 확인하십시오.' };
+    }
+    var norm = q.k.map(function (c) { var f = q.k.map(lw).indexOf(lw(c)); return SY.charAt(f); });
+    var hit = -1, seg = null, comMsg = '쉼표 자리를 확인하십시오. 절과 절 사이에 쉼표를 씁니다.', comBad = false;
+    segs.forEach(function (sg) {
+      if (hit >= 0 && !comBad) return;
+      var t = sg.map(function (c) { return norm[c]; }).join('');
+      q.p.forEach(function (p, pi) {
+        if ((hit >= 0 && !comBad) || p.replace(/[,;:]/g, '') !== t) return;
+        var must = {}, may = {}, n = 0, a = 0;
+        p.split('').forEach(function (ch) { if (ch === ',') must[n] = 1; else if (ch === ':' || ch === ';') may[n] = 1; else n += cards[sg[a++]].length; });
+        var bad = Object.keys(must).some(function (z) { return !com[z]; }) || Object.keys(com).some(function (z) { return !must[z] && !may[z] && +z < W.length; });
+        hit = pi; seg = sg; comBad = bad;
+      });
+    });
+    var sg0 = seg || segs[0], at = 0, cs = '';
+    sg0.forEach(function (c) { cards[c].forEach(function (w) { if (at && !cs && fold(words[at]) !== fold(w)) cs = words[at]; at++; }); });
+    var csMsg = cs ? '대문자와 소문자를 확인하십시오: 「' + cs + '」' + (cs.charAt(0) === cs.charAt(0).toLowerCase() ? ' 명사는 대문자로 씁니다.' : '') : '';
+    if (hit >= 0) {
+      if (cs) return { ok: false, msg: csMsg };
+      if (comBad) return { ok: false, msg: comMsg };
+      return { ok: true, msg: hit ? '맞습니다. 정답 예와 어순은 다르지만 바른 문장입니다.' : '맞습니다.' };
+    }
+    var d = segs.map(function (sg) { return ordDiag(sg, q); });
+    if (d.indexOf('') < 0) return { ok: false, msg: d[0] };
+    if (cs) return { ok: false, msg: csMsg };
+    if (Object.keys(com).length < (q.p[0].match(/,/g) || []).length) return { ok: false, msg: comMsg };
+    return { ok: false, loose: true, msg: '동사 자리와 쓸 말은 맞습니다. 어순이 정답 예와 조금 다르니 「정답 보기」로 비교하십시오.' };
+  }
+  function ordSent(p, q) {
+    var out = '';
+    p.split('').forEach(function (ch) { if (ch === ',' || ch === ':') out += ','; else if (ch !== ';') out += (out ? ' ' : '') + q.k[SY.indexOf(ch)]; });
+    var m = /[?!]$/.exec(q.l);
+    return out.charAt(0).toUpperCase() + out.slice(1) + (m ? m[0] : '.');
+  }
+  /* 자리 표시로 만드는 짧은 설명: 동사 자리와 끝자리 */
+  function ordTips(q) {
+    var out = [], nm = function (u) { return '**' + u.c.map(function (c) { return q.k[c]; }).join(' ') + '**'; }, seen = {};
+    ordClauses(q.l).forEach(function (cl, ci) {
+      var u = cl.u, L = u.map(function (x) { return x.l; }).join(''), E = u.filter(function (x) { return x.l === 'e'; }), v = u.filter(function (x) { return /[vi]/.test(x.l); })[0], k = u.filter(function (x) { return /[kK]/.test(x.l); })[0];
+      if (/f/.test(L)) return;
+      if (v && v.l === 'v' && !seen.v) { seen.v = 1; out.push(nm(v) + ' — 주문장의 동사, ' + (L.charAt(0) === 'v' && ci ? '앞에 부문장이 있어서 바로 이어집니다.' : '두 번째 자리')); }
+      if (v && E.length) out.push(E.map(nm).join(' ') + ' — 절의 끝자리');
+      if (!v && E.length) out.push((k ? nm(k) + ' … ' + E.map(nm).join(' ') + ' — ' + (/^zu$|^zu |zu/.test(E.map(function (x) { return q.k[x.c[0]]; }).join(' ')) && !/^(dass|ob|weil|wenn)$/i.test(q.k[k.c[0]]) ? 'zu 부정사는 절의 끝에 옵니다.' : '부문장의 동사는 절의 끝에 옵니다.') : E.map(nm).join(' ') + ' — zu 부정사는 절의 끝에 옵니다.'));
+    });
+    return out;
+  }
+  function Src(p) { return h('div', { style: { display: 'inline-block', margin: '0 0 8px', padding: '2px 10px', borderRadius: 8, background: '#F1EDE0', color: C.sub, fontSize: 12.5, fontWeight: 600, lineHeight: 1.6 } }, p.src); }
+  function Ord(p) {
+    var q = p.q, sid = p.sectionId, v = p.answer || '';
+    var st = parseSt(((p.answers || {})[sid + '_st'] || {})[q.n]);
+    var fs = React.useState(null), fb = fs[0], setFb = fs[1];
+    var os = React.useState(false), open = os[0], setOpen = os[1];
+    var now = st.c && v ? checkOrd(v, q) : null, solved = !!now && now.ok;
+    var canShow = (st.t || 0) >= 2 || !!st.s || (!!now && !!now.loose);
+    function save(o) { p.onChange(sid + '_st', q.n, JSON.stringify(o)); }
+    function doCheck() {
+      var r = checkOrd(v, q);
+      if (r.empty) { setFb(r); return; }
+      var o = r.ok ? 1 : r.loose ? 2 : 0;
+      save({ c: (st.c || 0) + 1, t: (st.t || 0) + (o ? 0 : 1), s: st.s || 0, v1: st.c ? st.v1 : clean(v), o1: st.c ? st.o1 : o });
+      setFb(r);
+    }
+    function reveal() { if (!canShow) return; if (!st.s) save({ c: st.c || 0, t: st.t || 0, s: 1, v1: st.v1, o1: st.o1 }); setOpen(true); }
+    var mk = fb && !fb.empty ? (fb.ok ? 'ok' : fb.loose ? 'mid' : 'no') : (solved ? 'ok' : '');
+    var bd = mk === 'ok' ? C.ok : mk === 'no' ? C.bad : mk === 'mid' ? C.brown : C.line, bg = mk === 'ok' ? C.okBg : mk === 'no' ? C.badBg : mk === 'mid' ? C.brownBg : C.paper;
+    var canExp = solved || !!st.s, tips = open && canExp ? ordTips(q) : [], more = q.p.slice(1, 3);
+    var head = function (t) { return h('div', { style: { fontSize: 12, fontWeight: 700, color: C.brown, margin: '12px 0 3px', letterSpacing: '0.02em' } }, t); };
+    var info = st.c ? '처음 확인한 답이 기록되었습니다 · 확인 ' + st.c + '회' + (st.s ? ' · 정답 봄' : '') : (st.s ? '정답 봄' : '');
+    return h('div', { className: 'q-card tq-card', style: { background: '#fff', borderRadius: 14, padding: '20px 24px', border: '1px solid var(--border)' } },
+      q.src ? h(Src, { src: q.src }) : null,
+      h('div', { className: 'tq-row' },
+        h('strong', { style: S(DE, { fontSize: 16, lineHeight: 2.1, color: C.navy, flexShrink: 0 }) }, q.n + '.'),
+        h('div', { style: { flex: 1, minWidth: 0 } },
+          h('div', { className: 'tq-chips', style: { margin: '2px 0 12px' } }, q.words.split(' / ').map(function (w, i) { return h('span', { key: i, className: 'tq-chip', lang: 'de' }, w); })),
+          h('textarea', { value: v, lang: 'de', spellCheck: false, autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off', rows: q.a[0].length > 60 ? 3 : 2,
+            'aria-label': q.n + '번 문장', placeholder: 'Schreiben Sie den Satz hier …',
+            onChange: function (e) { setFb(null); p.onChange(sid, q.n, e.target.value.replace(/\s*\n\s*/g, ' ')); },
+            onKeyDown: function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doCheck(); } },
+            style: { width: '100%', boxSizing: 'border-box', padding: '9px 14px', fontSize: 16, lineHeight: 1.5, borderRadius: 10, outline: 'none', color: C.navy, fontFamily: 'var(--serif)', background: bg, resize: 'vertical', display: 'block', border: '1.5px solid ' + bd } }))),
+      h('div', { className: 'tq-btns' },
+        h('button', { type: 'button', onClick: doCheck, style: BTN }, '확인하기'),
+        h('button', { type: 'button', disabled: !canShow, title: canShow ? '' : '두 번 틀린 뒤에 볼 수 있습니다', onClick: reveal, style: canShow ? BTN2 : off(BTN2) }, '정답 보기'),
+        canExp ? h('button', { type: 'button', onClick: function () { setOpen(!open); }, 'aria-expanded': open, style: open ? S(BTN2, { background: C.beige }) : BTN2 }, open ? '해설 닫기' : '해설 보기') : null,
+        info ? h('span', { className: 'tq-note' }, info) : null),
+      fb ? h('div', { role: 'status', style: { marginTop: 8, fontSize: 13.5, lineHeight: 1.55, color: fb.ok ? C.ok : fb.loose ? C.brown : C.bad, fontWeight: 600 } }, (fb.empty ? '' : fb.ok ? '✓ ' : fb.loose ? '△ ' : '✗ ') + fb.msg) : null,
+      open && canExp ? h('div', { className: 'mc-exp', style: { marginTop: 10, padding: '14px 16px 15px', background: C.paper, border: '1px solid ' + C.line2, borderLeft: '3px solid ' + C.navy, borderRadius: 10, color: C.navy, fontSize: 14, lineHeight: 1.75, textAlign: 'left', wordBreak: 'keep-all', overflowWrap: 'anywhere' } },
+        h('div', { style: { fontSize: 13, fontWeight: 700, color: C.navy, letterSpacing: '0.02em' } }, '정답 예'),
+        h('div', { lang: 'de', style: S(DE, { fontSize: 15, lineHeight: 1.65, marginTop: 6 }) }, q.a[0]),
+        q.ko ? h('div', { style: { fontSize: 13.5, color: C.gray, marginTop: 2 } }, q.ko) : null,
+        more.length ? head('이렇게 써도 됩니다') : null,
+        more.map(function (x, i) { return h('div', { key: 'm' + i, lang: 'de', style: S(DE, { fontSize: 15, lineHeight: 1.65, color: C.sub }) }, ordSent(x, q)); }),
+        tips.length ? head('동사 자리') : null,
+        tips.map(function (x, i) { return h('div', { key: 't' + i }, rich(x, 't' + i)); })) : null);
+  }
+  /* 제출 글: 문장 아래에 확인 결과를 덧붙인다 */
+  function exportOrd(lines, sec, q, answers) {
+    var v = clean(((answers || {})[sec.id] || {})[q.n]), st = parseSt(((answers || {})[sec.id + '_st'] || {})[q.n]);
+    var mk = function (o) { return o === 1 ? '✓' : o === 2 ? '△' : '✗'; }, tail = (st.c ? ' · 확인 ' + st.c + '회' : ' (확인하기를 누르지 않음)') + (st.s ? ' · 정답 보기 사용' : '');
+    if (!v) { if (st.c && st.v1) lines.push('       ↳ 처음 확인한 답: ' + st.v1 + ' ' + mk(st.o1) + tail); return; }
+    var r = checkOrd(v, q), o = r.ok ? 1 : r.loose ? 2 : 0;
+    lines.push('       ↳ ' + (st.c && st.v1 !== undefined && st.v1 !== v ? '처음 답: ' + st.v1 + ' ' + mk(st.o1) + ' → 마지막 답 ' + mk(o) : mk(o)) + tail);
+    if (o !== 1) lines.push('       정답 예: ' + q.a[0]);
   }
 
   /* 섹션 안 문항 목록: 묶음 머리말 + 객관식(MC) 또는 쓰기 문항 */
@@ -1640,5 +1840,6 @@ window.SODA_W = SODA_W;
   }
   var NOTE = '※ 쓰기 문항([쓰기] 빈칸 · [문장] 문장)은 처음 「확인하기」를 누른 답과 마지막 답, 확인 횟수, 「정답 보기」 사용 여부가 함께 제출됩니다.';
 
-  window.SODA_T = { check: check, right: right, checkGap: checkGap, checkSatz: checkSatz, isTyped: isTyped, renderList: renderList, exportItem: exportItem, hasTyped: hasTyped, NOTE: NOTE, Question: TQuestion, GroupHead: GroupHead };
+  window.SODA_T = { check: check, right: right, checkGap: checkGap, checkSatz: checkSatz, isTyped: isTyped, renderList: renderList, exportItem: exportItem, hasTyped: hasTyped, NOTE: NOTE, Question: TQuestion, GroupHead: GroupHead,
+    Ord: Ord, Src: Src, checkOrd: checkOrd, exportOrd: exportOrd, CSS: CSS };
 })();
