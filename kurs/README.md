@@ -25,8 +25,9 @@
 
 ## 과정 저장소
 
-`index.html`에는 두 가지만 있습니다.
+`index.html`에는 세 가지만 있습니다.
 
+- `<title>`: 과정의 링크 이름 「독일어 B1 과정 | SODA B1」. 주소를 복사해 붙이면 이 글자가 나옵니다. 챕터의 비밀번호 화면(`#kapitel-02`)과 읽는 화면에서는 `shell.js`가 「02 Medien im Alltag | SODA B1」로 바꿉니다. 형식은 SODA-Lehrwerk README의 「링크 이름」과 같습니다.
 - `<script id="meta">`: 챕터 목록. `[{no, title, topic, aad, text, audio:[{id, file}]}]`
 - `window.SODA_KURS = {lv, admin}`: `lv`는 `A2` · `B1` · `B2` · `C1`. `admin:[처음, 끝]`은 관리자 기기(주소 뒤에 `?admin=on`)에서 한 번 넣은 비밀번호를 기억하는 챕터 범위입니다(B1 21–24, C1 전체).
 

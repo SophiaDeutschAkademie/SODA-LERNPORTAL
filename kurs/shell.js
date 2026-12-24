@@ -73,7 +73,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
 (function () {
   'use strict';
   /* 공통 파일 번호: kurs/ 의 파일을 고칠 때마다 올린다 */
-  var V = '20261224b';
+  var V = '20261224c';
   var PARAMS = { N: 65536, r: 8, p: 1 }, PWLEN = 10;
   var root = document.documentElement, META = JSON.parse(document.getElementById('meta').textContent);
   var KURS = window.SODA_KURS || {}, LV = KURS.lv || 'A2', LVK = LV.toLowerCase();
@@ -110,7 +110,10 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     document.body.insertAdjacentHTML('afterbegin', h);
     var boot = $('boot'); if (boot) boot.parentNode.removeChild(boot);
   })();
-  function show(p) { root.setAttribute('data-page', p); window.scrollTo(0, 0); }
+  function show(p) { root.setAttribute('data-page', p); document.title = p === 'lock' && cur ? kapName(cur) : TITLE; window.scrollTo(0, 0); }
+  /* 링크 이름(탭 제목): 주소를 복사해 붙이면 나오는 글자. Lehrwerk 와 같은 「이름 | SODA 앱 레벨」 형식이다(SODA-Lehrwerk README 「링크 이름」).
+     과정의 이름은 과정 index.html 의 <title>, 챕터(#kapitel-02)와 읽는 화면은 챕터 이름 */
+  function kapName(m) { return m.no + ' ' + m.title + ' | SODA ' + LV; }
   function say(t, err) { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; }
   function frame() { return new Promise(function (ok) { requestAnimationFrame(function () { setTimeout(ok, 30); }); }); }
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) {} return null; }
@@ -1563,6 +1566,14 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     modeBadge(bar);
     bpr.addEventListener('click', function () { try { var w = f.contentWindow; w.focus(); w.print(); } catch (e) {} });
     f.addEventListener('load', function () { try { bar.setAttribute('data-view', viewOf(f.contentWindow)); } catch (e) {} });
+    /* 인쇄하면 탭 제목이 PDF 파일 이름이 된다. | 는 파일 이름에 쓸 수 없어 밑줄로 바뀌므로 인쇄하는 동안만 · 로 바꾼다 */
+    f.addEventListener('load', function () {
+      var w = f.contentWindow, t = '';
+      try {
+        w.addEventListener('beforeprint', function () { t = document.title; document.title = t.replace(/ \| /g, ' · '); });
+        w.addEventListener('afterprint', function () { if (t) document.title = t; t = ''; });
+      } catch (e) {}
+    });
     function push() { try { if (f.contentWindow && f.contentWindow.__sodaFS) f.contentWindow.__sodaFS(fsGet()); } catch (e) {} }
     function paint() {
       var v = fsGet(), k = FS_STEPS.indexOf(v);
@@ -1646,7 +1657,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     f.srcdoc = injectFS(html); f.title = '챕터 본문'; f.setAttribute('allow', 'autoplay');
     $('reader').appendChild(fsBar(f)); $('reader').appendChild(f); $('reader').className = 'on';
     document.body.style.overflow = 'hidden';
-    document.title = m.no + ' ' + m.title + ' — Deutsch ' + LV;
+    document.title = kapName(m);
     try { history.replaceState({ read: 1 }, '', '#read'); } catch (e) {}
     noteOpen();
   }
