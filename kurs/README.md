@@ -1,6 +1,6 @@
 # SODA A2 · B1 · B2 · C1 공통 코드 (kurs/)
 
-네 과정 웹앱(SODA-A2 · SODA-B1 · SODA-B2 · SODA-C1, 모두 64챕터)은 화면과 동작을 이 폴더의 파일 한 벌로 함께 씁니다(2026-12-23부터). 여기서 한 번 고치면 모든 챕터에 적용됩니다. 과정 저장소에는 챕터 목록과 잠긴 본문 · 음원만 있습니다.
+네 과정 웹앱(SODA-A2 · SODA-B1 · SODA-B2 · SODA-C1, 모두 65챕터)은 화면과 동작을 이 폴더의 파일 한 벌로 함께 씁니다(2026-12-23부터). 여기서 한 번 고치면 모든 챕터에 적용됩니다. 과정 저장소에는 챕터 목록과 잠긴 본문 · 음원만 있습니다.
 
 비밀번호와 잠금을 푼 본문은 어느 저장소에도 올리지 않습니다.
 
@@ -40,7 +40,7 @@
 
 본문에는 자료와 설정만 있습니다.
 
-- `<script id="sda-data">`: Explikation. `sentences:[{n, level, why, de, ko, t:[시작, 끝], grammar, vocab, coll, points}]`. `t`는 원문 음원에서 그 문장이 나오는 때(초)입니다. `audio`가 참이면 원문 듣기가 나오고, `aid`가 `reading-ueb`이면 Übungen 독해 음원을 같이 씁니다. `skey`는 「학습 완료」 저장 이름입니다(없으면 제목). `note`가 있으면 해설 첫머리에 한국어 안내로 보입니다(예: B2 17의 B1 17 안내).
+- `<script id="sda-data">`: Explikation. `sentences:[{n, level, why, de, ko, t:[시작, 끝], grammar, vocab, coll, points}]`. `t`는 원문 음원에서 그 문장이 나오는 때(초)입니다. `audio`가 참이면 원문 듣기가 나오고, `aid`가 `reading-ueb`이면 Übungen 독해 음원을 같이 씁니다. `skey`는 「학습 완료」 저장 이름입니다(없으면 제목). `note`가 있으면 해설 첫머리에 한국어 안내로 보입니다.
 - `<section id="v-arb">`: Arbeitsblatt(HTML). 정답은 `.a5-an`, 교사용 내용은 `.a5-teacher` · `.teacher-only`로 두면 학생용에서 빠집니다.
 - `window.EXERCISE_DATA`: Übungen 문항. 객관식 `ans`는 정답 글자(`a`–`d`), 직접 쓰는 문항의 `a`와 작문 앞 단편 문제의 `ans`는 맞는 답의 목록입니다. 단편 문제의 `alt`에는 맞게 처리하지만 「정답 보기」에는 보이지 않는 답을 둡니다.
   - 해설 `exp`: 「정답 확인」을 누르면 나옵니다. `t` 뜻, `b` 근거 문장(지문이나 스크립트에서 그대로 옮긴 독일어, 여러 개면 배열), `bt` 근거 문장의 해석, `r` 설명, `x` 다른 보기의 이유. `**굵게**`를 쓸 수 있습니다.
@@ -67,7 +67,7 @@
 ## 저장과 제출
 
 - 답 `key`, 풀이 기록 `key_log`(처음 고른 답, 바꾼 기록, 시각), 화면 상태와 제출 기록 `key_ui`, 이름 `name`, Arbeitsblatt `soda-ans|…` · `soda-me|…` · `*_ab_v1_*`. 포탈에 로그인한 학생의 값은 `sync.js`가 서버에 올립니다.
-- B1 17과 B2 17은 같은 사건을 두 레벨로 쓴 과입니다. 제목이 같았을 때 저장 이름이 겹쳐 B2 17은 `museum_b2_…`와 `skey` 「Rätsel im Museum (B2)」를 씁니다. 2026-12-23에 B2 17의 제목을 „Kunstdiebstahl im Stadtmuseum“으로 바꾸었지만 저장 이름과 제출 제목(`title`)은 그대로 둡니다.
+- B2 17은 2026-12-24에 새 과 „Die zweite Meinung“(건강 · 의료, `zweitmeinung_…`)으로 바꾸었습니다. 그 전의 B2 17(박물관 도난 사건, B1 17과 같은 이야기)은 `museum_b2_…`에 저장했고, 푼 학생이 없어 옮기지 않습니다. 새 과에 `museum_…`을 다시 쓰지 않습니다(B1 17이 씁니다).
 - 틀린 문항 `soda-kurs-w:<과정-챕터>`: 처음에 틀린 문법 · 어휘 문항(고르기 · 빈칸)을 문제 · 정답 · 해설과 함께 적습니다(`uebungen.js`의 `keepWrong`). SODA-Lehrwerk의 「오늘 복습」이 읽어 1일 · 3일 · 7일 뒤에 다시 냅니다(그 저장소의 `wiederholung/app.js` `A.ku`, `assets/lern/core.js` `scan`). 지난 과 복습에서 틀린 문항은 원래 과의 값에 적습니다. 푼 지 14일이 지난 문항은 새로 넣지 않습니다(예전 챕터를 열었을 때 한꺼번에 쌓이지 않게).
 - 제출하기는 Google Apps Script로 보내고 답이 `ok`일 때만 「제출되었습니다」를 보입니다. 확인하지 못했으면 그렇게 알리고 같은 답안을 다시 보낼 수 있게 합니다.
 

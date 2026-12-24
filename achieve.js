@@ -13,7 +13,7 @@
 'use strict';
 /* 챕터를 더하거나 과제 분량을 바꾸면 아래 levels 의 값을 함께 고칩니다.
    ch: 그 과정의 챕터 수(한 주에 한 챕터), hw: 한 챕터 과제의 평균 시간(분, Übungen 의 4일 계획에 적힌 시간), classMin: 한 주 수업 시간(80분 + 50분) */
-var C={"wpm":4.333333333333333,"gramMonths":2.0,"gramClassH":21.3333,"gramHwH":41.3472,"gramSessions":16,"classMin":130,"a1":{"need":168.0,"g":0.3403,"c":1.0},"saving":0.5,"rho":2.5,"tau":2.0,"crit":{"theta":0.64,"hRef":0.8,"sRef":0.8,"mulRef":0.75},"levels":[{"name":"A2","hw":258.9,"ch":18,"need":168.0,"g":0.3403,"c":0.9242,"vt":1571,"minRatio":0.5952},{"name":"B1","hw":278.1,"ch":24,"need":264.0,"g":0.3369,"c":0.692,"vt":3132,"minRatio":0.5778},{"name":"B2","hw":323.5,"ch":20,"need":240.0,"g":0.3566,"c":0.375,"vt":4146,"minRatio":0.7143}]};
+var C={"wpm":4.333333333333333,"gramMonths":2.0,"gramClassH":21.3333,"gramHwH":41.3472,"gramSessions":16,"classMin":130,"a1":{"need":168.0,"g":0.3403,"c":1.0},"saving":0.5,"rho":2.5,"tau":2.0,"crit":{"theta":0.64,"hRef":0.8,"sRef":0.8,"mulRef":0.75},"levels":[{"name":"A2","hw":258.9,"ch":18,"need":168.0,"g":0.3403,"c":0.9242,"vt":1571,"minRatio":0.5952},{"name":"B1","hw":271.5,"ch":24,"need":264.0,"g":0.3369,"c":0.692,"vt":3132,"minRatio":0.5778},{"name":"B2","hw":322.1,"ch":21,"need":240.0,"g":0.3566,"c":0.375,"vt":4146,"minRatio":0.7143}]};
 var LV=C.levels; LV.forEach(function(L){L.tRef=C.classMin+C.crit.hRef*L.hw;});   /* 과제의 80%를 내는 학생의 한 주 수업·과제 시간(분) */
 var GW=C.gramMonths*C.wpm, DG=C.gramClassH+C.gramHwH, TH=C.crit.theta, EPS=1e-9;
 var NAMES=['A2','B1','B2'], REG=['A2','B1','B2'], BASE=['grammar','vocab','reading','listening','satz','writing'];
