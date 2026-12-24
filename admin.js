@@ -304,8 +304,8 @@ function linkItem(x){
 function chSummary(){
  return ['A2','B1','B2','C1'].map(function(l){var n=Object.keys(chOf(l)).length;return n?l+' '+n+'개':'';}).filter(Boolean).join(' · ')||'아직 없음';
 }
-/* 선생님용 Arbeitsblatt: SODA A2 · B1 · B2 · C1을 「정답」 버튼과 「정답 보기」가 있는 화면으로 엽니다(주소에 ?lehrer=1).
-   위의 SODA A2 등 버튼과 학생 화면의 링크는 학생용입니다: 정답 대신 문항마다 답 쓰는 칸이 있습니다.
+/* 선생님용 Arbeitsblatt: SODA A2 · B1 · B2 · C1을 「정답」 버튼과 「정답 보기」가 있는 화면으로 엽니다(주소에 ?lehrer=1). 문항마다 답 쓰는 칸도 있습니다.
+   위의 SODA A2 등 버튼과 학생 화면의 링크는 학생용입니다: 정답 없이 문항마다 답 쓰는 칸이 있습니다.
    챕터 앱은 이 브라우저의 선생님 통과 로그인으로 선생님용 확인 파일이 열릴 때만 정답을 보여 주므로, 열기 전에 통과 로그인을 남깁니다 */
 function teacherUrl(u){var i=u.indexOf('#');return i<0?u+'?lehrer=1':u.slice(0,i)+'?lehrer=1'+u.slice(i);}
 function teacherList(){return (H().learn||[]).filter(function(x){return CH[x.k];});}
@@ -319,7 +319,7 @@ function linksHtml(){
  var T=teacherList();
  return '<section class="alinks" aria-label="수업 바로가기"><h2>수업 바로가기</h2><ul class="algrid" id="algrid">'
   +L.map(function(x){return '<li id="al-'+x.k+'"'+(x.big?' class="big"':'')+'>'+linkItem(x)+'</li>';}).join('')+'</ul>'
-  +(T.length?'<h3 class="alh">Arbeitsblatt 선생님용 <small>정답 버튼과 「정답 보기」가 있는 화면입니다. 위의 버튼과 학생 화면은 학생용으로, 정답 대신 답 쓰는 칸이 있습니다.</small></h3>'
+  +(T.length?'<h3 class="alh">Arbeitsblatt 선생님용 <small>문항마다 답 쓰는 칸과 정답 버튼이 있는 화면입니다. 위의 버튼과 학생 화면은 학생용으로, 답 쓰는 칸만 있고 정답은 없습니다.</small></h3>'
    +'<ul class="algrid" id="altgrid">'+T.map(function(x){return '<li id="alt-'+x.k+'">'+teacherItem(x)+'</li>';}).join('')+'</ul>':'')
   +'<div class="alpw"><span>등록된 챕터 비밀번호: <b id="alpwn">'+esc(chSummary())+'</b></span>'
   +'<button type="button" class="btn sm" id="alpwb">챕터 비밀번호 파일 등록</button><input type="file" id="alpwf" accept=".html,.htm,.txt" multiple hidden></div>'

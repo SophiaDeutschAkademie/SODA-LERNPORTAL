@@ -73,7 +73,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
 (function () {
   'use strict';
   /* 공통 파일 번호: kurs/ 의 파일을 고칠 때마다 올린다 */
-  var V = '20261224a';
+  var V = '20261224b';
   var PARAMS = { N: 65536, r: 8, p: 1 }, PWLEN = 10;
   var root = document.documentElement, META = JSON.parse(document.getElementById('meta').textContent);
   var KURS = window.SODA_KURS || {}, LV = KURS.lv || 'A2', LVK = LV.toLowerCase();
@@ -1303,8 +1303,11 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
        그래서 챕터 본문의 소스에도 남지 않는다. 정답 글이 있어야 하는 문항 글 고치기(sodaCue: 용어 · 괄호 · 키워드 낱말)는 빼기 전에 먼저 한다.
      - 선생님용: 학습 포탈 관리자 화면의 「선생님용」 버튼은 주소에 ?lehrer=1 을 붙여 연다. 이 표시(탭마다 sessionStorage)가 있고,
        이 브라우저의 선생님 통과 로그인(localStorage 'soda-portal:session' 의 t:1, 관리자 화면이 남김)의 키로
-       선생님용 확인 파일(/SODA-LERNPORTAL/data/{sid}.bin)이 열리고 그 안의 role 이 teacher 일 때만 지금까지의 화면
-       (「정답」 버튼 · 「정답 보기」 · 교사용 내용)을 그대로 보여 준다. 확인이 안 되면 학생용으로 열고 위쪽 막대에 알린다.
+       선생님용 확인 파일(/SODA-LERNPORTAL/data/{sid}.bin)이 열리고 그 안의 role 이 teacher 일 때만 선생님용 화면
+       (「정답」 버튼 · 「정답 보기」 · 교사용 내용)을 보여 준다. 확인이 안 되면 학생용으로 열고 위쪽 막대에 알린다.
+       선생님용에도 학생용과 같은 자리에 답 칸이 있다(2026-12-24). 「정답」을 누르면 정답은 답 칸 아래에 나온다.
+       선생님용에 적은 답은 'soda-lehrer-ans|…'에 따로 저장하고 서버에 올리지 않는다(sync.js 의 SKIP_PRE). 선생님 컴퓨터에서 학생이
+       로그인해도 학생 기록에 섞이지 않게 하려는 것이다. 인쇄에서 「정답 보기」를 켰으면 빈 칸의 줄은 찍지 않는다.
        학생이 주소에 ?lehrer=1 을 붙여도 선생님 통과 로그인이 없으므로 학생용으로 열린다. */
   function lehrerWanted() { return ss(LEHRER_KEY) === '1'; }
   var lehrerMemo = null, KMODE = 'stu';
@@ -1345,9 +1348,10 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     try { ok = await Promise.race([lehrerOk(), new Promise(function (r) { setTimeout(function () { r(false); }, 8000); })]); } catch (e) {}
     return ok ? 'lehrer' : 'stu-x';
   }
-  /* 학생용 Arbeitsblatt (챕터 안에서 실행). STAGE 로 요소를 주면 그 요소에 정답 빼기 · 답 칸 넣기만 한다(위 창의 stuStage 가 씀).
-     챕터 안에서는 혹시 남은 정답을 빼고(위 창에서 손대지 못한 경우) 답 칸을 저장 · 불러오기 · 지우기와 이어 준다. */
-  function sodaAns(STAGE) {
+  /* Arbeitsblatt 답 칸 (챕터 안에서 실행). STAGE 로 요소를 주면 그 요소에 정답 빼기 · 답 칸 넣기만 한다(위 창의 stuStage 가 씀).
+     챕터 안에서는 혹시 남은 정답을 빼고(위 창에서 손대지 못한 경우) 답 칸을 저장 · 불러오기 · 지우기와 이어 준다.
+     LEHRER 가 참이면 선생님용: 정답과 「정답」 버튼을 두고 답 칸만 넣는다. */
+  function sodaAns(STAGE, LEHRER) {
     var HIDE = '.a5-an, .a5-pk, .a5-tip, .a5-teacher, .teacher-only, #ansBtn, #abAns';
     var NONE = '쓰는 칸은 없습니다.', NOW = '답은 문항 아래 칸에 적습니다.';
     function each(l, f) { Array.prototype.forEach.call(l, f); }
@@ -1362,10 +1366,14 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
       w.appendChild(t); w.appendChild(m);
       return w;
     }
+    /* 답 칸 자리: 학생용은 문항 끝. 선생님용은 정답 바로 앞, 문법 문항(gram)은 원래 있는 적는 칸처럼 「정답」 버튼 앞 */
+    function put(c, w, gram) { c.insertBefore(w, (gram && kid(c, 'a5-pk')) || kid(c, 'a5-an')); }
     function mark(A) {
       var d = A.ownerDocument || document;
-      each(A.querySelectorAll(HIDE), function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
-      A.classList.remove('show-ans');
+      if (!LEHRER) {
+        each(A.querySelectorAll(HIDE), function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+        A.classList.remove('show-ans');
+      }
       each(A.querySelectorAll('[data-a5="t1"] .a5-intro'), function (p) {
         var w = d.createTreeWalker(p, 4, null, false), n;
         while ((n = w.nextNode())) if (n.data.indexOf(NONE) >= 0) n.data = n.data.replace(NONE, NOW);
@@ -1374,27 +1382,27 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
         each(ol.children, function (li, i) {
           var c = kid(li, 'a5-cue');
           if (!c) return;
-          if (c.classList.contains('soda-c1')) c.classList.add('soda-np');
-          if (!c.querySelector('.soda-aw')) c.appendChild(box(d, li.getAttribute('data-k') || 't1-' + k + '-' + i, '문형 ' + (k + 1) + ' · ' + (i + 1) + '번 답'));
+          if (!LEHRER && c.classList.contains('soda-c1')) c.classList.add('soda-np');
+          if (!c.querySelector('.soda-aw')) put(c, box(d, li.getAttribute('data-k') || 't1-' + k + '-' + i, '문형 ' + (k + 1) + ' · ' + (i + 1) + '번 답'));
         });
       });
       each(A.querySelectorAll('ol.a5-gram'), function (ol, k) {
         each(ol.children, function (li, i) {
           var c = kid(li, 'a5-cue');
           if (!c || c.querySelector('input, textarea, .soda-aw')) return;
-          c.appendChild(box(d, 't3-' + k + '-' + i, '문법 ' + (i + 1) + '번 답'));
+          put(c, box(d, 't3-' + k + '-' + i, '문법 ' + (i + 1) + '번 답'), true);
         });
       });
-      A.setAttribute('data-soda-stu', '');
+      if (!LEHRER) A.setAttribute('data-soda-stu', '');
     }
     if (STAGE) { mark(STAGE); return; }
     if (window.__sodaAns) return; window.__sodaAns = 1;
     function init() {
       var A = document.getElementById('v-arb'); if (!A) return;
       mark(A);
-      try { new MutationObserver(function () { if (A.classList.contains('show-ans')) A.classList.remove('show-ans'); }).observe(A, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+      if (!LEHRER) try { new MutationObserver(function () { if (A.classList.contains('show-ans')) A.classList.remove('show-ans'); }).observe(A, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
       var ey = A.querySelector('.tp-eyebrow'), hh = A.querySelector('.tp-h');
-      var KEY = 'soda-ans|' + (ey ? ey.textContent : '').replace(/\s+/g, ' ').trim() + '|' + (hh ? hh.textContent : '').replace(/\s+/g, ' ').trim();
+      var KEY = (LEHRER ? 'soda-lehrer-ans|' : 'soda-ans|') + (ey ? ey.textContent : '').replace(/\s+/g, ' ').trim() + '|' + (hh ? hh.textContent : '').replace(/\s+/g, ' ').trim();
       var badge = document.getElementById('saveBadge'), bt, boxes = [], keep = {}, saved = null, last = null, clearing = false;
       try { last = localStorage.getItem(KEY); saved = JSON.parse(last || '{}'); } catch (e) {}
       if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
@@ -1482,11 +1490,14 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
       return html.slice(0, a) + A.outerHTML + html.slice(b);
     } catch (e) { return html; }
   }
-  /* 학생용 화면의 답 칸: 학습지의 적는 박스(.a5-box)와 같은 모양. 한 줄 배치(sodaCue)에서는 「정답」 칸이 없으므로 태그 · 문항 두 칸이고 답 칸은 문항 아래에 온다 */
+  /* 답 칸: 학습지의 적는 박스(.a5-box)와 같은 모양. 한 줄 배치(sodaCue)에서 답 칸은 문항 아래에 온다.
+     학생용은 「정답」 칸이 없으므로 태그 · 문항 두 칸이다(STU_CSS 는 학생용에만). 선생님용은 정답을 답 칸 아래 줄에 둔다(LEHRER_CSS) */
+  var STU_CSS = '#v-arb .a5-an,#v-arb .a5-pk,#v-arb .a5-tip,#v-arb .a5-teacher,#v-arb .teacher-only,#v-arb #ansBtn,#v-arb #abAns{display:none!important}\n';
+  var LEHRER_CSS = '\n#v-arb .ab5 .a5-cue.soda-c1>.a5-an{grid-row:3}'
+    + '\n@media print{#v-arb.show-ans .soda-aw:not(.has){display:none!important}}';
   var ANS_CSS = (function () {
     var S = '#v-arb .ab5';
     return [
-      '#v-arb .a5-an,#v-arb .a5-pk,#v-arb .a5-tip,#v-arb .a5-teacher,#v-arb .teacher-only,#v-arb #ansBtn,#v-arb #abAns{display:none!important}',
       '#v-arb .soda-aw{display:block;position:relative;min-width:0;margin-top:.5em;border:1.5px solid var(--sand,#DECDB0);border-radius:10px;background:#fff;font-family:var(--serif,Georgia,serif);font-size:16.5px;font-weight:600;line-height:1.6;color:var(--ochre-ink,#85571F);text-align:left;transition:border-color .15s,box-shadow .15s}',
       '#v-arb .soda-aw:hover{border-color:#C7B38F}',
       '#v-arb .soda-aw:focus-within{border-color:var(--ochre,#B87830);box-shadow:0 0 0 3px rgba(184,120,48,.16)}',
@@ -1503,7 +1514,8 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
       '@media print{#v-arb .soda-aw{border:0!important;border-bottom:1px solid #CFC8B6!important;border-radius:0!important;box-shadow:none!important;background:none!important;margin-top:2pt;font-size:10.5pt;line-height:1.5;break-inside:avoid}#v-arb .soda-aw>.soda-at{display:none!important}#v-arb .soda-aw>.soda-am{visibility:visible!important;padding:1pt 3pt!important;min-height:7mm!important}}'
     ].join('\n');
   })();
-  var ANS_INJECT = '<style data-soda-ans>' + ANS_CSS + '</style><script>(' + sodaAns.toString() + ')();<\/script>';
+  var ANS_INJECT = '<style data-soda-ans>' + STU_CSS + ANS_CSS + '</style><script>(' + sodaAns.toString() + ')();<\/script>';
+  var ANS_INJECT_L = '<style data-soda-ans>' + ANS_CSS + LEHRER_CSS + '</style><script>(' + sodaAns.toString() + ')(null,true);<\/script>';
   /* 위 창: 선생님용으로 연 탭은 표지 · 목록 · 비밀번호 화면에 「선생님용」을, 챕터 위쪽 막대에 지금 화면(선생님용 / 확인 안 됨)을 보여 준다 */
   (function () {
     var st = document.createElement('style');
@@ -1521,7 +1533,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     if (KMODE !== 'lehrer' && KMODE !== 'stu-x') return;
     var b = document.createElement('span');
     b.className = 'fsmode' + (KMODE === 'lehrer' ? '' : ' x');
-    if (KMODE === 'lehrer') { b.textContent = '선생님용'; b.title = '정답 버튼이 있는 선생님용 화면입니다.'; }
+    if (KMODE === 'lehrer') { b.textContent = '선생님용'; b.title = '정답 버튼과 답 쓰는 칸이 있는 선생님용 화면입니다.'; }
     else { b.innerHTML = '<span class="lg">선생님&nbsp;</span>확인 안 됨'; b.title = '이 브라우저에서 선생님 확인을 하지 못해 학생용 화면으로 열었습니다. 학습 포탈 관리자 화면의 선생님용 버튼으로 다시 여십시오.'; }
     bar.insertBefore(b, bar.firstChild);
   }
@@ -1535,7 +1547,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     var hm = /<head(\s[^>]*)?>/i.exec(html);
     if (hm) html = html.slice(0, hm.index + hm[0].length) + MIX_INJECT + (html.indexOf('/SODA-LERNPORTAL/sync.js') < 0 ? SYNC_INJECT : '') + restoreView() + html.slice(hm.index + hm[0].length);
     var h = html.indexOf('</head>');
-    if (h >= 0) html = html.slice(0, h) + DEV_INJECT + '<style data-soda-justify>' + JUSTIFY_CSS + '</style>' + PRINT_INJECT + CUE_INJECT + (KMODE !== 'lehrer' ? ANS_INJECT : '') + html.slice(h);
+    if (h >= 0) html = html.slice(0, h) + DEV_INJECT + '<style data-soda-justify>' + JUSTIFY_CSS + '</style>' + PRINT_INJECT + CUE_INJECT + (KMODE === 'lehrer' ? ANS_INJECT_L : ANS_INJECT) + html.slice(h);
     var i = html.lastIndexOf('</body>');
     return i < 0 ? html + FS_INJECT : html.slice(0, i) + FS_INJECT + html.slice(i);
   }

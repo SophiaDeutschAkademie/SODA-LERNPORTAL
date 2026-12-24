@@ -9,7 +9,7 @@
  * - 포탈 로그인(localStorage 'soda-portal:session')이 있을 때만 서버와 주고받습니다. 로그인이 없을 때 바뀐 내용은 기억해 두었다가
  *   다음에 로그인하면 올립니다. 선생님 통과 로그인(t:1)은 저장하지 않습니다.
  * - 올리지 않는 값: 로그인 정보(soda-portal:*), 이 스크립트의 기록(soda-sync:*), 관리자 토큰, 관리자 기기에 남는 챕터 비밀번호(soda-b1-apw-*,
- *   soda-c1-apw-*), 화면 설정(다크 모드, 글씨 크기, 보기 방식,
+ *   soda-c1-apw-*), 선생님용 Arbeitsblatt에 적은 답(soda-lehrer-ans|*), 화면 설정(다크 모드, 글씨 크기, 보기 방식,
  *   음성 설정, 페이지 위치), 저장 시험용 값, VOKALAB 기록(voka-*, VOKALAB이 따로 저장 서버의 /sync로 주고받음),
  *   Lehrwerk 목차 공지의 읽음 표시(soda-lehrwerk:notice). 목록은 아래 SKIP_EXACT, SKIP_PRE.
  * - 학생 확인은 저장 토큰(포탈이 로그인할 때 받아 두는 localStorage 'soda-portal:sync')으로 합니다. 없거나 끝났으면 포탈 로그인 키로 새로 받습니다.
@@ -78,7 +78,8 @@
     'soda-lehrwerk:notice': 1 /* Lehrwerk 목차 공지의 읽음 표시: 학습 포탈 공지(soda-portal:notice)처럼 기기마다 따로 둡니다 */
   };
   var SKIP_PRE = ['soda-portal:', 'soda-member:', 'soda-sync:', 'ha-admin', 'sodabk', 'soda-gk-pos:', 'goatcounter', 'voka-',
-    'soda-b1-admin', 'soda-b1-apw-', 'soda-c1-admin', 'soda-c1-apw-' /* 관리자 기기에 남는 챕터 비밀번호(B1 · C1) */];
+    'soda-b1-admin', 'soda-b1-apw-', 'soda-c1-admin', 'soda-c1-apw-', /* 관리자 기기에 남는 챕터 비밀번호(B1 · C1) */
+    'soda-lehrer-ans|' /* 선생님용 Arbeitsblatt에 적은 답: 이 기기에만 둡니다(학생 기록에 섞이지 않게) */];
   function syncable(k) {
     if (typeof k !== 'string' || !k || k.length > 400 || SKIP_EXACT[k] === 1) return false;
     for (var i = 0; i < SKIP_PRE.length; i++) if (k.lastIndexOf(SKIP_PRE[i], 0) === 0) return false;
