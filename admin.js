@@ -1,5 +1,6 @@
 /* SODA-LERNPORTAL(학습 포탈) 관리자 화면. 로그인 화면에서 관리자 아이디로 로그인하면 index.html이 이 파일의 HAAdmin.open()을 부릅니다.
    관리자 파일(암호화)에 학생 명단과 학생 비밀번호가 들어 있어, 브라우저 안에서 학생 파일을 열어 현황을 계산합니다.
+   계산한 현황은 암호화해 두었다가 바뀐 학생 파일만 다시 읽습니다(아래 「파일 읽기」 · 「계산해 둔 현황」 · 「현황 불러오기」).
    학생 추가·삭제는 GitHub API(Git Data API)로 저장소에 커밋 한 번으로 올립니다. 토큰이 필요합니다. */
 (function(){
 'use strict';
@@ -8,7 +9,7 @@ var GH={owner:'SophiaDeutschAkademie',repo:(function(){var s=(location.pathname.
 var UP='ABCDEFGHJKLMNPQRSTUVWXYZ', LO='abcdefghijkmnopqrstuvwxyz', DG='23456789', TKEY='ha-admin-token';
 var LEVELS=['A2','B1','B2','C1','GRAMMATIK','ZERTIFIKAT A2','ZERTIFIKAT B1','ZERTIFIKAT B2','ZERTIFIKAT C1 HS','SNU'], EXAMS=['telc','GZ'];
 function isZ(l){return /^ZERTIFIKAT/.test(l||'');}
-var PR={state:'load',seen:{},sp:{},at:0}, A=null, S=null, st={}, token='', thr=7, flt='all', working=false, loadedAt=null, shown={}, styled=false, lastErr='', gen=0, pending={};
+var PR={state:'load',seen:{},sp:{},at:0}, A=null, S=null, st={}, token='', thr=7, flt='all', working=false, shown={}, styled=false, lastErr='', gen=0, pending={};
 
 function H(){return window.HA;}
 function $(s,r){return (r||document).querySelector(s);}
@@ -72,7 +73,8 @@ function agoNb(n){return agoText(n).replace(/ /g,'\u00a0');} /* 상태 칸에서
 /* GitHub API */
 async function gh(path,opt){
  opt=opt||{};
- var h={'Authorization':'Bearer '+token,'Accept':opt.raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+ var h={'Accept':opt.raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+ if(token&&!opt.anon) h.Authorization='Bearer '+token;
  var init={method:opt.method||'GET',headers:h,cache:'no-store'};
  if(opt.body){init.body=JSON.stringify(opt.body);h['Content-Type']='application/json';}
  var r=await fetch('https://api.github.com/repos/'+GH.owner+'/'+GH.repo+'/'+path,init);
@@ -80,50 +82,177 @@ async function gh(path,opt){
  return opt.raw?await r.arrayBuffer():await r.json();
 }
 async function listData(){
- var l=await gh('contents/data?ref='+GH.branch);
- return l.filter(function(f){return f.type==='file'&&/\.bin$/.test(f.name)&&f.name!=='admin.bin';});
+ return (await dirList(true)).filter(function(f){return /\.bin$/.test(f.name)&&f.name!=='admin.bin';});
 }
 async function ghCommit(changes,msg,onStep){
  var ref=await gh('git/ref/heads/'+GH.branch), head=ref.object.sha;
- var cm=await gh('git/commits/'+head), tree=[], i, bl;
+ var cm=await gh('git/commits/'+head), tree=[], put=[], i, bl;
  for(i=0;i<changes.length;i++){
   if(onStep) onStep(i+1,changes.length);
   if(changes[i].del){tree.push({path:changes[i].path,mode:'100644',type:'blob',sha:null});continue;}
   bl=await gh('git/blobs',{method:'POST',body:{content:b64(changes[i].bytes),encoding:'base64'}});
-  tree.push({path:changes[i].path,mode:'100644',type:'blob',sha:bl.sha});
+  tree.push({path:changes[i].path,mode:'100644',type:'blob',sha:bl.sha}); if(/^data\//.test(changes[i].path)) put.push([bl.sha,changes[i].bytes]);
  }
  var nt=await gh('git/trees',{method:'POST',body:{base_tree:cm.tree.sha,tree:tree}});
  var nc=await gh('git/commits',{method:'POST',body:{message:msg,tree:nt.sha,parents:[head]}});
  await gh('git/refs/heads/'+GH.branch,{method:'PATCH',body:{sha:nc.sha,force:false}});
- dirCache={t:0,l:null};
+ dirNo++; dirCache={t:0,l:null}; dirP=null;
+ put.forEach(function(x){dbPut('f',x[0],x[1].slice().buffer);}); /* 방금 올린 파일은 이 기기에 두어 다시 받지 않습니다 */
 }
-/* GitHub의 contents raw 응답은 작은 파일을 글자 코드로 바꿔 내용을 깨뜨릴 수 있습니다. 그래서 파일 목록에서 sha를 얻고 Git blob(base64)으로 읽습니다. */
-var dirCache={t:0,l:null};
-async function dirList(force){
- if(!force&&dirCache.l&&Date.now()-dirCache.t<15000) return dirCache.l;
- var l=await gh('contents/data?ref='+GH.branch); dirCache={t:Date.now(),l:l}; return l;
+
+/* ===== 파일 읽기 (2026-12-24) =====
+   예전에는 관리자 화면을 열 때마다 모든 학생 파일(합쳐서 수십 MB)을 GitHub API에서 세 개씩 받아 하나씩 열었습니다. 지금은 이렇게 읽습니다.
+   1. 파일 목록(이름과 sha)만 먼저 받습니다. sha는 파일 내용에서 계산한 값이라, sha가 같으면 내용도 같습니다.
+   2. 현황은 학생마다 sha와 함께 저장해 두고(아래 「계산해 둔 현황」), sha가 바뀐 학생의 파일만 받습니다.
+   3. 파일은 이 기기에 받아 둔 것 → GitHub Pages → GitHub API 순서로 찾습니다. 받은 내용의 sha를 다시 계산해 목록과 같은 것만 쓰므로,
+      Pages에 아직 반영되지 않은 예전 내용이 섞이지 않습니다. */
+/* 저장소를 읽을 때: 토큰이 거부되면(만료 등) 토큰 없이 읽습니다. 공개 저장소라 됩니다(한 시간에 60번까지) */
+var tokBad=null;
+async function ghRead(path){
+ if(token&&!tokBad){
+  try{return await gh(path);}
+  catch(e){if(!(e&&(e.status===401||e.status===403))) throw e; if(e.status===401) tokBad=e;}
+ }
+ return await gh(path,{anon:true});
 }
+/* 저장소 data/ 폴더의 파일 목록 [{name, sha, size}]. 이름과 sha만 오는 트리 API를 씁니다(contents API는 파일마다 주소가 여러 개 붙어 스무 배쯤 큽니다). 안 되면 contents로 읽습니다 */
+var dirCache={t:0,l:null}, dirP=null, dirNo=0;
+async function readDir(){
+ try{
+  var t=await ghRead('git/trees/'+GH.branch+':data');
+  if(t&&t.tree&&!t.truncated) return t.tree.filter(function(x){return x.type==='blob';}).map(function(x){return {name:x.path,sha:x.sha,size:x.size||0};});
+ }catch(e){if(e&&(e.status===401||e.status===403)) throw e;}
+ return (await ghRead('contents/data?ref='+GH.branch)).filter(function(f){return f.type==='file';}).map(function(f){return {name:f.name,sha:f.sha,size:f.size||0};});
+}
+function dirList(force){
+ if(!force&&dirCache.l&&Date.now()-dirCache.t<15000) return Promise.resolve(dirCache.l);
+ if(!force&&dirP) return dirP;
+ var no=dirNo, p=readDir().then(function(l){if(no===dirNo) dirCache={t:Date.now(),l:l}; if(dirP===p) dirP=null; return l;},function(e){if(dirP===p) dirP=null; throw e;});
+ dirP=p; return p;
+}
+function fileIn(l,fid){return (l||[]).filter(function(x){return x.name===fid+'.bin';})[0]||null;}
+function err404(){var e=new Error('nf');e.status=404;return e;}
 function b64dec(s){var bin=atob(String(s).replace(/\s/g,'')),u=new Uint8Array(bin.length),i;for(i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer;}
-async function readData(name,force){
- var f=(await dirList(force)).filter(function(x){return x.name===name;})[0];
- if(!f){var e=new Error('nf');e.status=404;throw e;}
- var bl=await gh('git/blobs/'+f.sha);
- return b64dec(bl.content);
+function hexOf(u){return Array.prototype.map.call(u,function(x){return ('0'+x.toString(16)).slice(-2);}).join('');}
+/* Git이 파일에 붙이는 sha: "blob 길이\0"와 내용의 SHA-1 */
+async function gitSha(buf){
+ var h=new TextEncoder().encode('blob '+buf.byteLength+'\0'), u=new Uint8Array(h.length+buf.byteLength);
+ u.set(h,0); u.set(new Uint8Array(buf),h.length);
+ return hexOf(new Uint8Array(await crypto.subtle.digest('SHA-1',u)));
 }
-async function adminFresh(){
- var buf=await readData(S.sid+'.bin',true);
- var b=await H().decryptBundle(buf,S.pw,S.sid);
+function tfetch(url,init,ms){ /* ms 안에 응답이 시작되지 않으면 그만둡니다 */
+ var c=window.AbortController?new AbortController():null, t=setTimeout(function(){if(c) c.abort();},ms);
+ if(c) init.signal=c.signal;
+ return fetch(url,init).then(function(r){clearTimeout(t);return r;},function(e){clearTimeout(t);throw e;});
+}
+function pause(ms){return new Promise(function(ok){setTimeout(ok,ms);});}
+
+/* 이 기기에 두는 것(IndexedDB soda-admin). f: 받아 둔 파일(sha → 암호화된 내용 그대로, 저장소에 공개된 파일과 같음), c: 계산해 둔 현황(암호화).
+   관리자 비밀번호와 로그인은 두지 않습니다. 쓸 수 없는 브라우저(사생활 보호 창 등)에서는 매번 새로 받습니다 */
+var dbP=null;
+function dbOpen(){
+ if(!dbP) dbP=new Promise(function(ok){
+  var q, over=false, t=setTimeout(function(){fin(null);},3000);
+  function fin(d){if(over){if(d) d.close();return;} over=true; clearTimeout(t); ok(d);}
+  try{q=indexedDB.open('soda-admin',1);}catch(e){fin(null);return;}
+  q.onupgradeneeded=function(){q.result.createObjectStore('f');q.result.createObjectStore('c');};
+  q.onsuccess=function(){var d=q.result; d.onversionchange=function(){d.close();dbP=null;}; d.onclose=function(){dbP=null;}; fin(d);};
+  q.onerror=function(){fin(null);};
+ });
+ return dbP;
+}
+async function dbDo(store,mode,fn){ /* 실패하면 null */
+ var d=await dbOpen(); if(!d) return null;
+ return await new Promise(function(ok){
+  try{
+   var x=d.transaction(store,mode), q=fn(x.objectStore(store));
+   x.oncomplete=function(){ok(q&&q.result!==undefined?q.result:null);};
+   x.onerror=x.onabort=function(){ok(null);};
+   setTimeout(function(){ok(null);},mode==='readonly'?3000:20000); /* 저장소가 응답하지 않는 브라우저에서 멈추지 않게 */
+  }catch(e){ok(null);}
+ });
+}
+function dbGet(store,k){return dbDo(store,'readonly',function(o){return o.get(k);});}
+function dbPut(store,k,v){return dbDo(store,'readwrite',function(o){return o.put(v,k);});}
+/* 저장소에 더 이상 없는 내용(바뀌기 전 파일)을 지웁니다 */
+async function dbPrune(list){
+ var on={}, ks=await dbDo('f','readonly',function(o){return o.getAllKeys();}); if(!ks) return;
+ list.forEach(function(f){on[f.sha]=1;});
+ ks=ks.filter(function(k){return !on[k];});
+ if(ks.length) await dbDo('f','readwrite',function(o){ks.forEach(function(k){o.delete(k);});return null;});
+}
+
+/* 파일 하나를 sha로 받습니다. {sha, buf}를 돌려줍니다. 같은 파일을 동시에 두 번 받지 않습니다. keep: 다시 열 수 있게 메모리에 잠시 둡니다(최근 4개) */
+var flying={}, recent=[];
+function getFile(fid,sha,keep){
+ var i; for(i=0;i<recent.length;i++) if(recent[i].sha===sha) return Promise.resolve(recent[i]);
+ if(!flying[sha]) flying[sha]=pull(fid,sha).then(function(f){delete flying[sha];return f;},function(e){delete flying[sha];throw e;});
+ return flying[sha].then(function(f){if(keep) recent=[f].concat(recent.filter(function(x){return x.sha!==f.sha;})).slice(0,4); return f;});
+}
+async function isHere(sha){return recent.some(function(x){return x.sha===sha;})||!!(await dbDo('f','readonly',function(o){return o.count(sha);}));}
+async function pagesFile(fid,sha){ /* GitHub Pages 사본. 저장소에 올린 뒤 1~2분은 예전 내용일 수 있어 실제 sha를 함께 돌려줍니다 */
+ var r=await tfetch('data/'+fid+'.bin'+(sha?'?v='+sha.slice(0,12):''),{cache:'no-store'},10000);
+ if(!r.ok){var e=new Error('http'+r.status);e.status=r.status;throw e;}
+ var b=await r.arrayBuffer();
+ return {sha:await gitSha(b),buf:b};
+}
+async function pull(fid,sha){
+ var b=await dbGet('f',sha), old=null, n, f;
+ if(b&&b.byteLength&&await gitSha(b)===sha) return {sha:sha,buf:b};
+ for(n=0;;n++){
+  try{
+   try{f=await pagesFile(fid,sha); if(f.sha===sha){dbPut('f',sha,f.buf);return f;} old=f;}catch(e){}
+   /* contents API의 raw 응답은 작은 파일을 글자 코드로 바꿔 내용을 깨뜨릴 수 있어 Git blob(base64)으로 읽습니다 */
+   b=b64dec((await ghRead('git/blobs/'+sha)).content); dbPut('f',sha,b);
+   return {sha:sha,buf:b};
+  }catch(e){
+   if((!token||tokBad)&&old) return old; /* 토큰 없이 읽는 중이고 GitHub API 한도도 넘었으면 Pages 사본을 그대로 씁니다 */
+   if(n||(e&&e.status&&e.status<500)) throw e;
+   await pause(1000); /* 연결이 잠깐 끊긴 경우 한 번 더 */
+  }
+ }
+}
+
+/* 비밀번호에서 키를 계산해(PBKDF2 60만 번, index.html의 keyBits와 같음) 파일을 엽니다. 파일마다 0.05~0.3초가 걸리고 Chrome은 이 계산을 한 줄로 처리하므로,
+   계산한 키를 메모리와 이 기기의 암호화한 현황(CC.k)에 두었다가 같은 파일을 다시 열 때 씁니다 */
+var keys={};
+async function bitsOf(pw,salt){
+ var km=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pw).trim().normalize('NFKC')),'PBKDF2',false,['deriveBits']);
+ return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:salt,iterations:600000,hash:'SHA-256'},km,256));
+}
+function keyFor(fid,pw,salt){
+ var a=b64(salt), t=fnv(fid+'|'+pw), k=keys[fid], cc=CC, c=cc&&cc.k[fid];
+ if(k&&k.a===a&&k.t===t) return k.p;
+ k=keys[fid]={a:a,t:t,p:c&&c.a===a&&c.t===t?Promise.resolve(new Uint8Array(b64dec(c.b))):bitsOf(pw,salt)};
+ if(cc) k.p.then(function(b){cc.k[fid]={a:a,t:t,b:b64(b)};},function(){});
+ return k.p;
+}
+async function openBits(buf,bits,sid){
+ var u=new Uint8Array(buf), k=await crypto.subtle.importKey('raw',bits,{name:'AES-GCM'},false,['decrypt']);
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(16,28),additionalData:new TextEncoder().encode(sid)},k,u.slice(28))));
+}
+async function openFile(fid,pw,buf){return await openBits(buf,await keyFor(fid,pw,new Uint8Array(buf).slice(0,16)),fid);}
+
+/* 관리자 파일. AF는 마지막으로 읽은 파일 {sha, buf, key}입니다. sha가 그대로면 다시 받거나 키를 다시 계산하지 않습니다. 부를 때마다 새 객체를 돌려줍니다 */
+var AF=null;
+async function adminFrom(list){
+ var me=S, h=fileIn(list,me.sid), f, k, b; if(!h) throw err404();
+ if(!AF||AF.sha!==h.sha){
+  f=await getFile(me.sid,h.sha); k=await bitsOf(me.pw,new Uint8Array(f.buf).slice(0,16));
+  if(S!==me) throw new Error('closed');
+  AF={sha:f.sha,buf:f.buf,key:k};
+ }
+ b=await openBits(AF.buf,AF.key,me.sid);
  b.students=b.students||[]; b.decoys=b.decoys||[];
  return b;
 }
+async function adminFresh(){return await adminFrom(await dirList(true));}
+/* 학생 파일의 가장 최근 내용. 파일 목록을 받지 못하면 GitHub Pages 사본으로 읽습니다 */
 async function fetchFile(fid){
- if(token){ /* 토큰이 읽기에서도 거부되면 공개 사본(GitHub Pages)으로 읽습니다 */
-  try{return await readData(fid+'.bin');}
-  catch(e){if(!(e&&(e.status===401||e.status===403))) throw e;}
- }
- var r=await fetch('data/'+fid+'.bin',{cache:'no-store'});
- if(!r.ok){var e=new Error('http'+r.status);e.status=r.status;throw e;}
- return await r.arrayBuffer();
+ var l=null, h; try{l=await dirList();}catch(e){}
+ if(!l) return (await pagesFile(fid)).buf;
+ h=fileIn(l,fid); if(!h) throw err404();
+ return (await getFile(fid,h.sha)).buf;
 }
 function msgOf(e){
  if(e&&e.status===401) return '토큰이 올바르지 않거나 만료되었습니다.';
@@ -134,7 +263,7 @@ function msgOf(e){
  if(e&&e.status===404) return '저장소나 파일을 찾을 수 없습니다. 토큰이 SODA-LERNPORTAL 저장소에 접근할 수 있는지 확인하십시오.';
  if(e&&(e.status===409||e.status===422)) return '다른 곳에서 저장소가 먼저 바뀌었습니다. 새로 불러오기를 누른 뒤 다시 시도하십시오.';
  if(e&&e.name==='OperationError') return '비밀번호가 맞지 않습니다.';
- if(e&&e.name==='TypeError') return '네트워크에 연결하지 못했습니다. 잠시 뒤 다시 시도하십시오.';
+ if(e&&(e.name==='TypeError'||e.name==='AbortError')) return '네트워크에 연결하지 못했습니다. 잠시 뒤 다시 시도하십시오.';
  return (e&&e.message)||'알 수 없는 오류가 났습니다.';
 }
 
@@ -158,6 +287,71 @@ function summarize(b){
   tr:{last:lastOf(b.training),n:(b.training||[]).length}};
  o.last=[o.ha.last,o.vk.last,o.gm.last,lastOf(zx.concat(zr))].reduce(function(m,d){return d&&(!m||d>m)?d:m;},null);
  return o;
+}
+/* ===== 계산해 둔 현황 =====
+   학생마다 파일의 sha와 summarize() 결과를 모아 암호화해 둡니다. 다음에 열 때 sha가 같으면 그대로 쓰고, 다르면 그 학생 파일만 다시 읽습니다.
+   - 두는 곳: 이 기기의 IndexedDB(soda-admin의 c)와 학습 기록 저장 서버(soda-sync의 /kv, 관리자 파일 id 아래 admin-cache:1).
+     서버에 둔 것은 처음 쓰는 기기에서 씁니다. 두 곳 모두 관리 비밀번호로 계산한 키로 암호화한 내용만 있습니다.
+   - CC: {v 계산 방법 표시, u 서버에도 올렸으면 1, s:{파일 id:{h 파일 sha, t 비밀번호 표시, a 파일의 salt, m 현황}},
+          k:{파일 id:{a salt, t 비밀번호 표시, b 파일을 여는 키}}, p 마지막 로그인 · 말하기}. k와 p는 이 기기에만 두고 서버에는 올리지 않습니다.
+   - 현황 계산을 고치면 SUMV가 저절로 바뀌어 예전에 계산해 둔 것은 쓰지 않고 다시 계산합니다. summarize()가 새 함수를 부르게 하면 아래 SUMV 목록에도 더합니다. */
+function fnv(t){var h=2166136261,i;for(i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
+var CC=null, SUMV='1.'+fnv([summarize,lastOf,parseD,isZ].map(String).join('|')), CKEY='admin-cache:1';
+var SYNC=String(window.SODA_SYNC_API||'https://soda-sync.windschlaf.workers.dev').replace(/\/+$/,'');
+function dOut(v){var o,k; if(v instanceof Date) return {$d:ymd(v)}; if(v&&typeof v==='object'){o={};for(k in v)o[k]=dOut(v[k]);return o;} return v;}
+function dIn(v){var o,k; if(v&&typeof v==='object'){if(v.$d) return parseD(v.$d); o={};for(k in v)o[k]=dIn(v[k]);return o;} return v;}
+function tagOf(s){return fnv(s.fid+'|'+s.password);}
+function hit(s,sha){var c=CC&&CC.s[s.fid]; return c&&c.t===tagOf(s)&&(!sha||c.h===sha)?c:null;}
+function aadOf(me){return new TextEncoder().encode('soda-admin-cache|'+me.sid);}
+function cacheKey(me){
+ if(!me.ck) me.ck=bitsOf(me.pw,aadOf(me)).then(function(b){return crypto.subtle.importKey('raw',b,{name:'AES-GCM'},false,['encrypt','decrypt']);});
+ return me.ck;
+}
+async function seal(me,o){
+ var iv=randBytes(12), ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:aadOf(me)},await cacheKey(me),new TextEncoder().encode(JSON.stringify(o))));
+ var u=new Uint8Array(12+ct.length); u.set(iv,0); u.set(ct,12); return u;
+}
+async function unseal(me,buf){ /* 열리지 않으면(관리 비밀번호를 바꿈 등) null. 계산 방법이 다르면 현황은 버리고 키만 씁니다 */
+ try{
+  var u=new Uint8Array(buf), o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12),additionalData:aadOf(me)},await cacheKey(me),u.slice(12))));
+  if(o.v!==SUMV) o={u:0,s:{},k:o.k,p:o.p};
+  return {v:SUMV,u:o.u||0,s:o.s||{},k:o.k||{},p:o.p||null};
+ }catch(e){return null;}
+}
+async function readLocal(me){
+ cacheKey(me).catch(function(){}); /* 저장본을 찾는 동안 키를 함께 계산합니다 */
+ var b=await dbGet('c',me.sid); return b?await unseal(me,b):null;
+}
+async function saveLocal(me){ /* 저장하지 못해도 화면에는 영향이 없습니다 */
+ if(!CC||S!==me) return;
+ if(PR.state==='ok'&&!PR.old) CC.p={seen:PR.seen,sp:PR.sp,at:PR.at};
+ try{var u=await seal(me,CC); await dbPut('c',me.sid,u.buffer);}catch(e){}
+}
+async function syncPost(path,body){
+ var r=await tfetch(SYNC+path,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body),credentials:'omit',cache:'no-store'},10000);
+ if(!r.ok){var e=new Error('sync'+r.status);e.status=r.status;throw e;}
+ return await r.json();
+}
+/* 저장 서버의 값 하나를 주고받습니다. since를 아주 크게 주어 같은 관리자 자료(시간표 집계 등)는 받지 않습니다 */
+async function syncItem(me,item){
+ var ks=[me.kb].concat(AF&&AF.key!==me.kb?[AF.key]:[]), i;
+ for(i=0;!me.tok;i++){
+  try{me.tok=(await syncPost('/token',{sid:me.sid,k:b64(ks[i])})).tok;} /* 로그인 뒤 관리자 파일이 새로 저장됐으면 새 파일의 키로 */
+  catch(e){if(e.status!==401||i>=ks.length-1) throw e;}
+ }
+ try{return await syncPost('/kv',{tok:me.tok,now:Date.now(),since:2000000000,items:[item]});}
+ catch(e){if(e.status===401) me.tok=''; throw e;}
+}
+/* 받기: 아주 오래된 시각(1)으로 빈 값을 보내면 서버는 받아들이지 않고 가지고 있는 값을 rej로 돌려줍니다. 그래서 한 번의 요청으로 이 값만 받습니다 */
+function readServer(me){
+ if(!me.srv) me.srv=syncItem(me,{k:CKEY,v:null,t:1}).then(function(r){
+  var x=(r.rej||[]).filter(function(i){return i.k===CKEY&&i.v;})[0]; return x?unseal(me,b64dec(x.v)):null;
+ }).catch(function(){return null;});
+ return me.srv;
+}
+async function saveServer(me){
+ var c=CC, u=await seal(me,{v:c.v,s:c.s}); /* 마지막 로그인 · 말하기는 말하기 서버에 있으므로 올리지 않습니다 */
+ await syncItem(me,{k:CKEY,v:b64(u),t:Date.now()}); c.u=1;
 }
 function techOf(x){ /* 학생 파일을 읽지 못한 까닭(읽는 중이거나 읽었으면 빈 값) */
  if(!x||x.state==='load'||x.state==='ok') return '';
@@ -195,6 +389,7 @@ var CSS='.wrap.wide{max-width:1280px}.at td:first-child{white-space:nowrap}.at a
 +'.at th small{display:block;font-weight:400;font-size:11.5px}'
 +'.at td small{display:block;color:var(--mute);font-size:12px;line-height:1.45}'
 +'.at tr.late td{background:#fdeceb}.at tr.late a.nm,.at tr.late b{color:var(--bad)}.at tr.late small.ago{color:var(--bad);font-weight:700}'
++'.ald{margin:4px 0 10px;font-size:13px;line-height:1.5;color:var(--mute)}.ald:empty{display:none}.ald.err{color:var(--bad)}.at td small.re{color:var(--acc)}'
 +'.at td.pres{white-space:nowrap;font-size:13.5px}.at td.pres small.exl{white-space:nowrap}.at td .mute{color:var(--mute);font-size:12.5px}'
 +'.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}'
 +'.badge.ok{background:#e4f0e8;color:#2f6a4c}.badge.late{background:var(--bad);color:#fff}'
@@ -633,12 +828,14 @@ async function deleteNotice(id){
  finally{busy(false); nBusy(false); renderNotices();}
 }
 
+var hvT=0;
 function open(o){
  var keep=!!(o&&o.keep&&A&&S); /* 학생 화면에서 돌아올 때는 불러온 현황을 그대로 씁니다 */
  if(!keep){
   var sess=H().session(); if(!sess||!sess.data) return;
-  S={sid:sess.sid,pw:sess.pw,kb:sess.kb}; A=sess.data; A.students=A.students||[]; A.decoys=A.decoys||[];
-  st={}; shown={}; pending={}; flt='all'; thr=7; lastErr=''; loadedAt=null; tokenChecked=false;
+  forget();
+  S={sid:sess.sid,pw:sess.pw,kb:sess.kb,raw:sess.raw}; A=sess.data; A.students=A.students||[]; A.decoys=A.decoys||[];
+  st={}; shown={}; pending={}; flt='all'; thr=7; lastErr=''; tokenChecked=false;
   try{token=localStorage.getItem(TKEY)||'';}catch(e){token='';}
   if(A.token) token=A.token; /* 관리자 파일에 암호화되어 들어 있는 토큰 */
  }
@@ -650,7 +847,7 @@ function open(o){
  h+='<div class="asum" id="asum"></div>';
  h+='<section class="card asec"><div class="rhead"><h2 style="margin:0">학생 현황</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
   +'<label class="thr">VOKA 제출 후 <input id="athr" type="number" min="1" max="90" value="'+thr+'"> 일 이상 지남</label><button type="button" class="btn" id="arf">새로 불러오기</button></div></div>'
-  +'<div class="tabs" id="aflt" role="tablist" aria-label="보기"></div><div class="msg" id="atmsg" role="status"></div><div class="tbscroll" id="atb"></div><p class="note" id="anote"></p></section>';
+  +'<p class="ald" id="ald" role="status"></p><div class="tabs" id="aflt" role="tablist" aria-label="보기"></div><div class="msg" id="atmsg" role="status"></div><div class="tbscroll" id="atb"></div><p class="note" id="anote"></p></section>';
  h+='<section class="card asec" id="aman"><h2>학생 관리</h2>'
   +'<h3>GitHub 토큰</h3><p class="note">학생 추가·삭제와 비밀번호 저장에 필요합니다. GitHub의 Settings → Developer settings → Fine-grained tokens에서 SODA-LERNPORTAL 저장소 하나만 고르고 Contents 권한을 Read and write로 만든 토큰을 붙여 넣으십시오. 토큰은 저장소에 올라가지 않습니다.</p>'
   +'<div class="aform" style="grid-template-columns:1fr auto"><div><label for="atk">토큰</label><input id="atk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_..."></div><div style="display:flex;gap:6px;padding-bottom:0"><button type="button" class="btn main" id="atks">사용</button><button type="button" class="btn" id="atkc">지우기</button></div></div>'
@@ -677,6 +874,11 @@ function open(o){
  $('#athr').addEventListener('input',function(){var v=parseInt(this.value,10);if(v>=1&&v<=90){thr=v;renderTable();}});
  $('#aflt').addEventListener('click',function(e){var t=e.target.closest('.tab');if(!t)return;flt=t.dataset.k;renderTable();});
  $('#atb').addEventListener('click',onTable);
+ $('#atb').addEventListener('pointerover',function(e){
+  if(e.pointerType==='touch') return;
+  var a=e.target.closest('a.nm'), f=a&&a.closest('tr').dataset.f; clearTimeout(hvT);
+  if(f) hvT=setTimeout(function(){var s=A&&A.students.filter(function(x){return x.fid===f;})[0]; if(s) warm(s);},90);
+ });
  $('#atb').addEventListener('change',function(e){
   var sel=e.target.closest('select.lvs'); if(!sel) return;
   var tr=sel.closest('tr'), fid=tr&&tr.dataset.f, s=A.students.filter(function(x){return x.fid===fid;})[0];
@@ -705,9 +907,11 @@ function open(o){
  window.scrollTo(0,0);
  if(keep) renderTable(); else loadAll();
 }
+/* 앞 로그인에서 메모리에 둔 것(파일, 키, 계산해 둔 현황)을 비웁니다 */
+function forget(){CC=null; AF=null; keys={}; recent=[]; tokBad=null; dirNo++; dirCache={t:0,l:null}; dirP=null; PR={state:'load',seen:{},sp:{},at:0}; LD={k:'',n:0,of:0,had:false,at:0};}
 function close(){
  if(window.HAStundenplan) window.HAStundenplan.close();
- gen++; A=null; S=null; st={}; shown={}; pending={}; token=''; working=false;
+ gen++; A=null; S=null; st={}; shown={}; pending={}; token=''; working=false; forget();
  NA={list:[],state:'idle',edit:null,msg:'',err:false,busy:false};
  var a=H()&&H().app; if(a) a.className='wrap';
 }
@@ -721,7 +925,7 @@ function tokenNote(){
 function useToken(){
  var v=$('#atk').value.trim();
  if(!v){say('토큰을 입력하십시오.',true);return;}
- token=v; tokenChecked=false; $('#atk').value='';
+ token=v; tokBad=null; tokenChecked=false; $('#atk').value='';
  try{if($('#atkr').checked)localStorage.setItem(TKEY,token);else localStorage.removeItem(TKEY);}catch(e){}
  tokenNote();
  if(Object.keys(pending).length){flushPending().then(function(){if(A)loadAll();});}
@@ -729,7 +933,7 @@ function useToken(){
 }
 function clearToken(){
  if(A&&A.token){say('이 토큰은 관리자 파일에 저장되어 있어 여기서 지울 수 없습니다.',true);return;}
- token=''; try{localStorage.removeItem(TKEY);}catch(e){}
+ token=''; tokBad=null; try{localStorage.removeItem(TKEY);}catch(e){}
  var k=$('#atk'); if(k){k.value='';k.placeholder='github_pat_...';}
  tokenNote(); say('토큰을 지웠습니다.');
 }
@@ -746,15 +950,21 @@ function summaryHtml(){
 /* 마지막 로그인 · 마지막 말하기: 말하기 서버(/portal/status)에서 받습니다. 관리자 파일의 키로 관리자임을 확인합니다.
    로그인은 학습 포탈에 로그인하거나, 저장된 로그인으로 포탈을 열거나, 열어 둔 포탈 화면으로 돌아온 시각(같은 기기에서 30분에 한 번 기록, index.html의 portalSeen)입니다.
    말하기는 말하기 연습(SODA Sprechen)을 시작한 시각입니다. 말하기 계정은 학생 파일의 말하기 계정, 없으면 포탈 아이디와 같은 계정입니다. */
+function presOf(j,at){ /* 서버 응답(또는 저장본)을 PR로. 말하기 계정에 적힌 이름으로도 찾을 수 있게 byName을 만듭니다 */
+ var byName={}; Object.keys(j.sp||{}).forEach(function(k){var nm=spKey(j.sp[k].name); if(nm&&!byName[nm]) byName[nm]=j.sp[k];});
+ return {state:'ok',seen:j.seen||{},sp:j.sp||{},byName:byName,at:at};
+}
 async function loadPresence(){
- if(!S||!S.kb){PR={state:'off',seen:{},sp:{},at:0};return;}
- PR.state='load';
+ var me=S, p;
+ if(!me||!me.kb){PR={state:'off',seen:{},sp:{},at:0};return;}
+ if(PR.state!=='ok') PR.state='load'; /* 이미 보이는 값은 새 값이 올 때까지 그대로 둡니다 */
  try{
-  var r=await fetch(H().spApi+'/portal/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:S.sid,k:H().b64e(S.kb)})});
-  if(!r.ok){var ej=await r.json().catch(function(){return null;}); PR={state:(r.status===404&&ej&&ej.error==='not_found')?'old':'err',why:r.status+(ej&&ej.message?' · '+ej.message:''),seen:{},sp:{},at:0};}
-  else{var j=await r.json(), byName={}; Object.keys(j.sp||{}).forEach(function(k){var nm=spKey(j.sp[k].name); if(nm&&!byName[nm]) byName[nm]=j.sp[k];}); PR={state:'ok',seen:j.seen||{},sp:j.sp||{},byName:byName,at:Date.now()};}
- }catch(e){PR={state:'err',why:'연결 실패'+(e&&e.message?' · '+e.message:''),seen:{},sp:{},at:0};}
- renderTable();
+  var r=await fetch(H().spApi+'/portal/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:me.sid,k:H().b64e(me.kb)})});
+  if(!r.ok){var ej=await r.json().catch(function(){return null;}); p={state:(r.status===404&&ej&&ej.error==='not_found')?'old':'err',why:r.status+(ej&&ej.message?' · '+ej.message:''),seen:{},sp:{},at:0};}
+  else p=presOf(await r.json(),Date.now());
+ }catch(e){p={state:'err',why:'연결 실패'+(e&&e.message?' · '+e.message:''),seen:{},sp:{},at:0};}
+ if(S!==me) return;
+ PR=p; saveLocal(me); renderTable();
 }
 function spKey(v){return String(v==null?'':v).normalize('NFC').trim().toLowerCase();}
 function exLabel(ex,teil){
@@ -801,6 +1011,7 @@ function rowHtml(s){
   sub2='<small class="ago">마지막 VOKA 제출 '+fmtD(m.vk.last)+' · '+agoNb(daysAgo(m.vk.last))+'</small>';
   if(bk&&bk>m.vk.last) sub2+='<small>휴강 복귀 '+fmtD(bk)+' · 경과일은 복귀일부터</small>';
  }
+ if(x.re) sub2+='<small class="re">새 내용을 읽는 중</small>';
  h+='<td><span class="badge '+c.k+'">'+esc(c.label)+'</span>'+sub2+'</td>';
  var mg='<div class="mgb">';
  mg+='<button type="button" class="btn sm hb'+(s.hold?' on':'')+'" data-a="hold" aria-pressed="'+(s.hold?'true':'false')+'" title="'+(s.hold?'누르면 휴강을 해제합니다':'누르면 휴강 중으로 분류합니다')+'">'+(s.hold?HB_ON:HB_OFF)+'휴강중</button>';
@@ -810,14 +1021,16 @@ function rowHtml(s){
  if(x.state==='nopw'||x.state==='badpw') mg+='<div class="lnk"><input type="password" class="rp" placeholder="비밀번호" autocomplete="off"><button type="button" class="btn sm" data-a="link">연결</button></div>';
  return h+'<td>'+mg+'</td></tr>';
 }
+var KO=new Intl.Collator('ko');
 function renderTable(){
+ if(rT){clearTimeout(rT);rT=0;}
  if(!A||!$('#atb')) return;
+ var ld=$('#ald'), lt=ldText(); if(ld&&ld.textContent!==lt){ld.textContent=lt; ld.className='ald'+(LD.k==='err'?' err':'');}
  var keep={}; document.querySelectorAll('#atb tr[data-f] .rp').forEach(function(i){if(i.value)keep[i.closest('tr').dataset.f]=i.value;});
  var sm=summaryHtml(); $('#asum').innerHTML=sm.html;
  var F=[['all','전체',sm.c.all],['late','VOKA '+thr+'일 이상 지남',sm.c.late],['norec','VOKA 제출 없음',sm.c.norec],['ok','정상',sm.c.ok],['warn','확인 필요',sm.c.warn],['hold','휴강 중',sm.c.hold]];
  $('#aflt').innerHTML=F.map(function(f){return '<button type="button" class="tab" role="tab" data-k="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+' '+f[2]+'</button>';}).join('');
  var rows=A.students.map(function(s){return {s:s,c:cls(s)};}).filter(function(r){return inFilter(r.c,flt);});
- var KO=new Intl.Collator('ko');
  var LORD=['A1'].concat(LEVELS);
  function lvOf(r){var x=st[r.s.fid]; return (x&&x.state==='ok'&&x.sum&&x.sum.level)?x.sum.level:r.s.level;}
  function lvRank(r){var i=LORD.indexOf(lvOf(r)); return i<0?LORD.length:i;}
@@ -850,19 +1063,49 @@ function onTable(e){
  else if(a==='view'){e.preventDefault();viewStudent(s);}
 }
 
-/* 현황 불러오기 */
-async function loadOne(s,g){
- var r;
+/* 현황 불러오기: 계산해 둔 현황을 먼저 보여 주고, 파일 목록의 sha와 맞춰 바뀐 학생 파일만 읽습니다 */
+var LD={k:'',n:0,of:0,had:false,at:0}, rT=0;
+function hm(t){var d=new Date(t);return pad2(d.getHours())+':'+pad2(d.getMinutes());}
+function ldText(){
+ if(LD.k==='check') return LD.had?'지난번에 저장해 둔 현황입니다. 바뀐 내용이 있는지 확인하고 있습니다.':'학생 파일 목록을 확인하고 있습니다.';
+ if(LD.k==='read') return LD.had?'바뀐 학생 파일을 읽고 있습니다 ('+LD.n+'/'+LD.of+')':'학생 파일을 읽고 있습니다 ('+LD.n+'/'+LD.of+'). 다음부터는 바뀐 파일만 읽습니다.';
+ if(LD.k==='ok') return '최신 현황입니다 · '+hm(LD.at)+' 확인';
+ if(LD.k==='copy') return '사이트에 올라간 사본으로 읽은 현황입니다 · '+hm(LD.at)+' 확인';
+ if(LD.k==='err') return '읽지 못한 학생 파일이 '+LD.of+'개 있습니다 · '+hm(LD.at)+' 확인';
+ return '';
+}
+function renderSoon(){if(!rT) rT=setTimeout(renderTable,120);} /* 여러 학생이 잇따라 들어올 때 표를 한 번에 그립니다 */
+function waits(s){var x=st[s.fid]; return !!x&&(x.state==='load'||!!x.re);}
+/* 학생마다 계산해 둔 현황이 지금 파일의 것인지 보고, 읽어야 할 학생을 돌려줍니다. list가 없으면(목록을 받지 못함) 모두 다시 읽습니다 */
+function plan(list){
+ var by={}, need=[]; (list||[]).forEach(function(f){by[f.name]=f;});
+ A.students.forEach(function(s){
+  var f=by[s.fid+'.bin'], c=hit(s), x=st[s.fid];
+  if(!s.password){st[s.fid]={state:'nopw'};return;}
+  if(list&&!f){st[s.fid]={state:'missing'};return;}
+  if(list&&c&&c.h===f.sha){st[s.fid]={state:'ok',sum:dIn(c.m)};return;}
+  st[s.fid]=c?{state:'ok',sum:dIn(c.m),re:1}:x&&x.state==='ok'?{state:'ok',sum:x.sum,re:1}:{state:'load'}; /* re: 예전 값을 보이며 새 내용을 읽는 중 */
+  need.push({s:s,sha:f?f.sha:'',size:f?f.size:0});
+ });
+ return need.sort(function(p,q){return p.size-q.size;}); /* 작은 파일부터 읽어 표를 빨리 채웁니다 */
+}
+function keepSum(s,f,sum){ /* 새로 계산한 현황을 남깁니다 */
+ CC.s[s.fid]={h:f.sha,t:tagOf(s),a:b64(new Uint8Array(f.buf).slice(0,16)),m:dOut(sum)}; CC.u=0;
+}
+async function loadOne(j,g){
+ var s=j.s, x0=st[s.fid], r, f, c;
  try{
-  var buf=await fetchFile(s.fid), b=await H().decryptBundle(buf,s.password,s.fid);
-  r={state:'ok',sum:summarize(b)};
+  f=j.sha?await getFile(s.fid,j.sha):await pagesFile(s.fid);
+  c=hit(s,f.sha); if(c) r={state:'ok',sum:dIn(c.m)};
+  else{r={state:'ok',sum:summarize(await openFile(s.fid,s.password,f.buf))}; if(g===gen) keepSum(s,f,r.sum);}
  }catch(e){
   if(e&&e.status===404) r={state:'missing'};
   else if(e&&e.name==='OperationError') r={state:'badpw'};
-  else{r={state:'err'};lastErr=msgOf(e);}
+  else{r={state:'err'}; if(g===gen) lastErr=msgOf(e);}
  }
- if(g!==gen) return;
- st[s.fid]=r; renderTable();
+ if(g!==gen||st[s.fid]!==x0) return; /* 읽는 동안 이 화면에서 바꾼 학생(레벨 변경 등)은 바꾼 값을 그대로 둡니다 */
+ st[s.fid]=r; LD.n++; renderSoon();
+ if(LD.n%12===0) saveLocal(S); /* 많이 읽을 때는 중간에도 저장해, 도중에 닫아도 다음에 이어서 읽습니다 */
 }
 var tokenChecked=false;
 async function checkToken(){ /* 토큰으로 쓰기가 되는지 빈 데이터 하나를 올려 미리 확인합니다(저장소에는 보이지 않습니다) */
@@ -871,19 +1114,55 @@ async function checkToken(){ /* 토큰으로 쓰기가 되는지 빈 데이터 �
  catch(e){tokenChecked=false;say(msgOf(e),true);}
 }
 async function loadAll(){
- var g=++gen; lastErr=''; loadedAt=null; st={};
- if(token){ /* 토큰이 있으면 명단도 저장소에서 다시 읽습니다. 로그인 때 읽는 GitHub Pages 사본은 몇 분 늦을 수 있습니다 */
-  try{var fr=await adminFresh(); mergePending(fr); A=fr;}catch(e){lastErr=msgOf(e);}
+ var g=++gen, me=S, lp, list, need, a0, fr, i=0, done, all;
+ lastErr=''; tokBad=null; LD={k:'check',n:0,of:0,had:A.students.some(function(s){return (st[s.fid]||{}).state==='ok';}),at:0};
+ A.students.forEach(function(s){if(!s.password) st[s.fid]={state:'nopw'}; else if((st[s.fid]||{}).state!=='ok') st[s.fid]={state:'load'};});
+ renderTable(); loadPresence();
+ lp=dirList(true).catch(function(e){lastErr='파일 목록을 받지 못해 사이트에 올라간 사본으로 읽었습니다. 몇 분 전 내용일 수 있습니다('+msgOf(e)+')';return null;});
+ /* 1. 이 기기에 계산해 둔 현황을 먼저 보여 줍니다 */
+ if(!CC){
+  a0=await readLocal(me); if(g!==gen) return;
+  if(!a0) readServer(me); /* 처음 쓰는 기기: 다른 기기가 저장 서버에 올려 둔 것을 목록과 함께 받습니다 */
+  CC=a0||{v:SUMV,u:0,s:{},k:{},p:null};
+  A.students.forEach(function(s){var c=waits(s)&&hit(s); if(c){st[s.fid]={state:'ok',sum:dIn(c.m)};LD.had=true;}});
+  if(CC.p&&PR.state==='load'){PR=presOf(CC.p,CC.p.at);PR.old=1;}
+  renderTable();
+ }
+ /* 2. 파일 목록. 관리자 파일이 로그인 때 읽은 것과 다르면 명단도 새로 읽습니다(GitHub Pages 사본은 몇 분 늦을 수 있음) */
+ list=await lp; if(g!==gen) return;
+ if(tokBad) lastErr=msgOf(tokBad);
+ if(list){
+  a0=A;
+  try{
+   if(!AF&&me.raw) AF={sha:await gitSha(me.raw),buf:me.raw,key:me.kb};
+   if(!AF||AF.sha!==(fileIn(list,me.sid)||{}).sha){fr=await adminFrom(list); if(g===gen&&A===a0){mergePending(fr);A=fr;refreshLinks();}}
+  }catch(e){if(g===gen) lastErr=msgOf(e);}
   if(g!==gen) return;
  }
- A.students.forEach(function(s){st[s.fid]={state:s.password?'load':'nopw'};});
- renderTable(); loadPresence();
- var jobs=A.students.filter(function(s){return s.password;}), i=0;
- async function worker(){while(i<jobs.length&&g===gen){await loadOne(jobs[i++],g);}}
- await Promise.all([worker(),worker(),worker()]);
- if(g!==gen) return;
- loadedAt=new Date(); renderTable();
+ /* 3. 바뀐 학생 파일만 여덟 개씩 함께 읽습니다. 이 기기에 없는 것이 많으면 저장 서버에 있는 것부터 채웁니다(최대 2초 기다리고, 늦게 오면 온 뒤에 채움) */
+ need=plan(list); renderTable();
+ all=new Promise(function(ok){done=ok;});
+ function check(){if(g!==gen||!need.some(function(j){return waits(j.s);})) done();}
+ function fill(o){
+  if(!o||g!==gen) return;
+  need.forEach(function(j){var c=o.s[j.s.fid]; if(waits(j.s)&&c&&c.h===j.sha&&c.t===tagOf(j.s)){CC.s[j.s.fid]=c; st[j.s.fid]={state:'ok',sum:dIn(c.m)}; LD.n++;}});
+  renderSoon(); check();
+ }
+ async function worker(){while(i<need.length&&g===gen){var j=need[i++]; if(waits(j.s)) await loadOne(j,g); check();}}
+ if(list&&need.length>6){await Promise.race([readServer(me).then(fill),pause(2000)]); if(g!==gen) return; need=need.filter(function(j){return waits(j.s);});}
+ if(need.length){LD={k:'read',n:0,of:need.length,had:need.length<=A.students.length/2,at:0}; renderTable();}
+ for(var w=0;w<8;w++) worker();
+ check();
+ await all; if(g!==gen) return;
+ a0=A.students.filter(function(s){return (st[s.fid]||{}).state==='err';}).length;
+ LD={k:a0?'err':list?'ok':'copy',n:0,of:a0,had:true,at:Date.now()}; renderTable();
  checkToken();
+ /* 4. 다음에 쓰도록 저장합니다. 명단에서 빠진 학생과 저장소에서 바뀐 예전 파일은 지웁니다 */
+ if(list){
+  ['s','k'].forEach(function(n){var o={}; A.students.forEach(function(s){if(CC[n][s.fid]) o[s.fid]=CC[n][s.fid];}); CC[n]=o;});
+  await saveLocal(me); dbPrune(list);
+  if(S===me&&!CC.u) try{await saveServer(me); await saveLocal(me);}catch(e){} /* 다음에 불러올 때 다시 올립니다 */
+ }
 }
 
 /* 학생 추가·연결·삭제 */
@@ -971,7 +1250,7 @@ async function linkStudent(idv,pw){
   say('학생 파일을 확인하고 있습니다.');
   try{buf=await fetchFile(fid);}catch(e){if(e&&e.status===404) throw new Error('이 아이디의 파일이 저장소에 없습니다.');throw e;}
   var b;
-  try{b=await H().decryptBundle(buf,pw,fid);}catch(e){throw new Error('비밀번호가 맞지 않습니다.');}
+  try{b=await openFile(fid,pw,buf);}catch(e){throw new Error('비밀번호가 맞지 않습니다.');}
   if(!token){ /* 토큰이 없으면 이 화면에만 반영하고, 토큰을 입력할 때 저장합니다 */
    var c0=A.students.filter(function(s){return s.fid===fid;})[0];
    if(c0){c0.password=pw;c0.name=b.name;c0.level=b.level;if(b.exam)c0.exam=b.exam;else delete c0.exam;if(!c0.id)c0.id=idv;}
@@ -993,14 +1272,42 @@ async function linkStudent(idv,pw){
  }catch(e){say(msgOf(e),true);}
  finally{busy(false);renderTable();}
 }
+/* 학생 파일을 엽니다. 파일 목록을 새로 확인하는 동안 지난번 목록의 파일을 미리 열어 두고, 바뀌지 않았으면 그대로 씁니다 */
+async function openAt(s,sha){
+ var c=hit(s,sha); if(c) keyFor(s.fid,s.password,new Uint8Array(b64dec(c.a))); /* 받는 동안 키를 함께 준비합니다 */
+ var f=await getFile(s.fid,sha,true), b=await openFile(s.fid,s.password,f.buf);
+ if(CC&&!hit(s,f.sha)&&(st[s.fid]||{}).state==='ok'){var m=summarize(b); st[s.fid]={state:'ok',sum:m}; keepSum(s,f,m);} /* 현황을 불러온 뒤에 바뀐 파일이면 표에도 반영합니다 */
+ return b;
+}
+async function openStudent(s){
+ var h=fileIn(dirCache.l,s.fid), p=h?openAt(s,h.sha):null, l=null, n;
+ if(p) p.catch(function(){});
+ try{l=await dirList();}catch(e){}
+ if(!l) return p?await p:await openFile(s.fid,s.password,await fetchFile(s.fid));
+ n=fileIn(l,s.fid); if(!n) throw err404();
+ return (p&&n.sha===h.sha)?await p:await openAt(s,n.sha);
+}
+function warm(s){ /* 이름에 마우스를 올리면 목록을 확인하고 파일과 키를 미리 준비합니다 */
+ var h=fileIn(dirCache.l,s.fid); if(!h||working) return;
+ function ready(sha){return getFile(s.fid,sha,true).then(function(f){return keyFor(s.fid,s.password,new Uint8Array(f.buf).slice(0,16));}).catch(function(){});}
+ ready(h.sha); dirList().then(function(l){var n=fileIn(l,s.fid); if(n&&n.sha!==h.sha) ready(n.sha);},function(){});
+}
+/* 이 기기에 받아 둔 학생은 바로 엽니다. 파일 목록은 그 뒤에 확인하고, 그사이 새로 올라온 내용이 있으면 열어 둔 화면을 새 내용으로 바꿉니다 */
 async function viewStudent(s){
  if(working||!s.password) return;
+ var me=S, h=fileIn(dirCache.l,s.fid), n, b, c;
  busy(true); say('학생 화면을 불러오고 있습니다.');
  try{
-  var buf=await fetchFile(s.fid), b=await H().decryptBundle(buf,s.password,s.fid);
-  say(''); busy(false); H().preview(b); return;
- }catch(e){say(msgOf(e),true);}
- busy(false);
+  if(h&&(Date.now()-dirCache.t<15000||!(await isHere(h.sha)))) h=null; /* 방금 확인한 목록이 있거나 받아야 하는 파일이면 목록부터 맞춥니다(openStudent) */
+  b=h?await openAt(s,h.sha):await openStudent(s);
+  if(S!==me) return;
+  saveLocal(me); say(''); busy(false); H().preview(b);
+ }catch(e){if(S===me){say(msgOf(e),true); busy(false);} return;}
+ if(!h) return;
+ try{
+  n=fileIn(await dirList(),s.fid);
+  if(n&&n.sha!==h.sha){c=await openAt(s,n.sha); if(S===me){H().preview(c,b); renderSoon();}} /* 벌써 관리자 화면으로 돌아왔으면 표만 고칩니다 */
+ }catch(e){}
 }
 async function changeLevel(s,lv){
  if(working) return;
@@ -1014,7 +1321,7 @@ async function changeLevel(s,lv){
   if(lv==='GRAMMATIK'&&!cur.password) throw new Error('GRAMMATIK 탭은 학생 파일 안에 있어 비밀번호가 필요합니다. 먼저 이 줄에서 비밀번호를 연결하십시오.');
   if(cur.password){ /* 학생 파일 안의 기본 레벨과 GRAMMATIK 탭도 함께 바꿉니다 */
    var buf=await fetchFile(s.fid);
-   try{b=await H().decryptBundle(buf,cur.password,s.fid);}catch(e){throw new Error('저장된 비밀번호로 학생 파일을 열지 못했습니다. 비밀번호를 다시 연결하십시오.');}
+   try{b=await openFile(s.fid,cur.password,buf);}catch(e){throw new Error('저장된 비밀번호로 학생 파일을 열지 못했습니다. 비밀번호를 다시 연결하십시오.');}
    nm=b.name;
    if(lv==='GRAMMATIK'){ /* 다른 레벨만 있어도 GRAMMATIK 탭을 만듭니다. 기존 레벨은 그대로 둡니다 */
     if(Array.isArray(b.grammatik)){say(nm+' 학생에게는 이미 GRAMMATIK 탭이 있습니다.');return;}
@@ -1049,7 +1356,7 @@ async function changeExam(s,ex){
   if(ex) cur.exam=ex; else delete cur.exam;
   if(cur.password){ /* 학생 파일에도 시험 종류를 기록합니다 */
    var buf=await fetchFile(s.fid);
-   try{b=await H().decryptBundle(buf,cur.password,s.fid);}catch(e){throw new Error('저장된 비밀번호로 학생 파일을 열지 못했습니다. 비밀번호를 다시 연결하십시오.');}
+   try{b=await openFile(s.fid,cur.password,buf);}catch(e){throw new Error('저장된 비밀번호로 학생 파일을 열지 못했습니다. 비밀번호를 다시 연결하십시오.');}
    nm=b.name; if(ex) b.exam=ex; else delete b.exam;
    changes.push({path:'data/'+s.fid+'.bin',bytes:await encryptBundle(withPad(b),cur.password,s.fid)});
   }

@@ -720,13 +720,13 @@ function viewLogin(opt){
   e.preventDefault();
   if(!uid.value.trim()||!inp.value.trim()){msg.className='msg err';msg.textContent='아이디와 비밀번호를 입력하십시오.';return;}
   go.disabled=true; msg.className='msg'; msg.textContent='확인하고 있습니다. 잠시 기다려 주십시오.';
-  var o=null, sid, uidv=uid.value.trim(), pwv=inp.value;
+  var o=null, sid, ab, uidv=uid.value.trim(), pwv=inp.value;
   try{
    sid=await deriveId(uid.value);
    var r=await fetch('data/'+sid+'.bin',{cache:'no-store'});
    if(r.status===404) throw new Error('bad');
    if(!r.ok) throw new Error('fetch');
-   o=await openBundle(await r.arrayBuffer(),pwv,sid);
+   ab=await r.arrayBuffer(); o=await openBundle(ab,pwv,sid);
   }catch(err){
    if(err&&err.message==='nocrypto'){msg.className='msg err';msg.textContent='이 브라우저에서는 열 수 없습니다. 주소가 https로 시작하는지 확인하고, 최신 Chrome이나 Safari로 다시 여십시오.';go.disabled=false;return;}
    if(err&&err.message==='fetch'){msg.className='msg err';msg.textContent='파일을 불러오지 못했습니다. 잠시 뒤 다시 시도하십시오.';go.disabled=false;return;}
@@ -739,7 +739,7 @@ function viewLogin(opt){
   if(o.data&&o.data.role==='admin'){ /* 관리자 로그인은 브라우저에 남기지 않습니다 */
    clearSess(); setUrl('');
    if(opt.back&&teacherSess(o.data.teacher,true)){location.replace(opt.back);return;} /* SODA GRAMMATIK에서 로그인하러 온 관리자는 그 페이지로 돌려보냅니다 */
-   session={data:o.data,sid:sid,pw:pwv,kb:o.bits}; viewReport(); return;
+   session={data:o.data,sid:sid,pw:pwv,kb:o.bits,raw:ab}; viewReport(); return; /* raw: 관리자 화면이 명단이 그대로인지 확인할 때 다시 받지 않게 넘깁니다 */
   }
   session={data:o.data,sid:sid,pw:null,kb:o.bits,uid:uidv};
   /* 학습 저장(sync.js): 이 기기에 다른 학생의 로그인이 남아 있으면 그 학생의 남은 내용을 먼저 올린 뒤 이 기기의 주인을 바꿉니다 */
@@ -1834,7 +1834,12 @@ function backToAdmin(){
  session.data=adminKeep; adminKeep=null;
  window.HAAdmin.open({keep:true}); window.scrollTo(0,0);
 }
-function previewStudent(data){
+function previewStudent(data,was){
+ if(was){ /* 관리자가 열어 둔 학생 화면(was)을 그사이 새로 올라온 내용으로 바꿉니다. 보던 탭과 위치는 그대로 둡니다 */
+  if(!adminKeep||!session||session.data!==was) return;
+  var t=$('#mt .mtab[aria-selected="true"]'), k=t?t.dataset.t:'', y=window.scrollY;
+  session.data=data; viewReport(); if(k&&$('#mt .mtab[data-t="'+k+'"]')) setMain(k); window.scrollTo(0,y); return;
+ }
  if(!session||!session.data||session.data.role!=='admin'||adminKeep) return;
  adminKeep=session.data; session.data=data; hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null; app.className='wrap';
  viewReport();
@@ -1935,6 +1940,6 @@ else if(restore()) route(hashView()||'hub',true); else{if(location.hash) setUrl(
  mount(); new MutationObserver(mount).observe(document.getElementById('app'),{childList:true});
 })();
 </script>
-<script src="admin.js?v=15"></script>
+<script src="admin.js?v=16"></script>
 </body>
 </html>
