@@ -516,14 +516,14 @@ function linkItem(x){
 function chSummary(){
  return ['A2','B1','B2','C1'].map(function(l){var n=Object.keys(chOf(l)).length;return n?l+' '+n+'개':'';}).filter(Boolean).join(' · ')||'아직 없음';
 }
-/* 선생님용 Arbeitsblatt: SODA A2 · B1 · B2 · C1을 「정답」 버튼과 「정답 보기」가 있는 화면으로 엽니다(주소에 ?lehrer=1). 문항마다 답 쓰는 칸도 있습니다.
+/* 선생님용: SODA A2 · B1 · B2 · C1을 Arbeitsblatt에 「정답」 버튼과 「정답 보기」가, Explikation에 직역 · 번역 · 낱말 설명이 있는 화면으로 엽니다(주소에 ?lehrer=1). 문항마다 답 쓰는 칸도 있습니다.
    위의 SODA A2 등 버튼과 학생 화면의 링크는 학생용입니다: 정답 없이 문항마다 답 쓰는 칸이 있습니다.
    챕터 앱은 이 브라우저의 선생님 통과 로그인으로 선생님용 확인 파일이 열릴 때만 정답을 보여 주므로, 열기 전에 통과 로그인을 남깁니다 */
 function teacherUrl(u){var i=u.indexOf('#');return i<0?u+'?lehrer=1':u.slice(0,i)+'?lehrer=1'+u.slice(i);}
 function teacherList(){return (H().learn||[]).filter(function(x){return CH[x.k];});}
 function teacherItem(x){
  if(x.probe&&probed[x.k]!==true) return '<span class="off" title="준비 중입니다">'+esc(CH[x.k])+'</span>';
- var n=Object.keys(chOf(CH[x.k])).length, sub=x.t+' 선생님용(정답 보기). '+(n?'챕터 비밀번호 '+n+'개를 자동으로 입력합니다':'챕터 비밀번호가 등록되어 있지 않습니다');
+ var n=Object.keys(chOf(CH[x.k])).length, sub=x.t+' 선생님용(Explikation 직역 · 낱말 설명, Arbeitsblatt 정답). '+(n?'챕터 비밀번호 '+n+'개를 자동으로 입력합니다':'챕터 비밀번호가 등록되어 있지 않습니다');
  return '<a href="'+esc(teacherUrl(x.u))+'" target="_blank" rel="noopener" data-tk="'+esc(x.k)+'" title="'+esc(sub)+'" aria-label="'+esc(x.t)+' 선생님용">'+esc(CH[x.k])+'</a>';
 }
 function linksHtml(){

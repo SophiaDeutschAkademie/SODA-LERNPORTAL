@@ -73,7 +73,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
 (function () {
   'use strict';
   /* 공통 파일 번호: kurs/ 의 파일을 고칠 때마다 올린다 */
-  var V = '20261224c';
+  var V = '20261225a';
   var PARAMS = { N: 65536, r: 8, p: 1 }, PWLEN = 10;
   var root = document.documentElement, META = JSON.parse(document.getElementById('meta').textContent);
   var KURS = window.SODA_KURS || {}, LV = KURS.lv || 'A2', LVK = LV.toLowerCase();
@@ -201,7 +201,19 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     catch (e) { var w = new Error('wrong'); w.wrong = true; throw w; }
     say('챕터를 여는 중입니다…'); await frame();
     var html = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    return { html: html, audio: audioOf(m, key, subtle) };
+    return { html: html, audio: audioOf(m, key, subtle), lehrer: function () { return lehrerExp(m, key, subtle); } };
+  }
+  /* 선생님용 Explikation 자료(2026-12-25): 'NN lehrer.bin' = iv(12) + AES-256-GCM(gzip(JSON)), 추가 인증 값은 aad + '-lehrer', 열쇠는 본문과 같다.
+     선생님용으로 열 때만 받아 본문에 <script id="sda-lehrer"> 로 넣는다(학생 화면에는 받지도 넣지도 않는다). 파일이 없거나 풀지 못하면 학생용과 같은 Explikation 이 나온다.
+     자료의 모양은 kapitel.js 의 「선생님용」 설명과 kurs/README.md 참고 */
+  async function lehrerExp(m, key, subtle) {
+    try {
+      var f = await getBytes(m.text.replace(/text\.bin$/, 'lehrer.bin'));
+      var pt = await subtle.decrypt({ name: 'AES-GCM', iv: f.subarray(0, 12), additionalData: new TextEncoder().encode(m.aad + '-lehrer') }, key, f.subarray(12));
+      var t = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      JSON.parse(t);
+      return '<script type="application/json" id="sda-lehrer">' + t.replace(/<\//g, '<\\/') + '<\/script>';
+    } catch (e) { return ''; }
   }
 
   var FS_STEPS = [0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], FS_KEY = 'soda-kurs-fs';
@@ -1536,7 +1548,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     if (KMODE !== 'lehrer' && KMODE !== 'stu-x') return;
     var b = document.createElement('span');
     b.className = 'fsmode' + (KMODE === 'lehrer' ? '' : ' x');
-    if (KMODE === 'lehrer') { b.textContent = '선생님용'; b.title = '정답 버튼과 답 쓰는 칸이 있는 선생님용 화면입니다.'; }
+    if (KMODE === 'lehrer') { b.textContent = '선생님용'; b.title = '선생님용 화면입니다. Explikation에는 직역 · 번역 · 낱말 설명이, Arbeitsblatt에는 정답 버튼이 있습니다.'; }
     else { b.innerHTML = '<span class="lg">선생님&nbsp;</span>확인 안 됨'; b.title = '이 브라우저에서 선생님 확인을 하지 못해 학생용 화면으로 열었습니다. 학습 포탈 관리자 화면의 선생님용 버튼으로 다시 여십시오.'; }
     bar.insertBefore(b, bar.firstChild);
   }
@@ -1682,6 +1694,10 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     try {
       var got = await decrypt(m, pass), mode = await kursMode();
       if (got.html.indexOf('/SODA-LERNPORTAL/kurs/kapitel.js') < 0) got.html = await inlineOld(m, got);
+      if (mode === 'lehrer') {
+        var le = await got.lehrer(), hd = got.html.indexOf('</head>');
+        if (le && hd >= 0) got.html = got.html.slice(0, hd) + le + got.html.slice(hd);
+      }
       ss(pwKey(m.no), pass);
       if (admKey(m)) ls(admKey(m), pass);
       if (cur !== m || root.getAttribute('data-page') !== 'lock') { got.audio.close(); return; } /* 여는 동안 목록으로 돌아갔다 */
