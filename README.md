@@ -128,7 +128,7 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
 - SODA-Lehrwerk: 목차, Grammatik(Syntalab), Hörtraining, Diktattraining, Lesetraining, Schreibtraining, Redemittel, In der Kürze liegt die Würze, Nomen-Verb-Verbindungen, Verben mit Präpositionen, 말하기 연습(SODA Sprechen). VOKALAB에는 넣지 않았습니다(VOKALAB이 따로 저장).
 - SODA-GRAMMATIK-KURS: 목차, 선택 페이지, 교재, 연습문제, 과제, 문법 암기장.
 - SODA-A2 · B1 · B2 · C1: 앱 화면(각 저장소의 `index.html`)과 챕터 본문(iframe, `kurs/shell.js`의 `injectFS`에서 넣음).
-- ZdZ: 텍스트 14편.
+- ZdZ: 모든 텍스트.
 - SODA-Goethe · SODA-TELC: 레벨별 목록 페이지(`index.html`)와 디지털 시험 화면(`digital.html`). 다시 만들 때는 `tools/soda-theme.py`가 넣습니다.
 - 저장할 답이 없는 페이지(독일어 공부법 글, Sprechtraining, Präpositionen의 무작위 퀴즈, 복습 영상, 해설 · 가이드)에는 넣지 않았습니다.
 - 이번에 이 기기 저장을 새로 넣은 곳: SODA GRAMMATIK 교재의 확인 문제(`assets/quiz-save.js`), SODA-Lehrwerk Grammatik 교재의 확인 문제, ZdZ 텍스트의 빈칸 · richtig/falsch. 전에는 다시 열면 답이 사라졌습니다.
