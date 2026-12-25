@@ -690,6 +690,214 @@
 
 
   applyFilter();
+  if (!LT) textBoxes();
+
+  /* ---------- 메모 상자(학생용, 2026-12-25) ----------
+     + 버튼으로 만들고, 위쪽 막대를 잡아 옮기고, 변이나 모서리를 잡아 크기를 바꾸고, 안에 글을 적는다. 글이 상자보다 길어지면 상자가 아래로 커진다.
+     막대의 「가」 두 개로 그 상자의 글씨 크기를 바꾼다(새 상자는 마지막에 쓴 크기로 시작). 화면 전체의 글씨 크기(--sfz)도 함께 곱해진다.
+     저장: localStorage 'soda-box|a2-17' = {v:1, b:[{a 붙은 곳, x 본문 왼쪽 끝에서 잰 가로 자리(본문 폭에 대한 비율), y 붙은 곳에서 내려온 거리, w · h 크기(px),
+     f 글씨 크기(px, 없으면 16), m 1이면 글보다 작게 줄여 둔 상자(안에서 스크롤), t 글}]}. 뒤에 있는 상자가 위에 보인다. 포탈에 로그인한 학생의 값은 sync.js 가 서버에 올린다.
+     자리는 가장 가까운 문장이나 단락을 기준으로 적으므로, 해설을 펼치거나 글씨 크기 · 화면 폭이 달라져도 그 곁에 남는다. 인쇄에는 나오지 않는다. */
+  function textBoxes() {
+    var U = window.SODA_UEB || {}, BK = 'soda-box|' + (U.level && U.no ? String(U.level).toLowerCase() + '-' + U.no : D.skey || D.title);
+    var TOUCH = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+    var FZ = [12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48], MINW = TOUCH ? 196 : 150, MINH = 76, GAP = TOUCH ? 10 : 6, list = [], timer = 0, busy = null, undoT = 0;
+    var col = $('#col'), layer = document.createElement('div'), add = document.createElement('button'), undo = document.createElement('div');
+    var SVG = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' + d + '</svg>'; };
+    var DOTS = '<svg viewBox="0 0 24 12" aria-hidden="true" fill="currentColor">' + [4, 12, 20].map(function (x) { return '<circle cx="' + x + '" cy="3" r="1.6"/><circle cx="' + x + '" cy="9" r="1.6"/>'; }).join('') + '</svg>';
+    layer.className = 'tb-layer'; undo.className = 'tb-undo'; undo.hidden = true; undo.setAttribute('role', 'status');
+    add.type = 'button'; add.className = 'tb-add'; add.title = '메모 상자 만들기'; add.innerHTML = SVG('<path d="M12 5v14M5 12h14"/>') + '<span>메모</span>'; add.setAttribute('aria-label', '메모 상자 만들기');
+    V.classList.add('has-tb'); V.appendChild(layer); V.appendChild(undo); V.appendChild(add);
+
+    function lim(v, a, b) { return Math.max(a, Math.min(v, Math.max(a, b))); }
+    function save() {
+      clearTimeout(timer); timer = 0;
+      if (!list.length && !read()) return;
+      try { localStorage.setItem(BK, JSON.stringify({ v: 1, b: list.map(function (b) { var o = { a: b.a, x: b.x, y: b.y, w: b.w, h: b.h, t: b.t }; if (b.f !== 16) o.f = b.f; if (b.m) o.m = 1; return o; }) })); } catch (e) {}
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(save, 400); }
+    function flush() { if (timer) save(); }
+    function read() { try { return localStorage.getItem(BK); } catch (e) { return null; } }
+
+    /* 붙을 수 있는 곳을 위에서부터: [이름, 화면에서의 위쪽 끝]. 거르기로 숨은 문장은 빠진다 */
+    function spotsOf() {
+      var out = [];
+      function put(k, e) { var r = e.classList.contains('rs') ? e.getClientRects()[0] : e.getBoundingClientRect(); if (r && (r.width || r.height)) out.push([k, r.top]); }
+      $$('#hero>*').forEach(function (e, i) { put('h' + i, e); });
+      $$('#sec-read .sec-h').forEach(function (e) { put('R', e); });
+      $$('#sec-read .rs').forEach(function (e) { put('r' + e.dataset.open, e); });
+      $$('#sec-exp .sec-h').forEach(function (e) { put('E', e); });
+      $$('#sec-exp .entry').forEach(function (e) { put('s' + e.dataset.n, e); });
+      $$('#sec-sum>*').forEach(function (e, i) { put('z' + i, e); });
+      return out;
+    }
+    function geo() { var v = V.getBoundingClientRect(), c = col.getBoundingClientRect(); return { top: v.top, left: v.left, w: V.clientWidth, h: V.offsetHeight, cl: c.left - v.left, cw: c.width || 1, at: spotsOf() }; }
+    function draw(b) { var s = b.el.style; s.left = b.L + 'px'; s.top = b.T + 'px'; s.width = b.W + 'px'; s.height = b.H + 'px'; }
+    /* 적어 둔 자리 → 화면 자리 */
+    function place(b, g) {
+      var i = -1; g.at.some(function (x, k) { if (x[0] === b.a) { i = k; return true; } return false; });
+      if (i < 0 && /^s\d+$/.test(b.a) && byN[+b.a.slice(1)]) { b.el.hidden = true; return; } /* 거르기로 숨은 문장에 붙은 상자는 문장과 함께 숨는다 */
+      if (i < 0) i = 0;
+      if (!g.at[i]) return;
+      var y = g.at[i][1], room = g.at[i + 1] ? Math.max(56, g.at[i + 1][1] - y) : Infinity;
+      b.el.hidden = false;
+      b.W = Math.min(b.w, g.w - 2 * GAP); b.H = b.h;
+      b.L = lim(g.cl + b.x * g.cw, GAP, g.w - b.W - GAP);
+      b.T = Math.max(GAP, y - g.top + Math.min(b.y, room));
+      draw(b);
+      var over = b.m ? 0 : b.tx.scrollHeight - b.tx.clientHeight; /* 좁은 화면이나 큰 글씨에서는 글이 다 보이게 늘려 보이기만 한다(적어 둔 크기는 그대로) */
+      if (over > 1) { b.H += over; draw(b); }
+    }
+    function placeAll() {
+      if (!list.length || !V.clientWidth) return;
+      var g = geo(); list.forEach(function (b) { if (b !== busy) place(b, g); });
+    }
+    /* 화면 자리 → 적어 둘 자리 */
+    function keep(b) {
+      var g = geo(), k = 0; g.at.forEach(function (x, i) { if (x[1] - g.top <= b.T + 4) k = i; });
+      if (g.at[k]) { b.a = g.at[k][0]; b.y = Math.round(b.T - (g.at[k][1] - g.top)); }
+      b.x = Math.round((b.L - g.cl) / g.cw * 1e4) / 1e4;
+      save();
+    }
+    function front(b) {
+      var i = list.indexOf(b);
+      if (i >= 0 && i < list.length - 1) { list.splice(i, 1); list.push(b); later(); }
+      list.forEach(function (x, k) { x.el.style.zIndex = k + 1; });
+    }
+    /* 글이 상자보다 길면 상자를 아래로 키운다. 일부러 작게 줄인 상자(m)는 그대로 두고 안에서 스크롤한다 */
+    function grow(b) {
+      var t = b.tx, over = t.scrollHeight - t.clientHeight;
+      if (b.m || over <= 1) return false;
+      b.h = b.H = b.H + over; b.el.style.height = b.H + 'px';
+      return true;
+    }
+    /* 글씨 크기. 아이폰 · 아이패드는 16px보다 작은 칸에 적으려 하면 화면을 확대하므로 16px 아래로는 보이지 않게 한다 */
+    function font(b) {
+      var k = FZ.indexOf(b.f), low = IOS ? FZ.indexOf(16) : 0;
+      b.tx.style.setProperty('--tf', (IOS ? Math.max(16, b.f) : b.f) + 'px');
+      $('[data-f="-1"]', b.el).disabled = k <= low; $('[data-f="1"]', b.el).disabled = k >= FZ.length - 1;
+    }
+    function scale(b, d) {
+      var k = lim(FZ.indexOf(b.f) + d, IOS ? FZ.indexOf(16) : 0, FZ.length - 1);
+      b.f = FZ[k]; font(b); grow(b); save();
+    }
+    function make(b) {
+      if (FZ.indexOf(b.f) < 0) b.f = 16;
+      var el = document.createElement('section'); el.className = 'tb'; el.setAttribute('aria-label', '메모 상자');
+      el.innerHTML = '<div class="tb-h"><button type="button" class="tb-g" aria-label="상자 옮기기. 화살표 키로도 옮깁니다" title="잡아서 옮기기">' + DOTS + '</button>' +
+        '<button type="button" class="tb-f" data-f="-1" aria-label="메모 글씨 작게" title="글씨 작게">가</button><button type="button" class="tb-f up" data-f="1" aria-label="메모 글씨 크게" title="글씨 크게">가</button>' +
+        '<button type="button" class="tb-x" aria-label="상자 지우기" title="지우기">' + SVG('<path d="M6 6l12 12M18 6L6 18"/>') + '</button></div>' +
+        '<textarea class="tb-t" data-soda-fs="own" placeholder="여기에 적으세요" aria-label="적은 내용" spellcheck="false"></textarea>' +
+        '<span class="tb-r e" data-r="e"></span><span class="tb-r w" data-r="w"></span><span class="tb-r s" data-r="s"></span><span class="tb-r sw" data-r="sw"></span>' +
+        '<button type="button" class="tb-r se" data-r="se" aria-label="크기 바꾸기. 화살표 키로도 바꿉니다" title="잡아서 크기 바꾸기"></button>';
+      b.el = el; b.tx = $('.tb-t', el); b.tx.value = b.t || '';
+      layer.appendChild(el); font(b);
+      el.addEventListener('pointerdown', function () { front(b); });
+      b.tx.addEventListener('focus', function () { front(b); });
+      b.tx.addEventListener('input', function () { b.t = b.tx.value; grow(b); later(); });
+      b.tx.addEventListener('blur', flush);
+      $('.tb-h', el).addEventListener('pointerdown', function (e) { if (!e.target.closest('.tb-x, .tb-f')) hold(b, e, 'move'); });
+      $$('.tb-f', el).forEach(function (f) {
+        f.addEventListener('pointerdown', function (e) { e.preventDefault(); }); /* 적던 자리를 그대로 둔다(핸드폰 자판도 닫히지 않게) */
+        f.addEventListener('click', function () { scale(b, +f.dataset.f); });
+      });
+      $$('.tb-r', el).forEach(function (r) { r.addEventListener('pointerdown', function (e) { hold(b, e, r.dataset.r); }); });
+      $('.tb-x', el).addEventListener('click', function () { remove(b); });
+      $('.tb-g', el).addEventListener('keydown', function (e) { nudge(b, e, false); });
+      $('.tb-r.se', el).addEventListener('keydown', function (e) { nudge(b, e, true); });
+      return b;
+    }
+    /* 크기: 어느 변을 잡았는지에 따라 폭과 높이를 바꾼다. 화면 밖으로는 나가지 않는다 */
+    function size(b, s, dx, dy, how) {
+      var vw = V.clientWidth, right = s.L + s.W;
+      if (how.indexOf('e') >= 0) b.W = lim(s.W + dx, MINW, vw - s.L - GAP);
+      if (how.indexOf('w') >= 0) { b.W = lim(s.W - dx, MINW, right - GAP); b.L = right - b.W; }
+      if (how.indexOf('s') >= 0) b.H = Math.max(MINH, s.H + dy);
+      draw(b);
+    }
+    function sized(b, how) {
+      if (/[ew]/.test(how)) b.w = Math.round(b.W);
+      b.h = b.H = Math.round(b.H);
+      if (how.indexOf('s') >= 0) b.m = b.tx.scrollHeight - b.tx.clientHeight > 1 ? 1 : 0;
+      else grow(b);
+      keep(b);
+    }
+    function hold(b, e, how) {
+      if (e.button || busy) return;
+      var from = e.currentTarget, id = e.pointerId, x0 = e.clientX, y0 = e.clientY, v = V.getBoundingClientRect(), moved = false, raf = 0;
+      var px = x0, py = y0, s = { L: b.L, T: b.T, W: b.W, H: b.H }, gx = x0 - v.left - b.L, gy = y0 - v.top - b.T, typing = document.activeElement === b.tx;
+      e.preventDefault(); /* 옮기는 동안 글이 선택되지 않게 */
+      try { from.setPointerCapture(id); } catch (x) {}
+      busy = b;
+      function step() {
+        var r = V.getBoundingClientRect();
+        if (how === 'move') {
+          b.L = lim(px - r.left - gx, GAP, V.clientWidth - b.W - GAP);
+          b.T = lim(py - r.top - gy, GAP, V.offsetHeight - 40);
+          draw(b);
+        } else size(b, s, px - x0, py - r.top - (y0 - v.top), how);
+      }
+      /* 상자를 화면 위나 아래 끝까지 끌고 가면 페이지를 스크롤한다 */
+      function edge() {
+        raf = 0; if (busy !== b) return;
+        var nav = document.querySelector('.topnav'), t = (nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0) + 34, d = window.innerHeight - 34;
+        var n = py < t ? -Math.min(16, 3 + (t - py) / 5) : py > d ? Math.min(16, 3 + (py - d) / 5) : 0;
+        if (n && moved && how === 'move') { try { window.scrollBy({ top: n, left: 0, behavior: 'instant' }); } catch (x) { window.scrollBy(0, n); } step(); raf = requestAnimationFrame(edge); }
+      }
+      function mv(ev) {
+        if (ev.pointerId !== id) return;
+        px = ev.clientX; py = ev.clientY;
+        if (!moved && Math.abs(px - x0) + Math.abs(py - y0) < 4) return;
+        if (!moved) { moved = true; b.el.classList.add('hold'); }
+        step(); if (!raf) raf = requestAnimationFrame(edge);
+      }
+      function end(ev) {
+        if (ev && ev.pointerId !== id) return;
+        ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n, i) { from.removeEventListener(n, i ? end : mv); });
+        cancelAnimationFrame(raf); busy = null; b.el.classList.remove('hold');
+        if (moved) { if (how === 'move') keep(b); else sized(b, how); if (typing) b.tx.focus({ preventScroll: true }); }
+        else if (how === 'move') b.tx.focus({ preventScroll: true }); /* 끌지 않고 누르기만 하면 바로 적는다 */
+      }
+      from.addEventListener('pointermove', mv); from.addEventListener('pointerup', end); from.addEventListener('pointercancel', end); from.addEventListener('lostpointercapture', end);
+    }
+    function nudge(b, e, sz) {
+      var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
+      e.preventDefault();
+      var n = e.shiftKey ? 2 : 14;
+      if (sz) { size(b, { L: b.L, W: b.W, H: b.H }, d[0] * n, d[1] * n, 'se'); sized(b, d[1] ? 'se' : 'e'); return; }
+      b.L = lim(b.L + d[0] * n, GAP, V.clientWidth - b.W - GAP); b.T = lim(b.T + d[1] * n, GAP, V.offsetHeight - 40); draw(b); keep(b);
+      b.el.scrollIntoView({ block: 'nearest' });
+    }
+    function remove(b) {
+      var i = list.indexOf(b); if (i < 0) return;
+      list.splice(i, 1); b.el.remove(); save(); add.focus({ preventScroll: true });
+      clearTimeout(undoT); undo.hidden = true; undo.textContent = '';
+      if (!String(b.t || '').trim()) return;
+      undo.innerHTML = '<span>메모를 지웠습니다.</span><button type="button">되돌리기</button>'; undo.hidden = false;
+      $('button', undo).onclick = function () { clearTimeout(undoT); undo.hidden = true; list.splice(Math.min(i, list.length), 0, b); layer.appendChild(b.el); front(b); place(b, geo()); save(); b.tx.focus({ preventScroll: true }); };
+      undoT = setTimeout(function () { undo.hidden = true; }, 9000);
+    }
+    add.addEventListener('click', function () {
+      var g = geo(), nav = document.querySelector('.topnav'), t = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0, small = g.w < 641;
+      var b = { a: '', x: 0, y: 0, w: small ? 240 : 290, h: small ? 130 : 150, f: list.length ? list[list.length - 1].f : 16, t: '' };
+      b.W = Math.min(b.w, g.w - 2 * GAP); b.H = b.h;
+      b.L = small ? (g.w - b.W) / 2 : g.cl + g.cw - b.W - 30;
+      b.T = t - g.top + (window.innerHeight - t - b.H) * (small ? .14 : .3);
+      while (list.some(function (o) { return !o.el.hidden && Math.abs(o.L - b.L) < 14 && Math.abs(o.T - b.T) < 14; })) { b.L -= 24; b.T += 26; if (b.L < GAP) b.L = g.w - b.W - GAP; }
+      b.L = lim(b.L, GAP, g.w - b.W - GAP);
+      list.push(make(b)); front(b); draw(b); keep(b);
+      b.tx.focus({ preventScroll: true });
+    });
+
+    try { var o = JSON.parse(read() || 'null'); if (o && o.b) o.b.forEach(function (b) { if (b && b.w > 0 && b.h > 0) list.push(make({ a: String(b.a || ''), x: +b.x || 0, y: +b.y || 0, w: +b.w, h: +b.h, f: +b.f || 16, m: b.m ? 1 : 0, t: String(b.t || '') })); }); } catch (e) {}
+    list.forEach(function (b, k) { b.el.style.zIndex = k + 1; });
+    placeAll();
+    if (window.ResizeObserver) new ResizeObserver(placeAll).observe(col); /* 해설 펼치기 · 글씨 크기 · 창 크기 · 그림과 글꼴이 늦게 들어올 때 */
+    window.addEventListener('resize', placeAll);
+    document.addEventListener('soda:view', function () { flush(); placeAll(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+    window.addEventListener('pagehide', flush);
+  }
 })();
 /* SODA Übungen · Teil 6 Schreiben mit Kurzübungen (2026-11) */
 (function(){
