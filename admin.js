@@ -382,11 +382,11 @@ var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:12
 /* 머리글: 이름 · 버튼 · 수업 바로가기를 한 묶음으로 둡니다 */
 +'.vhead.adm{padding:16px 20px 18px}.adm .row{align-items:center}.vhead.adm .who{font-size:19px}.adm .who small{margin-left:8px;font-size:13.5px;font-weight:500;opacity:.78}'
 +'.vhead.adm .hb .btn{padding:6px 13px;font-size:13.5px}.vhead.adm .hb .go{background:#fff;border-color:#fff;color:var(--acc)}.vhead.adm .hb .go:hover{background:#e1e5ee}'
-+'.cls{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16)}.cls ul{list-style:none;margin:0;padding:0;display:flex;gap:6px}'
-+'.cls a,.cls .off{display:flex;align-items:center;justify-content:center;min-width:42px;height:36px;padding:0 11px;border-radius:9px;background:rgba(255,255,255,.12);color:#fff;font-size:13.5px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}'
++'.cls{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16)}.cls ul{list-style:none;margin:0;padding:0;display:flex;gap:6px}'
++'.cls a,.cls .off{display:flex;align-items:center;justify-content:center;min-width:46px;height:36px;padding:0 13px;border-radius:9px;background:rgba(255,255,255,.12);color:#fff;font-size:13.5px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}'
 +'.cls .sh{display:none}.cls a:hover{background:rgba(255,255,255,.24)}.cls a:focus-visible{outline:2px solid #fff;outline-offset:2px}.cls .off{background:none;border:1px dashed rgba(255,255,255,.36);color:rgba(255,255,255,.62);font-weight:500}'
 +'.clg{display:flex;align-items:center;gap:10px}.clg>span{font-size:13px;line-height:1.3;color:rgba(255,255,255,.8);white-space:nowrap}'
-+'@media(max-width:700px){.vhead.adm{padding:14px}.adm .row{gap:8px}.adm .who small{display:none}.vhead.adm .hb{gap:5px}.vhead.adm .hb .btn{padding:6px 9px;font-size:12.5px}.cls{gap:6px;margin-top:10px;padding-top:10px}.cls>ul{width:100%}.cls>ul li{flex:1 1 auto}.clg{width:100%;gap:8px}.clg>span{flex:none;width:52px;white-space:normal;font-size:12px}.clg ul{flex:1;display:grid;grid-template-columns:repeat(4,1fr)}.clg.t ul{grid-template-columns:repeat(5,1fr)}.cls a,.cls .off{height:38px;min-width:0;padding:0 2px;font-size:12.5px}.cls .fu{display:none}.cls .sh{display:inline}}'
++'@media(max-width:700px){.vhead.adm{padding:14px}.adm .row{gap:8px}.adm .who small{display:none}.vhead.adm .hb{gap:5px}.vhead.adm .hb .btn{padding:6px 9px;font-size:12.5px}.cls{gap:6px;margin-top:10px;padding-top:10px}.cls>ul{width:100%}.cls>ul li{flex:1 1 auto}.clg{width:100%;gap:8px}.clg>span{flex:none;width:52px;white-space:normal;font-size:12px}.clg ul{flex:1;display:grid;grid-template-columns:repeat(5,1fr)}.cls a,.cls .off{height:38px;min-width:0;padding:0 2px;font-size:12.5px}.cls .fu{display:none}.cls .sh{display:inline}}'
 /* 학생 현황: 제목 줄, 보기 칸(수를 보여 주면서 누르면 그 학생만 추림) */
 +'.card.reg{padding:18px 20px 14px}.rgh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.rgh h2{margin:0;font-size:18px}.rgb{display:flex;gap:6px}.ald{flex:1;margin:0;font-size:13px;line-height:1.5;color:var(--mute)}.ald.err{color:var(--bad)}'
 +'.thr{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);white-space:nowrap}.thr input{width:50px;border:1.5px solid var(--line);border-radius:8px;padding:3px 4px 3px 8px;font:inherit;font-size:13.5px;line-height:1.5;color:var(--ink);background:#fff}'
@@ -500,18 +500,18 @@ function needToken(){
 }
 
 /* 수업 바로가기: 학생 화면 「학습 진행하기」와 같은 목록(index.html의 LEARN)을 머리글 안에 한 줄로 보여 줍니다. 목록을 바꾸면 여기도 같이 바뀝니다.
-   SODA A2 · B1 · B2 · C1은 학생용과 선생님용(정답 보기)을 나누어 두 묶음으로 둡니다 */
+   SODA A2 · B1 · B2 · C1과 Zwischen den Zeilen(ZdZ)은 학생용과 선생님용을 나누어 두 묶음으로 두고, 두 묶음의 순서를 똑같이 맞춥니다 */
 var probed={};
-var CH={a2:'A2',b1:'B1',b2:'B2',c1:'C1'}, SHORT={gr:'GRAMMATIK',zdz:'ZdZ'}; /* SHORT: 핸드폰에서 쓰는 짧은 이름 */
+var CH={a2:'A2',b1:'B1',b2:'B2',c1:'C1'}, SHORT={gr:'GRAMMATIK'}; /* SHORT: 핸드폰에서 쓰는 짧은 이름 */
 function chOf(lv){var c=(A&&A.chapters&&A.chapters[lv])||{};return c;}
 function linkSub(x){ /* 버튼에 마우스를 올리면 보이는 설명 */
  if(CH[x.k]){var n=Object.keys(chOf(CH[x.k])).length;return x.t+' 학생용. '+(n?'챕터 비밀번호 '+n+'개를 자동으로 입력합니다':'챕터 비밀번호가 등록되어 있지 않습니다');}
- return x.t+'. '+x.d;
+ return x.k==='zdz'?x.t+' 학생용':x.t+'. '+x.d;
 }
 function linkItem(x){
- var sub=linkSub(x), nm=CH[x.k]||x.t, sh=SHORT[x.k];
+ var sub=linkSub(x), two=CH[x.k]||(x.k==='zdz'?'ZdZ':''), nm=two||x.t, sh=SHORT[x.k]; /* two: 학생용과 선생님용이 따로 있는 버튼의 이름 */
  if(x.probe&&probed[x.k]!==true) return '<span class="off" title="준비 중입니다">'+esc(nm)+'</span>';
- return '<a href="'+esc(x.u)+'" target="_blank" rel="noopener" data-k="'+esc(x.k)+'" title="'+esc(sub)+'"'+(CH[x.k]?' aria-label="'+esc(x.t)+' 학생용"':'')+'>'+(sh?'<span class="fu">'+esc(nm)+'</span><span class="sh">'+esc(sh)+'</span>':esc(nm))+'</a>';
+ return '<a href="'+esc(x.u)+'" target="_blank" rel="noopener" data-k="'+esc(x.k)+'" title="'+esc(sub)+'"'+(two?' aria-label="'+esc(x.t)+' 학생용"':'')+'>'+(sh?'<span class="fu">'+esc(nm)+'</span><span class="sh">'+esc(sh)+'</span>':esc(nm))+'</a>';
 }
 function chSummary(){
  return ['A2','B1','B2','C1'].map(function(l){var n=Object.keys(chOf(l)).length;return n?l+' '+n+'개':'';}).filter(Boolean).join(' · ')||'아직 없음';
@@ -521,8 +521,7 @@ function chSummary(){
    위의 SODA A2 등 버튼과 학생 화면의 링크는 학생용입니다: 정답 없이 문항마다 답 쓰는 칸이 있습니다.
    챕터 앱은 이 브라우저의 선생님 통과 로그인으로 선생님용 확인 파일이 열릴 때만 정답을 보여 주므로, 열기 전에 통과 로그인을 남깁니다 */
 function teacherUrl(u){var i=u.indexOf('#');return i<0?u+'?lehrer=1':u.slice(0,i)+'?lehrer=1'+u.slice(i);}
-function chList(){return (H().learn||[]).filter(function(x){return CH[x.k];});}
-function teacherList(){return chList().concat((H().learn||[]).filter(function(x){return x.k==='zdz';}));}
+function twoList(){var L=H().learn||[];return L.filter(function(x){return CH[x.k];}).concat(L.filter(function(x){return x.k==='zdz';}));}
 function teacherItem(x){
  if(x.k==='zdz') return '<a href="'+esc(teacherUrl(x.u))+'" target="_blank" rel="noopener" data-tk="zdz" title="'+esc(x.t+' 선생님용(텍스트마다 Explikation: 직역 · 번역 · 낱말 설명)')+'" aria-label="'+esc(x.t)+' 선생님용">ZdZ</a>';
  if(x.probe&&probed[x.k]!==true) return '<span class="off" title="준비 중입니다">'+esc(CH[x.k])+'</span>';
@@ -530,15 +529,15 @@ function teacherItem(x){
  return '<a href="'+esc(teacherUrl(x.u))+'" target="_blank" rel="noopener" data-tk="'+esc(x.k)+'" title="'+esc(sub)+'" aria-label="'+esc(x.t)+' 선생님용">'+esc(CH[x.k])+'</a>';
 }
 function linksHtml(){
- var L=H().learn||[], C=chList(), T=teacherList(); if(!L.length) return '';
+ var L=H().learn||[], T=twoList(); if(!L.length) return '';
  function li(x,id,f){return '<li id="'+id+x.k+'">'+f(x)+'</li>';}
- return '<nav class="cls" id="alnav" aria-label="수업 바로가기"><ul>'+L.filter(function(x){return !CH[x.k];}).map(function(x){return li(x,'al-',linkItem);}).join('')+'</ul>'
-  +(C.length?'<div class="clg"><span>SODA 학생용</span><ul>'+C.map(function(x){return li(x,'al-',linkItem);}).join('')+'</ul></div><div class="clg t"><span>SODA 선생님용</span><ul>'+T.map(function(x){return li(x,'alt-',teacherItem);}).join('')+'</ul></div>':'')+'</nav>';
+ return '<nav class="cls" id="alnav" aria-label="수업 바로가기"><ul>'+L.filter(function(x){return T.indexOf(x)<0;}).map(function(x){return li(x,'al-',linkItem);}).join('')+'</ul>'
+  +(T.length?'<div class="clg"><span>SODA 학생용</span><ul>'+T.map(function(x){return li(x,'al-',linkItem);}).join('')+'</ul></div><div class="clg"><span>SODA 선생님용</span><ul>'+T.map(function(x){return li(x,'alt-',teacherItem);}).join('')+'</ul></div>':'')+'</nav>';
 }
 function lsay(msg,err){say(msg,err);}
 function refreshLinks(){
  (H().learn||[]).forEach(function(x){var li=$('#al-'+x.k);if(li)li.innerHTML=linkItem(x);});
- teacherList().forEach(function(x){var li=$('#alt-'+x.k);if(li)li.innerHTML=teacherItem(x);});
+ twoList().forEach(function(x){var li=$('#alt-'+x.k);if(li)li.innerHTML=teacherItem(x);});
  var n=$('#alpwn'); if(n) n.textContent=chSummary();
 }
 
