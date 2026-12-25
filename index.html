@@ -23,12 +23,12 @@ html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
 button{font:inherit;color:inherit}
 .top{background:#fff;border-bottom:1px solid var(--line)}
-.top-in{max-width:760px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
+.top-in{max-width:1440px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
 .logo{display:inline-flex;width:24px;height:28px;flex:none}
 .logo svg{width:100%;height:100%}
 .brand{font-weight:700;font-size:14px;flex:1;min-width:0}
 .brand small{display:block;font-weight:500;color:var(--mute);font-size:12px;line-height:1.3}
-.wrap{max-width:760px;margin:0 auto;padding:22px 16px 64px}
+.wrap{max-width:1440px;margin:0 auto;padding:22px 16px 64px}
 h1{font-size:24px;line-height:1.35;margin:6px 0 4px}
 h2{font-size:18px;margin:0 0 6px;line-height:1.45}
 h3{font-size:15px;margin:0 0 4px}
@@ -292,10 +292,9 @@ details.dlcard{padding:0;overflow:hidden}
 .lg-card .btn.main{width:100%;padding:12px;font-size:15px}
 .lg-help{color:var(--mute);font-size:13px;margin:14px 0 0;text-align:center}
 @media (max-width:480px){h1{font-size:21px}.vhead .who{font-size:21px}}
-/* 컴퓨터 화면: 휴대폰 폭(760px) 그대로 두지 않고 넓게 씁니다 */
+/* 컴퓨터 화면: 창 폭에 맞춰 넓게 씁니다(최대 1440px, 위쪽 .top-in · .wrap) */
 @media (min-width:1024px){
  body{font-size:16px}
- .top-in,.wrap{max-width:1120px}
  .top-in{padding:12px 32px}
  .wrap{padding:30px 32px 72px}
  .card{padding:24px 28px}
@@ -306,6 +305,7 @@ details.dlcard{padding:0;overflow:hidden}
  .hubbtn{padding:28px 26px}.hubbtn b{font-size:22px}.hubbtn .ds{font-size:15px}
  .golist{grid-template-columns:repeat(2,1fr);gap:12px}
  iframe#rf,iframe#rfz,iframe#vf,iframe#gf,iframe#xf,iframe#trf{min-height:560px}
+ .nt-box{max-width:780px}
 }
 /* 휴대폰 화면: 글자와 여백을 줄여 한 화면에 더 많이 보이게 합니다. 위쪽 규칙보다 뒤에 두어야 적용됩니다 */
 @media (max-width:480px){
@@ -791,7 +791,7 @@ function seriesFor(exams,a){
  });
 }
 function drawChart(exams,cwEl){
- var W=Math.max(300,Math.min(960,(cwEl&&cwEl.clientWidth)||680)), H=W<520?320:340, L=W<520?36:44, R=W<520?14:22, T=14, B=52, pw=W-L-R, ph=H-T-B, n=exams.length;
+ var W=Math.max(300,Math.min(1400,(cwEl&&cwEl.clientWidth)||680)), H=W<520?320:340, L=W<520?36:44, R=W<520?14:22, T=14, B=52, pw=W-L-R, ph=H-T-B, n=exams.length;
  function X(i){return n===1?L+pw/2:L+pw*i/(n-1);}
  function Y(v){return T+ph*(1-v/100);}
  var g='';
@@ -1312,7 +1312,7 @@ function grStats(G){
  var o=[]; G.forEach(function(r,i){if(typeof r.rate==='number'&&isFinite(r.rate))o.push({i:i,n:r.n,rate:r.rate});}); return o;
 }
 function grChart(st,wid){
- var W=Math.max(300,Math.min(960,wid||680)), H=W<520?250:270, L=W<520?36:44, R=W<520?16:24, T=24, B=44, pw=W-L-R, ph=H-T-B, n=st.length, many=n>9, fs=W<520&&many?11:12.5;
+ var W=Math.max(300,Math.min(1400,wid||680)), H=W<520?250:270, L=W<520?36:44, R=W<520?16:24, T=24, B=44, pw=W-L-R, ph=H-T-B, n=st.length, many=n>9, fs=W<520&&many?11:12.5;
  var vals=st.map(function(x){return x.rate;}), hi=100, lo=Math.max(0,Math.floor((Math.min.apply(null,vals)-6)/10)*10), step=(hi-lo)>50?20:10;
  function X(i){return n===1?L+pw/2:L+pw*i/(n-1);}
  function Y(v){return T+ph*(1-(v-lo)/(hi-lo));}
@@ -1514,7 +1514,7 @@ function trSumHtml(S){
  }).join('')+'</div>';
 }
 function trChart(S,wid){
- var W=Math.max(300,Math.min(960,wid||680)), H=W<520?250:280, L=W<520?34:44, R=W<520?16:24, T=24, B=40, pw=W-L-R, ph=H-T-B;
+ var W=Math.max(300,Math.min(1400,wid||680)), H=W<520?250:280, L=W<520?34:44, R=W<520?16:24, T=24, B=40, pw=W-L-R, ph=H-T-B;
  var n=Math.max.apply(null,S.map(function(x){return x.pts.length?x.pts[x.pts.length-1].i+1:0;})), all=[];
  S.forEach(function(x){x.pts.forEach(function(p){all.push(p.v);});});
  var lo=Math.max(0,Math.floor((Math.min.apply(null,all)-6)/10)*10), hi=100, step=(hi-lo)>50?20:10, many=n>9, g='', v;
@@ -1639,7 +1639,7 @@ function vokaStats(r){
  return o;
 }
 function vokaChart(){
- var st=vm.st, k=vm.cur, W=Math.max(300,Math.min(960,($('#vgw')&&$('#vgw').clientWidth)||680)), H=W<520?230:250, L=W<520?36:44, R=W<520?16:24, T=22, B=44, pw=W-L-R, ph=H-T-B, n=st.length;
+ var st=vm.st, k=vm.cur, W=Math.max(300,Math.min(1400,($('#vgw')&&$('#vgw').clientWidth)||680)), H=W<520?230:250, L=W<520?36:44, R=W<520?16:24, T=22, B=44, pw=W-L-R, ph=H-T-B, n=st.length;
  var vals=st.map(function(x){return x[k];}), nn=vals.filter(function(v){return v!=null;}), lo=0, hi=100, step=20;
  if(k==='score'){hi=Math.max(100,Math.ceil(Math.max.apply(null,nn)/10)*10); lo=Math.max(0,Math.floor((Math.min.apply(null,nn)-6)/10)*10); step=(hi-lo)>50?20:10;}
  else if(k==='days'){hi=Math.max(7,Math.max.apply(null,nn)); lo=0; step=hi>10?2:1;}
@@ -1796,6 +1796,65 @@ function levelBody(L,sf){
   });
  }
 }
+/* ===== 리포트 본문 폭 =====
+   리포트(HTML)는 저마다 본문 폭을 정해 두었습니다(VOKA 720px, TRAINING 780px, 말하기 결과 800px 등). 컴퓨터에서는 리포트 창이 그보다 넓어
+   양옆이 비므로, 리포트를 열 때 본문 틀을 찾아 창 폭에 맞춰 넓힙니다(최대 RW). 「새 창으로 열기」도 같습니다.
+   저장된 리포트는 바꾸지 않습니다. 화면(screen)에만 적용해 인쇄와 PDF(download.js, 원래 HTML을 씀)는 원래 폭 그대로입니다 */
+var RW=1280;
+function wideHtml(html){return html+'<script>('+widenReport.toString()+')('+RW+')<\/script>';}
+/* 이 함수는 글자 그대로 리포트 안에 들어가 실행되므로 바깥의 변수를 쓰지 않습니다.
+   - 본문 틀: 가운데 놓여 양옆이 빈 560px 이상의 칸 가운데, 같은 폭의 칸들이 리포트 높이의 절반 이상을 차지하는 것. 머리 막대처럼 폭이 비슷한 다른 칸도 함께 넓힙니다.
+     틀 안에 틀이 또 있으면 되풀이해 찾습니다. 본문 속 인용처럼 작은 칸은 절반이 되지 않아 그대로 둡니다. A4 쪽 모양이면 정해 둔 높이도 풉니다.
+   - 그림 · 그래프: 폭을 따라 커지는 것은 원래의 1.25배까지만 키웁니다. */
+function widenReport(max){
+ var d=document, st;
+ function px(v){v=parseFloat(v);return isFinite(v)?v:0;}
+ /* 폭을 다 쓰는 칸과 이미 넓힌 칸을 따라 내려가며, 가운데 놓여 양옆이 빈 칸을 모읍니다. lo~hi는 내용이 놓인 세로 범위입니다
+    (min-height:100vh인 바깥 칸의 빈 높이와 화면에 고정된 버튼은 세지 않습니다) */
+ function find(box,depth,out,fixed){
+  var bc=getComputedStyle(box), br=box.getBoundingClientRect(), L=br.left+px(bc.borderLeftWidth)+px(bc.paddingLeft), R=br.right-px(bc.borderRightWidth)-px(bc.paddingRight);
+  Array.prototype.forEach.call(box.children,function(c){
+   if(/^(script|style|link|template)$/i.test(c.tagName)) return;
+   var s=getComputedStyle(c), r=c.getBoundingClientRect(), a=r.left-L, b=R-r.right, f=fixed||s.position==='fixed'; if(s.display==='none'||!r.width||!r.height) return;
+   if(!/^(svg|img|canvas|video|iframe)$/i.test(c.tagName)){
+    if(a+b<=24||r.width>=max||c.hasAttribute('data-wide')){if(depth<6&&c.firstElementChild){find(c,depth+1,out,f);return;}}
+    else if(r.width>=560&&Math.abs(a-b)<=6) out.list.push({e:c,s:s,w:r.width,h:r.height});
+   }
+   if(!f){out.lo=Math.min(out.lo,r.top);out.hi=Math.max(out.hi,r.bottom);}
+  });
+  return out;
+ }
+ function pass(){
+  var o=find(d.documentElement,0,{list:[],lo:1e9,hi:-1e9}), C=o.list, top=0, W=0;
+  C.forEach(function(x){var h=C.reduce(function(p,y){return p+(Math.abs(y.w-x.w)<=2?y.h:0);},0); if(h>top){top=h;W=x.w;}});
+  if(!top||top<(o.hi-o.lo)/2) return false;
+  C.forEach(function(x){
+   if(x.w<W*.85) return;
+   var s=x.s, a4=px(s.minHeight)>=900, m=/px$/.test(s.maxWidth)&&px(s.maxWidth)<=x.w+1, line=px(s.borderLeftWidth), w=max-(s.boxSizing==='border-box'||!m?0:px(s.paddingLeft)+px(s.paddingRight)+2*line);
+   x.e.style.setProperty('--wide',s.boxShadow!=='none'||line?'min('+w+'px,100% - '+(max-w+40)+'px)':w+'px'); /* 종이처럼 그림자나 테두리가 있으면 양옆을 조금 남깁니다 */
+   x.e.setAttribute('data-wide',m?'':'w'); if(a4) x.e.setAttribute('data-wide-a4','');
+  });
+  return true;
+ }
+ function run(){
+  if(!d.body||d.documentElement.clientWidth<640) return;
+  var F=Array.prototype.map.call(d.querySelectorAll('svg,canvas,img,video'),function(e){var r=e.getBoundingClientRect();return [e,r.width,r.height];}), n=0;
+  while(n<4&&pass()) n++;
+  if(!n) return;
+  F.forEach(function(f){
+   var e=f[0], w=f[1], r=e.getBoundingClientRect(), v=e.viewBox&&e.viewBox.baseVal;
+   if(w){if(w<240||r.height<=f[2]*1.25||r.width<=w*1.25) return;}
+   else if(v&&v.width>=240&&!/px$/.test(getComputedStyle(e).maxWidth)) w=v.width; else return; /* 접힌 칸 안의 그래프는 아직 폭을 잴 수 없어 그림에 적힌 폭으로 봅니다 */
+   e.style.setProperty('--wide','min('+Math.round(w*1.25)+'px,100%)'); e.setAttribute('data-wide','g');
+  });
+  try{window.dispatchEvent(new Event('resize'));}catch(e){}
+ }
+ st=d.createElement('style'); st.media='screen and (min-width:640px)';
+ st.textContent='[data-wide]{max-width:var(--wide)!important}[data-wide=w]{width:100%!important;box-sizing:border-box!important}[data-wide-a4]{min-height:0!important}[data-wide=g]{margin-left:auto!important;margin-right:auto!important}:where([data-wide=g]:not([hidden])){display:block}';
+ (d.head||d.documentElement).appendChild(st);
+ run(); window.addEventListener('load',run);
+ var t; window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(run,150);});
+}
 function showReport(reps,i,fid,nid){
  var r=reps[i], f=$('#'+(fid||'rf')), nw=$('#'+(nid||'nw'));
  f.onload=function(){
@@ -1813,10 +1872,10 @@ function showReport(reps,i,fid,nid){
    window.scrollTo({top:y,behavior:'smooth'});
   });
  };
- f.srcdoc=r.html;
+ f.srcdoc=wideHtml(r.html);
  nw.style.display='';
  nw.onclick=function(){
-  var u=URL.createObjectURL(new Blob([r.html],{type:'text/html'})); objUrls.push(u); window.open(u,'_blank');
+  var u=URL.createObjectURL(new Blob([wideHtml(r.html)],{type:'text/html'})); objUrls.push(u); window.open(u,'_blank');
  };
  /* 「PDF로 받기」: 지금 보고 있는 리포트 하나를 PDF로 내려받습니다(download.js) */
  var pd=$('#'+(nid||'nw').replace('nw','pd')), DL=window.HADownload;
