@@ -63,14 +63,41 @@ def spots(de, pat):
     return out
 
 
+def felder(syn, ant, nu):
+    """비슷한 말 · 반대말 · 뉘앙스 → ' | …' (빈 칸은 쓰지 않습니다)"""
+    pr = lambda L: ' ; '.join('%s = %s' % (a, b) for a, b in L)
+    return (' | ' + pr(syn) if syn else '') + (' | ↔ ' + pr(ant) if ant else '') + (' | ! ' + nu if nu else '')
+
+
+def zeilen(w):
+    """설명 하나 → 글 줄. 딸린 낱말은 '+' 줄"""
+    x = list(w) + [[], [], '', []][len(w) - 3:]
+    return ['%s %s | %s' % (x[0], x[1], x[2]) + felder(x[3], x[4], x[5])] + ['+ %s | %s' % (y[0], y[1]) + felder(y[2], y[3], y[4]) for y in x[6]]
+
+
+def lesen(f):
+    """'|' 로 나눈 칸 → [비슷한 말, 반대말, 뉘앙스]. 읽지 못하면 None"""
+    out = [[], [], '']
+    for x in f:
+        k = 1 if x.startswith('↔ ') else 2 if x.startswith('! ') else 0
+        if out[k]: return None
+        if k == 2: out[2] = x[2:].strip(); continue
+        out[k] = [[y.strip() for y in z.partition(' = ')[::2]] for z in (x[2:] if k else x).split(' ; ')]
+        if any(not a or not b for a, b in out[k]): return None
+    return out
+
+
+def kurz(w):
+    """뒤쪽의 빈 칸을 뗍니다"""
+    while len(w) > 3 and not w[-1]: w.pop()
+    return w
+
+
 def dump(kap):
     old = (kap.read() or {'s': {}})['s']; out = []
     for s in kap.sents:
         x = old.get(str(s['n']), {}); out += ['#%d' % s['n'], 'D ' + s['de'], 'L ' + x.get('l', ''), 'K ' + x.get('k', s['ko'])]
-        for w in x.get('w', []):
-            line = '%s %s | %s' % (w[0], w[1], w[2])
-            if len(w) > 3 and w[3]: line += ' | ' + ' ; '.join('%s = %s' % (a, b) for a, b in w[3])
-            out.append(line)
+        for w in x.get('w', []): out += zeilen(w)
         out.append('')
     return '\n'.join(out)
 
@@ -86,12 +113,12 @@ def parse(kap, text):
             if cur not in by: err.append('본문에 없는 번호: #%d' % cur)
             continue
         t, _, body = line.partition(' ')
-        if cur is None or t not in ('L', 'K', 'g', 'n'): err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
+        if cur is None or t not in ('L', 'K', 'g', 'n', '+') or t == '+' and not S[cur]['w']: err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
         if t in 'LK': S[cur][t.lower()] = body.strip(); continue
-        f = [x.strip() for x in body.split(' | ')]; w = [t, f[0], f[1] if len(f) > 1 else '']
-        if len(f) > 2: w.append([[y.strip() for y in x.partition(' = ')[::2]] for x in f[2].split(' ; ')])
-        if len(f) > 3 or not w[2] or any(not y for x in (w[3] if len(w) > 3 else []) for y in x): err.append('#%d 형식: %s' % (cur, body[:60]))
-        S[cur]['w'].append(w)
+        f = [x.strip() for x in body.split(' | ')]; z = lesen(f[2:])
+        if len(f) < 2 or not f[1] or z is None: err.append('#%d 형식: %s' % (cur, body[:60])); continue
+        if t == '+': S[cur]['w'][-1][6].append([f[0], f[1]] + z)
+        else: S[cur]['w'].append([t, f[0], f[1]] + z + [[]])
     for n, de in by.items():
         x = S.get(n)
         if not x or not x['l'] or not x['k']: err.append('#%d 직역이나 번역이 없습니다.' % n); continue
@@ -102,6 +129,7 @@ def parse(kap, text):
             for a, b in r:
                 if any(a < d and c < b for c, d in used): err.append('#%d 다른 낱말과 겹침: %s' % (n, w[1]))
                 used.append((a, b))
+    for x in S.values(): x['w'] = [kurz(w) for w in x['w']]
     return {'v': 1, 's': {str(n): S[n] for n in sorted(S)}}, err
 
 
