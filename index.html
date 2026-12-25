@@ -498,10 +498,12 @@ function clearSess(){try{dropKeys();}catch(e){}}
 /* 선생님(관리자) 통과 로그인: 관리자 화면에서 SODA GRAMMATIK을 열 때 씁니다. 관리자 파일 대신 선생님용 확인 파일(data/{t.sid}.bin, 내용 없음)의 키를 남기므로
    이 브라우저에 남는 값으로는 관리자 파일과 학생 파일을 열 수 없습니다. 학생 로그인이 이미 있으면 그대로 둡니다(force면 바꿈).
    SODA-GRAMMATIK-KURS의 portal-gate.js가 쓰는 확인 표시(soda-portal:gate)도 함께 남겨, 확인 파일이 Pages에 반영되기 전에도 바로 열립니다 */
-function teacherSess(t,force){
+function teacherSess(t,force,zk){ /* zk: Zwischen den Zeilen 선생님용 자료의 열쇠(관리자 화면의 ZdZ 버튼이 넣음) */
  if(!t||!t.sid||!t.k) return false;
  var cur=readSess(); if(cur&&!cur.t&&!force) return true;
  var now=Date.now(), x={v:1,t:1,sid:t.sid,id:'teacher',name:'관리자',level:'',k:t.k,at:now,exp:now+STTL};
+ if(!zk&&cur&&cur.t&&cur.sid===t.sid) zk=cur.zk;
+ if(zk) x.zk=zk;
  if(cur&&cur.t&&cur.sid===t.sid&&cur.sp) x.sp=cur.sp; /* 선생님이 말하기 연습에서 직접 로그인해 둔 계정은 통과 로그인을 새로 남길 때도 유지합니다 */
  writeSess(x);
  try{localStorage.setItem('soda-portal:gate',x.sid+'|'+x.at+'|'+String(x.k).slice(0,12));}catch(e){}
@@ -1999,6 +2001,6 @@ else if(restore()) route(hashView()||'hub',true); else{if(location.hash) setUrl(
  mount(); new MutationObserver(mount).observe(document.getElementById('app'),{childList:true});
 })();
 </script>
-<script src="admin.js?v=18"></script>
+<script src="admin.js?v=19"></script>
 </body>
 </html>
