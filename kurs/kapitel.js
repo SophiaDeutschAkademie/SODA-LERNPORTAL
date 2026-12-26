@@ -178,8 +178,7 @@
   });
   var byN = {}; D.sentences.forEach(function (s) { byN[s.n] = s; });
   /* 선생님용(2026-12-25): 위 창(shell.js)이 선생님용으로 열 때만 넣는 자료(#sda-lehrer, 저장소의 'NN lehrer.bin').
-     s[문장 번호] = {d 독일어 문장, l 독일어 어순 그대로의 직역, k 부문장을 앞으로 빼지 않은 번역, w [[종류, 낱말, 설명, [[비슷한 말, 차이], …], [[반대말, 뜻], …], 뉘앙스, 딸린 낱말], …]}. 종류 g 문법 · n 낱말(뒤의 칸은 어느 쪽에도 붙일 수 있고, 비면 뺀다).
-     딸린 낱말은 여러 낱말로 된 표현 속의 낱말 하나하나이다: [[낱말, 뜻, 비슷한 말, 반대말, 뉘앙스], …].
+     s[문장 번호] = {d 독일어 문장, l 독일어 어순 그대로의 직역, k 부문장을 앞으로 빼지 않은 번역, w [[종류, 낱말, 설명, 동의어, 반의어, 뉘앙스 차이, 딸린 핵심 낱말, …], …]}. 종류 g 문법 · n 낱말(뒤쪽의 빈 칸은 뺀다). 칸의 뜻은 README 「선생님용 Explikation」과 아래 ltTip 에 있다.
      자료가 있으면 원문 읽기 · 문장별 해설 대신 문장마다 독일어 · 직역 · 번역 세 줄을 보인다(아래 「선생님용 본문」). 학생용에는 이 자료가 오지 않는다 */
   var LT = null;
   try { var lt0 = document.getElementById('sda-lehrer'); LT = lt0 ? JSON.parse(lt0.textContent) : null; if (LT && !LT.s) LT = null; } catch (e) { LT = null; }
@@ -363,7 +362,7 @@
   }
 
   /* ---------- 선생님용 본문 ----------
-     문장마다 독일어 · 직역 · 번역 세 줄. 설명이 있는 낱말에는 밑줄이 있고(문법 g 실선, 낱말 n 점선) 마우스를 올리면 학생에게 전할 설명 · 비슷한 말 · 반대말 · 뉘앙스가 나온다.
+     문장마다 독일어 · 직역 · 번역 세 줄. 설명이 있는 낱말에는 밑줄이 있고(문법 g 실선, 낱말 n 점선) 마우스를 올리면 학생에게 전할 설명이, 핵심 낱말에는 동의어와 뉘앙스 차이가 나온다.
      직역은 낱말 묶음을 ' / ' 로 나누고, 옮길 뜻이 따로 없는 자리는 [완료] · [an] 처럼 대괄호로 적는다. */
   var LET = /[A-Za-zÀ-ÖØ-öø-ÿ0-9]/;
   /* 낱말 자리 찾기: 떨어져 있는 말은 'rufe … an' 처럼 ' … ' 로 잇고, 같은 말이 여러 번 나오면 'die#2' 처럼 몇 번째인지 적는다. 못 찾으면 null */
@@ -382,7 +381,7 @@
     });
     return ok ? out : null;
   }
-  /* 핵심 낱말: 비슷한 말 · 반대말 · 뉘앙스가 있는 설명 */
+  /* 핵심 낱말: 동의어와 뉘앙스 차이가 있는 설명 */
   function ltKern(w) { return !!((w[3] && w[3].length) || (w[4] && w[4].length) || w[5] || (w[6] && w[6].length)); }
   function ltDe(s, x) {
     var cuts = [], out = '', last = 0;
@@ -441,7 +440,7 @@
     return h + '</header>';
   }
   function lehrer() {
-    var h = '<section class="sec lt" id="sec-lt" aria-labelledby="h-lt"><div class="sec-h"><span class="no" aria-hidden="true">1</span><div><h2 id="h-lt">본문 해설</h2><p>밑줄이 있는 말에 마우스를 올리면 설명이 나옵니다. 색을 칠한 핵심 낱말에는 비슷한 말 · 반대말 · 뉘앙스가 예문과 함께 나옵니다. 누르면 그대로 남아 있습니다.</p></div></div>';
+    var h = '<section class="sec lt" id="sec-lt" aria-labelledby="h-lt"><div class="sec-h"><span class="no" aria-hidden="true">1</span><div><h2 id="h-lt">본문 해설</h2><p>밑줄이 있는 말에 마우스를 올리면 설명이 나옵니다. 색을 칠한 핵심 낱말에는 동의어와 뉘앙스 차이가 나옵니다. 누르면 그대로 남아 있습니다.</p></div></div>';
     if (AUDIO) h += player();
     h += '<div class="lt-bar"><p class="lt-key"><span class="lt-w n k">핵심 낱말</span><span class="lt-w g">문법</span><span class="lt-w n">낱말</span></p>' +
       '<div class="lt-tg" role="group" aria-label="줄 가리기"><button class="chip" data-action="lt-l" aria-pressed="false">직역 가리기</button><button class="chip" data-action="lt-k" aria-pressed="false">번역 가리기</button></div>' +
@@ -453,29 +452,31 @@
       return '<p class="para" lang="de">' + ns.map(function (n) { return '<span class="rs"><a>' + n + '</a>' + esc(byN[n].de) + '</span>'; }).join(' ') + '</p>';
     }).join('') + '</div></section>';
   }
-  /* 설명 상자의 내용. 설명 하나 = [종류, 낱말, 설명, 비슷한 말, 반대말, 뉘앙스, 딸린 핵심 낱말, 뉘앙스 예문, 기본형, 낱말 예문] (README 「선생님용 Explikation」) */
+  /* 설명 상자의 내용. 설명 하나 = [종류, 낱말, 설명, 동의어, 반의어, 뉘앙스 차이, 딸린 핵심 낱말, 틀리기 쉬운 문장, 기본형, 낱말 예문, 품사] (README 「선생님용 Explikation」) */
   function ltEx(L) { /* 예문 [독일어, 한국어] · [틀린 문장, 맞는 문장, 1] */
     return (L || []).map(function (y) {
       return y[2] ? '<p class="lt-ex no"><span lang="de"><i class="sr">틀린 문장 </i>' + esc(y[0]) + '</span><span lang="de"><i class="sr">맞는 문장 </i>' + esc(y[1]) + '</span></p>'
-        : '<p class="lt-ex"><span lang="de">' + esc(y[0]) + '</span><span>' + esc(y[1]) + '</span></p>';
+        : '<p class="lt-ex"><span lang="de">' + esc(y[0]) + '</span> <span>' + esc(y[1]) + '</span></p>';
     }).join('');
   }
   function ltTip(x) {
     function tx(s) { return fmt(s).replace(/<\/span>(?=[가-힣])/g, '</span>\u2060'); } /* 독일어 낱말과 조사 사이에서 줄이 나뉘지 않게 */
-    function list(h, c, L) {
-      return L && L.length ? '<div class="lt-syn ' + c + '"><h4>' + h + '</h4>' + L.map(function (y) { return '<div class="lt-it"><p><b lang="de">' + esc(y[0]) + '</b> ' + tx(y[1]) + '</p>' + ltEx(y[2]) + '</div>'; }).join('') + '</div>' : '';
+    function head(w, base, kind, wa) {
+      return '<p class="lt-ph"><b lang="de">' + esc(w) + '</b>' + (base ? '<i lang="de">' + esc(base) + '</i>' : '') + (wa ? '<em>' + esc(wa) + '</em>' : '') + '<span class="' + kind + '</span></p>';
     }
     function part(syn, ant, nu, ex) {
-      var a = list('비슷한 말', 'sy', syn) + list('반대말', 'an', ant), b = nu ? '<div class="lt-syn nu"><h4>뉘앙스</h4><p>' + tx(nu) + '</p>' + ltEx(ex) + '</div>' : '';
+      var a = syn && syn.length ? '<div class="lt-syn"><h4>동의어</h4>' + syn.map(function (y) { return '<div class="lt-it"><p><b lang="de">' + esc(y[0]) + '</b> ' + tx(y[1]) + '</p>' + ltEx(y[2]) + '</div>'; }).join('') + '</div>' : '';
+      var b = (nu ? '<div class="lt-nu"><h4>뉘앙스 차이</h4><p>' + tx(nu) + '</p>' + ltEx(ex) + '</div>' : '') +
+        (ant && ant.length ? '<p class="lt-ant"><span>반의어</span>' + ant.map(function (y) { return '<b lang="de">' + esc(y[0]) + '</b> ' + esc(y[1]); }).join(', ') + '</p>' : '');
       return a || b ? '<div class="lt-cols">' + (a ? '<div class="lt-c">' + a + '</div>' : '') + (b ? '<div class="lt-c">' + b + '</div>' : '') + '</div>' : '';
     }
     var c = part(x[3], x[4], x[5], x[7]), n = x[0] === 'n';
-    return '<p class="lt-ph"><b lang="de">' + esc(x[1].replace(/#\d+/g, '')) + '</b>' + (x[8] ? '<i lang="de">' + esc(x[8]) + '</i>' : '') + '<span class="' + (n && c ? 'k">핵심 낱말' : n ? 'n">낱말' : 'g">문법') + '</span></p>' +
+    return head(x[1].replace(/#\d+/g, ''), x[8], n && c ? 'k">핵심 낱말' : n ? 'n">낱말' : 'g">문법', x[10]) +
       (x[2] ? '<p>' + tx(x[2]) + '</p>' : '') + ltEx(x[9]) + c + (x[6] || []).map(function (y) {
-        return '<div class="lt-sub"><p class="lt-ph"><b lang="de">' + esc(y[0]) + '</b><span class="k">핵심 낱말</span></p><p>' + tx(y[1]) + '</p>' + ltEx(y[6]) + part(y[2], y[3], y[4], y[5]) + '</div>';
+        return '<div class="lt-sub">' + head(y[0], '', 'k">핵심 낱말', y[7]) + '<p>' + tx(y[1]) + '</p>' + ltEx(y[6]) + part(y[2], y[3], y[4], y[5]) + '</div>';
       }).join('');
   }
-  /* 설명 상자: 낱말 위에(자리가 없으면 아래에) 뜬다. 떨어져 있는 말은 함께 표시한다. 핵심 낱말은 두 단으로 놓고, 넘치면 글씨를 줄인다. 그래도 넘치면 마우스를 올렸을 때는 화면 안으로 옮기고(낱말을 가릴 수 있다), 눌렀을 때는 넘친 만큼 화면을 내린다 */
+  /* 설명 상자: 낱말 위에(자리가 없으면 아래에) 뜬다. 떨어져 있는 말은 함께 표시한다. 위아래로 넘치면 두 단으로 놓고, 그래도 넘치면 글씨를 줄인다. 그래도 넘치면 마우스를 올렸을 때는 화면 안으로 옮기고(낱말을 가릴 수 있다), 눌렀을 때는 넘친 만큼 화면을 내린다 */
   function lehrerTips() {
     var pop = document.createElement('div'), at = null, pin = false, timer = 0;
     pop.className = 'lt-pop'; pop.id = 'lt-pop'; pop.setAttribute('role', 'tooltip'); pop.hidden = true;
@@ -492,8 +493,9 @@
       var nav = document.querySelector('.topnav'), top = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0, H = window.innerHeight;
       var up, y, over = 0, wide = V.clientWidth >= 820;
       pop.classList.remove('two', 'tight', 'over');
-      if (wide && pop.querySelector('.lt-c+.lt-c')) pop.classList.add('two');
-      if (wide && pop.offsetHeight > Math.max(r.top - 12 - top, H - r.bottom - 14)) pop.classList.add('tight');
+      var room = Math.max(r.top - 12 - top, H - r.bottom - 14);
+      if (wide && pop.offsetHeight > room && pop.querySelector('.lt-c+.lt-c')) pop.classList.add('two');
+      if (wide && pop.offsetHeight > room) pop.classList.add('tight');
       var pw = pop.offsetWidth, ph = pop.offsetHeight, cx = r.left + r.width / 2, x = Math.max(12, Math.min(cx - pw / 2, V.clientWidth - pw - 12));
       up = r.top - ph - 12 >= top; y = up ? r.top - ph - 11 : r.bottom + 11;
       if (!up && y + ph > H - 6) {

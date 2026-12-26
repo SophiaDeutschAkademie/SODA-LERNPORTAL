@@ -63,14 +63,17 @@ def spots(de, pat):
     return out
 
 
-# 설명 하나 = [종류, 낱말, 설명, 비슷한 말, 반대말, 뉘앙스, 딸린 핵심 낱말, 뉘앙스 예문, 기본형, 낱말 예문]
-# 비슷한 말 · 반대말 = [[말, 설명, 예문들], …], 딸린 핵심 낱말 = [[낱말, 뜻, 비슷한 말, 반대말, 뉘앙스, 뉘앙스 예문, 낱말 예문], …], 예문 = [독일어, 한국어] 또는 [틀린 문장, 맞는 문장, 1]
-def voll(w): return list(w) + [[], [], '', [], [], '', []][len(w) - 3:]
+# 설명 하나 = [종류, 낱말, 설명, 동의어, 반의어, 뉘앙스 차이, 딸린 핵심 낱말, 틀리기 쉬운 문장, 기본형, 낱말 예문, 품사]
+# 동의어 = [[말, 뜻, 예문들], …], 반의어 = [[말, 뜻], …], 딸린 핵심 낱말 = [[낱말, 뜻, 동의어, 반의어, 뉘앙스 차이, 틀리기 쉬운 문장, 낱말 예문, 품사], …], 예문 = [독일어, 한국어], 틀리기 쉬운 문장 = [틀린 문장, 맞는 문장, 1]
+WA = ('동사', '명사', '형용사', '부사', '접속사', '전치사', '대명사')
+
+
+def voll(w): return list(w) + [[], [], '', [], [], '', [], ''][len(w) - 3:]
 
 
 def teile(w):
-    """설명과 딸린 핵심 낱말 → [(낱말, 비슷한 말, 반대말, 뉘앙스, 뉘앙스 예문)]"""
-    return [(w[1], w[3], w[4], w[5], w[7])] + [(y[0], y[2], y[3], y[4], y[5]) for y in w[6]]
+    """설명과 딸린 핵심 낱말 → [(낱말, 동의어, 반의어, 뉘앙스 차이, 틀리기 쉬운 문장, 품사)]"""
+    return [(w[1], w[3], w[4], w[5], w[7], w[10])] + [(y[0], y[2], y[3], y[4], y[5], y[7]) for y in w[6]]
 
 
 def bsp(L):
@@ -80,9 +83,9 @@ def bsp(L):
 
 def zeilen(w):
     """설명 하나 → 글 줄"""
-    x = voll(w); out = ['%s %s | %s' % (x[0], x[1], x[2])] + (['= ' + x[8]] if x[8] else []) + bsp(x[9])
-    for i, (_, syn, ant, nu, ex) in enumerate(teile(x)):
-        if i: out += ['+ %s | %s' % (x[6][i - 1][0], x[6][i - 1][1])] + bsp(x[6][i - 1][6])
+    x = voll(w); out = ['%s %s | %s' % (x[0], x[1], x[2])] + (['= ' + x[8]] if x[8] else []) + ([': ' + x[10]] if x[10] else []) + bsp(x[9])
+    for i, (_, syn, ant, nu, ex, wa) in enumerate(teile(x)):
+        if i: out += ['+ %s | %s' % (x[6][i - 1][0], x[6][i - 1][1])] + ([': ' + wa] if wa else []) + bsp(x[6][i - 1][6])
         for z, L in (('~', syn), ('↔', ant)):
             for y in L: out += ['%s %s | %s' % (z, y[0], y[1])] + bsp(y[2] if len(y) > 2 else [])
         out += (['! ' + nu] if nu else []) + bsp(ex)
@@ -90,38 +93,43 @@ def zeilen(w):
 
 
 class Leser:
-    """설명의 글 줄을 차례로 읽습니다. '>' 와 'x' 는 바로 앞 줄(낱말, 비슷한 말, 반대말, 뉘앙스)의 예문입니다"""
+    """설명의 글 줄을 차례로 읽습니다. '>' 는 바로 앞 줄(낱말, 동의어)의 예문, 'x' 는 뉘앙스 차이 아래의 틀리기 쉬운 문장입니다"""
     def __init__(self, W): self.W, self.w, self.t, self.ex = W, None, None, None
 
     def zeile(self, z, body):
         """읽지 못하면 까닭을 돌려줍니다"""
         f = [x.strip() for x in body.split(' | ')]
         if z in 'gn+~↔' and (len(f) != 2 or not all(f)):
-            return '비슷한 말 · 반대말 · 뉘앙스는 핵심 낱말에만, 따로 줄로 적습니다' if len(f) > 2 else '낱말 | 설명 꼴이 아닙니다'
-        if z in 'gn': self.w = [z, f[0], f[1], [], [], '', [], [], '', []]; self.W.append(self.w); self.t = (self.w, 3, 7); self.ex = self.w[9]; return
+            return '동의어 · 반의어 · 뉘앙스 차이는 핵심 낱말에만, 따로 줄로 적습니다' if len(f) > 2 else '낱말 | 설명 꼴이 아닙니다'
+        if z in 'gn': self.w = [z, f[0], f[1], [], [], '', [], [], '', [], '']; self.W.append(self.w); self.t = (self.w, 3, 7, 10); self.ex = self.w[9]; return
         if self.w is None: return '앞에 g · n 줄이 없습니다'
         if z == '=': self.w[8] = body.strip(); return
-        if z == '+': y = [f[0], f[1], [], [], '', [], []]; self.w[6].append(y); self.t = (y, 2, 5); self.ex = y[6]; return
-        o, i, k = self.t
-        if z in '~↔': y = [f[0], f[1], []]; o[i + (z == '↔')].append(y); self.ex = y[2]; return
+        if z == '+': y = [f[0], f[1], [], [], '', [], [], '']; self.w[6].append(y); self.t = (y, 2, 5, 7); self.ex = y[6]; return
+        o, i, k, q = self.t
+        if z == ':': o[q] = body.strip(); return
+        if z == '~': y = [f[0], f[1], []]; o[i].append(y); self.ex = y[2]; return
+        if z == '↔': o[i + 1].append([f[0], f[1]]); self.ex = None; return
         if z == '!': o[i + 2] = body.strip(); self.ex = o[k]; return
         a, b = body.split(' -> ', 1) if z == 'x' and ' -> ' in body else (body.rpartition(' = ')[::2] if z == '>' else ('', ''))
         if not a.strip() or not b.strip(): return '예문은 「> 독일어 = 한국어」, 「x 틀린 문장 -> 맞는 문장」으로 적습니다'
+        if self.ex is None: return '반의어에는 예문을 적지 않습니다'
         self.ex.append([a.strip(), b.strip()] + ([1] if z == 'x' else []))
 
 
 def regeln(S):
     """핵심 낱말의 규칙(kurs/README.md 「선생님용 Explikation」)에 맞는지"""
-    err, zahl = [], 0
+    err, zahl, arten = [], 0, set()
     for n, x in S.items():
         for w in x['w']:
-            for wort, syn, ant, nu, ex in teile(voll(w)):
+            for wort, syn, ant, nu, ex, wa in teile(voll(w)):
                 if not (syn or ant or nu): continue
-                zahl += 1
-                if len(syn) > 3 or len(ant) > 2: err.append('#%s %s: 비슷한 말은 세 개, 반대말은 두 개까지입니다.' % (n, wort))
-                if any(len(y) < 3 or not y[2] for y in syn): err.append('#%s %s: 비슷한 말마다 예문을 적습니다.' % (n, wort))
-                if len(nu) < 60: err.append('#%s %s: 뉘앙스가 너무 짧습니다. 고르는 기준과 자주 틀리는 점을 두 문장 이상으로 적습니다.' % (n, wort))
-    if zahl > 12: err.append('핵심 낱말이 %d개입니다. 그 레벨에서 정말 중요한 낱말만 12개까지 고릅니다.' % zahl)
+                zahl += 1; arten.add(wa)
+                if wa not in WA: err.append('#%s %s: 품사 줄(: %s)이 필요합니다.' % (n, wort, ' · '.join(WA)))
+                if not 1 <= len(syn) <= 3 or len(ant) > 2: err.append('#%s %s: 동의어는 한 개에서 세 개, 반의어는 두 개까지입니다.' % (n, wort))
+                if any(len(y) < 3 or not y[2] for y in syn): err.append('#%s %s: 동의어마다 예문을 적습니다.' % (n, wort))
+                if not 25 <= len(nu) <= 150: err.append('#%s %s: 뉘앙스 차이는 한두 문장(25~150자)으로 짧고 분명하게 적습니다. 지금 %d자입니다.' % (n, wort, len(nu)))
+    if not 12 <= zahl <= 17: err.append('핵심 낱말이 %d개입니다. 15개쯤 고릅니다(12~17개).' % zahl)
+    if len(arten) < 4: err.append('핵심 낱말의 품사를 네 가지 넘게 섞습니다. 지금은 %s뿐입니다.' % ' · '.join(sorted(arten)))
     return err
 
 
@@ -151,7 +159,7 @@ def parse(kap, text):
             if cur not in by: err.append('본문에 없는 번호: #%d' % cur)
             continue
         t, _, body = line.partition(' ')
-        if cur is None or t not in ('L', 'K', 'g', 'n', '=', '+', '~', '↔', '!', '>', 'x'): err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
+        if cur is None or t not in ('L', 'K', 'g', 'n', '=', ':', '+', '~', '↔', '!', '>', 'x'): err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
         if t in ('L', 'K'): S[cur][t.lower()] = body.strip(); continue
         z = lese.zeile(t, body)
         if z: err.append('#%d %s: %s' % (cur, z, line[:60]))
