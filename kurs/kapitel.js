@@ -382,13 +382,15 @@
     });
     return ok ? out : null;
   }
+  /* 핵심 낱말: 비슷한 말 · 반대말 · 뉘앙스가 있는 설명 */
+  function ltKern(w) { return !!((w[3] && w[3].length) || (w[4] && w[4].length) || w[5] || (w[6] && w[6].length)); }
   function ltDe(s, x) {
     var cuts = [], out = '', last = 0;
-    ((x && x.w) || []).forEach(function (w, i) { (spots(s.de, w[1]) || []).forEach(function (r) { cuts.push([r[0], r[1], i, w[0]]); }); });
+    ((x && x.w) || []).forEach(function (w, i) { (spots(s.de, w[1]) || []).forEach(function (r) { cuts.push([r[0], r[1], i, (w[0] === 'n' ? 'n' : 'g') + (ltKern(w) ? ' k' : '')]); }); });
     cuts.sort(function (a, b) { return a[0] - b[0] || b[1] - a[1]; });
     cuts.forEach(function (c) {
       if (c[0] < last) return;
-      out += esc(s.de.slice(last, c[0])) + '<span class="lt-w ' + (c[3] === 'n' ? 'n' : 'g') + '" tabindex="0" data-w="' + c[2] + '">' + esc(s.de.slice(c[0], c[1])) + '</span>';
+      out += esc(s.de.slice(last, c[0])) + '<span class="lt-w ' + c[3] + '" tabindex="0" data-w="' + c[2] + '">' + esc(s.de.slice(c[0], c[1])) + '</span>';
       last = c[1];
     });
     return out + esc(s.de.slice(last));
@@ -439,9 +441,9 @@
     return h + '</header>';
   }
   function lehrer() {
-    var h = '<section class="sec lt" id="sec-lt" aria-labelledby="h-lt"><div class="sec-h"><span class="no" aria-hidden="true">1</span><div><h2 id="h-lt">본문 해설</h2><p>밑줄이 있는 말에 마우스를 올리면 설명 · 비슷한 말 · 반대말 · 뉘앙스가 나옵니다. 누르면 그대로 남아 있습니다.</p></div></div>';
+    var h = '<section class="sec lt" id="sec-lt" aria-labelledby="h-lt"><div class="sec-h"><span class="no" aria-hidden="true">1</span><div><h2 id="h-lt">본문 해설</h2><p>밑줄이 있는 말에 마우스를 올리면 설명이 나옵니다. 색을 칠한 핵심 낱말에는 비슷한 말 · 반대말 · 뉘앙스가 예문과 함께 나옵니다. 누르면 그대로 남아 있습니다.</p></div></div>';
     if (AUDIO) h += player();
-    h += '<div class="lt-bar"><p class="lt-key"><span class="lt-w g">문법</span><span class="lt-w n">낱말 · 뉘앙스</span></p>' +
+    h += '<div class="lt-bar"><p class="lt-key"><span class="lt-w n k">핵심 낱말</span><span class="lt-w g">문법</span><span class="lt-w n">낱말</span></p>' +
       '<div class="lt-tg" role="group" aria-label="줄 가리기"><button class="chip" data-action="lt-l" aria-pressed="false">직역 가리기</button><button class="chip" data-action="lt-k" aria-pressed="false">번역 가리기</button></div>' +
       '<p class="lt-hint" hidden>가린 줄을 누르면 그 줄만 보입니다.</p></div>';
     h += D.paragraphs.map(function (ns) { return '<div class="lt-p">' + ns.map(function (n) { return ltRow(byN[n]); }).join('') + '</div>'; }).join('');
@@ -451,18 +453,29 @@
       return '<p class="para" lang="de">' + ns.map(function (n) { return '<span class="rs"><a>' + n + '</a>' + esc(byN[n].de) + '</span>'; }).join(' ') + '</p>';
     }).join('') + '</div></section>';
   }
-  /* 설명 상자의 내용: 설명, 비슷한 말, 반대말, 뉘앙스, 여러 낱말로 된 표현이면 그 속의 낱말마다 같은 칸 */
-  function ltTip(x) {
-    function list(h, c, L) {
-      return L && L.length ? '<div class="lt-syn ' + c + '"><h4>' + h + '</h4><dl>' + L.map(function (y) { return '<dt lang="de">' + esc(y[0]) + '</dt><dd>' + fmt(y[1]) + '</dd>'; }).join('') + '</dl></div>' : '';
-    }
-    function part(syn, ant, nu) { return list('비슷한 말', 'sy', syn) + list('반대말', 'an', ant) + (nu ? '<div class="lt-syn nu"><h4>뉘앙스</h4><p>' + fmt(nu) + '</p></div>' : ''); }
-    var h = part(x[3], x[4], x[5]) + (x[6] || []).map(function (y) {
-      return '<div class="lt-sub"><p class="lt-sh"><b lang="de">' + esc(y[0]) + '</b> ' + fmt(y[1]) + '</p>' + part(y[2], y[3], y[4]) + '</div>';
+  /* 설명 상자의 내용. 설명 하나 = [종류, 낱말, 설명, 비슷한 말, 반대말, 뉘앙스, 딸린 핵심 낱말, 뉘앙스 예문, 기본형, 낱말 예문] (README 「선생님용 Explikation」) */
+  function ltEx(L) { /* 예문 [독일어, 한국어] · [틀린 문장, 맞는 문장, 1] */
+    return (L || []).map(function (y) {
+      return y[2] ? '<p class="lt-ex no"><span lang="de"><i class="sr">틀린 문장 </i>' + esc(y[0]) + '</span><span lang="de"><i class="sr">맞는 문장 </i>' + esc(y[1]) + '</span></p>'
+        : '<p class="lt-ex"><span lang="de">' + esc(y[0]) + '</span><span>' + esc(y[1]) + '</span></p>';
     }).join('');
-    return '<p class="lt-ph"><b lang="de">' + esc(x[1].replace(/#\d+/g, '')) + '</b><span class="' + (x[0] === 'n' ? 'n">낱말' : 'g">문법') + '</span></p>' + (x[2] ? '<p>' + fmt(x[2]) + '</p>' : '') + (h ? '<div class="lt-cols">' + h + '</div>' : '');
   }
-  /* 설명 상자: 낱말 위에(자리가 없으면 아래에) 뜬다. 떨어져 있는 말은 함께 표시한다. 내용이 길면 두 단으로, 그래도 넘치면 글씨를 줄인다 */
+  function ltTip(x) {
+    function tx(s) { return fmt(s).replace(/<\/span>(?=[가-힣])/g, '</span>\u2060'); } /* 독일어 낱말과 조사 사이에서 줄이 나뉘지 않게 */
+    function list(h, c, L) {
+      return L && L.length ? '<div class="lt-syn ' + c + '"><h4>' + h + '</h4>' + L.map(function (y) { return '<div class="lt-it"><p><b lang="de">' + esc(y[0]) + '</b> ' + tx(y[1]) + '</p>' + ltEx(y[2]) + '</div>'; }).join('') + '</div>' : '';
+    }
+    function part(syn, ant, nu, ex) {
+      var a = list('비슷한 말', 'sy', syn) + list('반대말', 'an', ant), b = nu ? '<div class="lt-syn nu"><h4>뉘앙스</h4><p>' + tx(nu) + '</p>' + ltEx(ex) + '</div>' : '';
+      return a || b ? '<div class="lt-cols">' + (a ? '<div class="lt-c">' + a + '</div>' : '') + (b ? '<div class="lt-c">' + b + '</div>' : '') + '</div>' : '';
+    }
+    var c = part(x[3], x[4], x[5], x[7]), n = x[0] === 'n';
+    return '<p class="lt-ph"><b lang="de">' + esc(x[1].replace(/#\d+/g, '')) + '</b>' + (x[8] ? '<i lang="de">' + esc(x[8]) + '</i>' : '') + '<span class="' + (n && c ? 'k">핵심 낱말' : n ? 'n">낱말' : 'g">문법') + '</span></p>' +
+      (x[2] ? '<p>' + tx(x[2]) + '</p>' : '') + ltEx(x[9]) + c + (x[6] || []).map(function (y) {
+        return '<div class="lt-sub"><p class="lt-ph"><b lang="de">' + esc(y[0]) + '</b><span class="k">핵심 낱말</span></p><p>' + tx(y[1]) + '</p>' + ltEx(y[6]) + part(y[2], y[3], y[4], y[5]) + '</div>';
+      }).join('');
+  }
+  /* 설명 상자: 낱말 위에(자리가 없으면 아래에) 뜬다. 떨어져 있는 말은 함께 표시한다. 핵심 낱말은 두 단으로 놓고, 넘치면 글씨를 줄인다. 그래도 넘치면 마우스를 올렸을 때는 화면 안으로 옮기고(낱말을 가릴 수 있다), 눌렀을 때는 넘친 만큼 화면을 내린다 */
   function lehrerTips() {
     var pop = document.createElement('div'), at = null, pin = false, timer = 0;
     pop.className = 'lt-pop'; pop.id = 'lt-pop'; pop.setAttribute('role', 'tooltip'); pop.hidden = true;
@@ -471,27 +484,29 @@
     function hide() {
       clearTimeout(timer);
       if (at) mates(at).forEach(function (x) { x.classList.remove('on'); x.removeAttribute('aria-describedby'); });
-      at = null; pin = false; pop.hidden = true;
+      at = null; pin = false; pop.hidden = true; pop.classList.remove('pin');
     }
-    function place(w, px) {
+    function place(w, px, down) {
       var rs = w.getClientRects(), r = rs[0], b = V.getBoundingClientRect(), i;
       if (px != null) for (i = 0; i < rs.length; i++) if (px.x >= rs[i].left - 2 && px.x <= rs[i].right + 2 && px.y >= rs[i].top - 4 && px.y <= rs[i].bottom + 4) r = rs[i];
       var nav = document.querySelector('.topnav'), top = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0, H = window.innerHeight;
-      var room = Math.max(r.top - 12 - top, H - r.bottom - 14);
-      pop.classList.remove('two', 'three', 'keep', 'tight');
-      if (V.clientWidth >= 820 && pop.offsetHeight > 250 && pop.querySelectorAll('.lt-syn').length > 1) pop.classList.add('two', 'keep');
-      if (V.clientWidth >= 820 && pop.offsetHeight > room) pop.classList.remove('keep');
-      if (V.clientWidth >= 820 && pop.offsetHeight > room) pop.classList.add('tight');
-      if (V.clientWidth >= 1200 && pop.offsetHeight > room) pop.classList.add('three');
+      var up, y, over = 0, wide = V.clientWidth >= 820;
+      pop.classList.remove('two', 'tight', 'over');
+      if (wide && pop.querySelector('.lt-c+.lt-c')) pop.classList.add('two');
+      if (wide && pop.offsetHeight > Math.max(r.top - 12 - top, H - r.bottom - 14)) pop.classList.add('tight');
       var pw = pop.offsetWidth, ph = pop.offsetHeight, cx = r.left + r.width / 2, x = Math.max(12, Math.min(cx - pw / 2, V.clientWidth - pw - 12));
-      var up = r.top - ph - 12 >= top;
+      up = r.top - ph - 12 >= top; y = up ? r.top - ph - 11 : r.bottom + 11;
+      if (!up && y + ph > H - 6) {
+        if (down) over = Math.max(0, Math.min(y + ph - H + 10, r.top - top - 12)); /* 낱말은 화면에 남게 */
+        else { y = Math.max(top + 8, H - ph - 8); pop.classList.add('over'); }
+      }
       pop.classList.toggle('below', !up);
       pop.style.left = (x - b.left) + 'px';
-      pop.style.top = (up ? r.top - ph - 11 : r.bottom + 11) - b.top + 'px';
+      pop.style.top = y - b.top + 'px';
       pop.style.setProperty('--ax', Math.max(14, Math.min(cx - x, pw - 14)) + 'px');
-      return up ? 0 : Math.max(0, Math.min(r.bottom + 11 + ph - H + 10, r.top - top - 12)); /* 아래로 넘친 만큼(낱말은 화면에 남게) */
+      return over;
     }
-    function open(w, px) {
+    function open(w, px, down) {
       clearTimeout(timer);
       if (at !== w) {
         hide();
@@ -500,10 +515,10 @@
         pop.hidden = false; at = w;
         mates(w).forEach(function (y) { y.classList.add('on'); y.setAttribute('aria-describedby', 'lt-pop'); });
       }
-      return place(w, px);
+      return place(w, px, down);
     }
     function hold(w, px) { /* 눌러서 연 설명: 다른 곳을 누를 때까지 남고, 아래로 넘치면 그만큼 화면을 내린다 */
-      var over = open(w, px); pin = true;
+      var over = open(w, px, true); pin = true; pop.classList.add('pin');
       if (over > 0) window.scrollBy({ top: over, behavior: reduce ? 'auto' : 'smooth' });
     }
     V.addEventListener('mouseover', function (e) {
@@ -528,7 +543,7 @@
       if (e.key === 'Escape') hide();
       else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.lt-de .lt-w')) { e.preventDefault(); if (pin) hide(); else hold(e.target); }
     });
-    window.addEventListener('resize', function () { if (at) place(at); }); /* 위쪽 메뉴가 숨거나 나타나도 창 크기가 바뀐다 */
+    window.addEventListener('resize', function () { if (at) place(at, null, pin); }); /* 위쪽 메뉴가 숨거나 나타나도 창 크기가 바뀐다 */
     document.addEventListener('soda:view', hide);
   }
   /* 직역 · 번역 가리기: 이 탭에서 챕터를 옮겨도 그대로 둔다 */

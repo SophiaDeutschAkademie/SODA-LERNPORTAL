@@ -63,28 +63,66 @@ def spots(de, pat):
     return out
 
 
-def felder(syn, ant, nu):
-    """비슷한 말 · 반대말 · 뉘앙스 → ' | …' (빈 칸은 쓰지 않습니다)"""
-    pr = lambda L: ' ; '.join('%s = %s' % (a, b) for a, b in L)
-    return (' | ' + pr(syn) if syn else '') + (' | ↔ ' + pr(ant) if ant else '') + (' | ! ' + nu if nu else '')
+# 설명 하나 = [종류, 낱말, 설명, 비슷한 말, 반대말, 뉘앙스, 딸린 핵심 낱말, 뉘앙스 예문, 기본형, 낱말 예문]
+# 비슷한 말 · 반대말 = [[말, 설명, 예문들], …], 딸린 핵심 낱말 = [[낱말, 뜻, 비슷한 말, 반대말, 뉘앙스, 뉘앙스 예문, 낱말 예문], …], 예문 = [독일어, 한국어] 또는 [틀린 문장, 맞는 문장, 1]
+def voll(w): return list(w) + [[], [], '', [], [], '', []][len(w) - 3:]
+
+
+def teile(w):
+    """설명과 딸린 핵심 낱말 → [(낱말, 비슷한 말, 반대말, 뉘앙스, 뉘앙스 예문)]"""
+    return [(w[1], w[3], w[4], w[5], w[7])] + [(y[0], y[2], y[3], y[4], y[5]) for y in w[6]]
+
+
+def bsp(L):
+    """예문 → '>' 줄(독일어 = 한국어), 'x' 줄(틀린 문장 -> 맞는 문장)"""
+    return ['x %s -> %s' % (y[0], y[1]) if len(y) > 2 else '> %s = %s' % (y[0], y[1]) for y in L]
 
 
 def zeilen(w):
-    """설명 하나 → 글 줄. 딸린 낱말은 '+' 줄"""
-    x = list(w) + [[], [], '', []][len(w) - 3:]
-    return ['%s %s | %s' % (x[0], x[1], x[2]) + felder(x[3], x[4], x[5])] + ['+ %s | %s' % (y[0], y[1]) + felder(y[2], y[3], y[4]) for y in x[6]]
-
-
-def lesen(f):
-    """'|' 로 나눈 칸 → [비슷한 말, 반대말, 뉘앙스]. 읽지 못하면 None"""
-    out = [[], [], '']
-    for x in f:
-        k = 1 if x.startswith('↔ ') else 2 if x.startswith('! ') else 0
-        if out[k]: return None
-        if k == 2: out[2] = x[2:].strip(); continue
-        out[k] = [[y.strip() for y in z.partition(' = ')[::2]] for z in (x[2:] if k else x).split(' ; ')]
-        if any(not a or not b for a, b in out[k]): return None
+    """설명 하나 → 글 줄"""
+    x = voll(w); out = ['%s %s | %s' % (x[0], x[1], x[2])] + (['= ' + x[8]] if x[8] else []) + bsp(x[9])
+    for i, (_, syn, ant, nu, ex) in enumerate(teile(x)):
+        if i: out += ['+ %s | %s' % (x[6][i - 1][0], x[6][i - 1][1])] + bsp(x[6][i - 1][6])
+        for z, L in (('~', syn), ('↔', ant)):
+            for y in L: out += ['%s %s | %s' % (z, y[0], y[1])] + bsp(y[2] if len(y) > 2 else [])
+        out += (['! ' + nu] if nu else []) + bsp(ex)
     return out
+
+
+class Leser:
+    """설명의 글 줄을 차례로 읽습니다. '>' 와 'x' 는 바로 앞 줄(낱말, 비슷한 말, 반대말, 뉘앙스)의 예문입니다"""
+    def __init__(self, W): self.W, self.w, self.t, self.ex = W, None, None, None
+
+    def zeile(self, z, body):
+        """읽지 못하면 까닭을 돌려줍니다"""
+        f = [x.strip() for x in body.split(' | ')]
+        if z in 'gn+~↔' and (len(f) != 2 or not all(f)):
+            return '비슷한 말 · 반대말 · 뉘앙스는 핵심 낱말에만, 따로 줄로 적습니다' if len(f) > 2 else '낱말 | 설명 꼴이 아닙니다'
+        if z in 'gn': self.w = [z, f[0], f[1], [], [], '', [], [], '', []]; self.W.append(self.w); self.t = (self.w, 3, 7); self.ex = self.w[9]; return
+        if self.w is None: return '앞에 g · n 줄이 없습니다'
+        if z == '=': self.w[8] = body.strip(); return
+        if z == '+': y = [f[0], f[1], [], [], '', [], []]; self.w[6].append(y); self.t = (y, 2, 5); self.ex = y[6]; return
+        o, i, k = self.t
+        if z in '~↔': y = [f[0], f[1], []]; o[i + (z == '↔')].append(y); self.ex = y[2]; return
+        if z == '!': o[i + 2] = body.strip(); self.ex = o[k]; return
+        a, b = body.split(' -> ', 1) if z == 'x' and ' -> ' in body else (body.rpartition(' = ')[::2] if z == '>' else ('', ''))
+        if not a.strip() or not b.strip(): return '예문은 「> 독일어 = 한국어」, 「x 틀린 문장 -> 맞는 문장」으로 적습니다'
+        self.ex.append([a.strip(), b.strip()] + ([1] if z == 'x' else []))
+
+
+def regeln(S):
+    """핵심 낱말의 규칙(kurs/README.md 「선생님용 Explikation」)에 맞는지"""
+    err, zahl = [], 0
+    for n, x in S.items():
+        for w in x['w']:
+            for wort, syn, ant, nu, ex in teile(voll(w)):
+                if not (syn or ant or nu): continue
+                zahl += 1
+                if len(syn) > 3 or len(ant) > 2: err.append('#%s %s: 비슷한 말은 세 개, 반대말은 두 개까지입니다.' % (n, wort))
+                if any(len(y) < 3 or not y[2] for y in syn): err.append('#%s %s: 비슷한 말마다 예문을 적습니다.' % (n, wort))
+                if len(nu) < 60: err.append('#%s %s: 뉘앙스가 너무 짧습니다. 고르는 기준과 자주 틀리는 점을 두 문장 이상으로 적습니다.' % (n, wort))
+    if zahl > 12: err.append('핵심 낱말이 %d개입니다. 그 레벨에서 정말 중요한 낱말만 12개까지 고릅니다.' % zahl)
+    return err
 
 
 def kurz(w):
@@ -109,16 +147,14 @@ def parse(kap, text):
         if not line or line.startswith('D '): continue
         m = re.match(r'^#(\d+)$', line)
         if m:
-            cur = int(m.group(1)); S[cur] = {'d': by.get(cur, ''), 'l': '', 'k': '', 'w': []}
+            cur = int(m.group(1)); S[cur] = {'d': by.get(cur, ''), 'l': '', 'k': '', 'w': []}; lese = Leser(S[cur]['w'])
             if cur not in by: err.append('본문에 없는 번호: #%d' % cur)
             continue
         t, _, body = line.partition(' ')
-        if cur is None or t not in ('L', 'K', 'g', 'n', '+') or t == '+' and not S[cur]['w']: err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
-        if t in 'LK': S[cur][t.lower()] = body.strip(); continue
-        f = [x.strip() for x in body.split(' | ')]; z = lesen(f[2:])
-        if len(f) < 2 or not f[1] or z is None: err.append('#%d 형식: %s' % (cur, body[:60])); continue
-        if t == '+': S[cur]['w'][-1][6].append([f[0], f[1]] + z)
-        else: S[cur]['w'].append([t, f[0], f[1]] + z + [[]])
+        if cur is None or t not in ('L', 'K', 'g', 'n', '=', '+', '~', '↔', '!', '>', 'x'): err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
+        if t in ('L', 'K'): S[cur][t.lower()] = body.strip(); continue
+        z = lese.zeile(t, body)
+        if z: err.append('#%d %s: %s' % (cur, z, line[:60]))
     for n, de in by.items():
         x = S.get(n)
         if not x or not x['l'] or not x['k']: err.append('#%d 직역이나 번역이 없습니다.' % n); continue
@@ -129,6 +165,7 @@ def parse(kap, text):
             for a, b in r:
                 if any(a < d and c < b for c, d in used): err.append('#%d 다른 낱말과 겹침: %s' % (n, w[1]))
                 used.append((a, b))
+    err += regeln(S)
     for x in S.values(): x['w'] = [kurz(w) for w in x['w']]
     return {'v': 1, 's': {str(n): S[n] for n in sorted(S)}}, err
 
