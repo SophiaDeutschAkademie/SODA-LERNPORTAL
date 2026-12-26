@@ -139,12 +139,14 @@ def spots(de, pat):
     return out
 
 
-# 설명 하나 = [종류, 낱말, 설명, 동의어, 반의어, 뉘앙스 차이, 딸린 핵심 낱말, 틀리기 쉬운 문장, 기본형, 낱말 예문, 품사]
+# 설명 하나 = [종류, 낱말, 설명, 동의어, 반의어, 뉘앙스 차이, 딸린 핵심 낱말, 틀리기 쉬운 문장, 기본형, 낱말 예문, 품사, 전철]
 # 동의어 = [[말, 뜻, 예문들], …], 반의어 = [[말, 뜻], …], 딸린 핵심 낱말 = [[낱말, 뜻, 동의어, 반의어, 뉘앙스 차이, 틀리기 쉬운 문장, 낱말 예문, 품사], …], 예문 = [독일어, 한국어], 틀리기 쉬운 문장 = [틀린 문장, 맞는 문장, 1]
+# 전철 = [[전철, 느낌, 전철의 뜻, 바탕, 바탕의 뜻, 동사, 뜻, 덧붙임, 분리하지 않으면 1, [[전철, 느낌, 동사, 뜻, 분리하지 않으면 1], …], [문장에서 전철이 있는 자리 시작, 끝]], …]
 WA = ('동사', '명사', '형용사', '부사', '접속사', '전치사', '대명사')
+VS = re.compile(r'(\*?)([a-zäöüß]+)/([^@|]+?)(?:@(\d+)-(\d+))?$')
 
 
-def voll(w): return list(w) + [[], [], '', [], [], '', [], ''][len(w) - 3:]
+def voll(w): return list(w) + [[], [], '', [], [], '', [], '', []][len(w) - 3:]
 
 
 def teile(w):
@@ -157,28 +159,49 @@ def bsp(L):
     return ['x %s -> %s' % (y[0], y[1]) if len(y) > 2 else '> %s = %s' % (y[0], y[1]) for y in L]
 
 
-def zeilen(w):
+def stelle(de, pat, v):
+    """문장에서 전철이 있는 자리: 낱말의 마지막 조각부터 앞으로 가며, 전철로 시작하는 낱말을 찾습니다"""
+    for a, b in reversed(spots(de, pat) or []):
+        for m in reversed(list(re.finditer(r'[^\W\d_]+', de[a:b]))):
+            if m.group(0).lower().startswith(v): return [a + m.start(), a + m.start() + len(v)]
+
+
+def vorsilbe(v, de, pat):
+    """전철 설명 → 'v' 줄과 다른 전철의 'v-' 줄. 분리하지 않는 동사는 전철 앞에 * 를 붙이고, 자리는 저절로 찾을 수 없을 때만 적습니다"""
+    ort = '' if stelle(de, pat, v[0]) == v[10] else '@%d-%d' % tuple(v[10])
+    return ['v ' + ' | '.join(['*' * v[8] + v[0] + '/' + v[1] + ort, v[2], v[3] + (' = ' + v[4] if v[4] else ''), v[5] + ' = ' + v[6]] + ([v[7]] if v[7] else []))] + ['v- %s%s/%s | %s = %s' % ('*' * y[4], y[0], y[1], y[2], y[3]) for y in v[9]]
+
+
+def zeilen(w, de):
     """설명 하나 → 글 줄"""
-    x = voll(w); out = ['%s %s | %s' % (x[0], x[1], x[2])] + (['= ' + x[8]] if x[8] else []) + ([': ' + x[10]] if x[10] else []) + bsp(x[9])
+    x = voll(w); out = ['%s %s' % (x[0], x[1]) + (' | ' + x[2] if x[2] else '')] + (['= ' + x[8]] if x[8] else []) + ([': ' + x[10]] if x[10] else []) + bsp(x[9])
     for i, (_, syn, ant, nu, ex, wa) in enumerate(teile(x)):
         if i: out += ['+ %s | %s' % (x[6][i - 1][0], x[6][i - 1][1])] + ([': ' + wa] if wa else []) + bsp(x[6][i - 1][6])
         for z, L in (('~', syn), ('↔', ant)):
             for y in L: out += ['%s %s | %s' % (z, y[0], y[1])] + bsp(y[2] if len(y) > 2 else [])
         out += (['! ' + nu] if nu else []) + bsp(ex)
+    for v in x[11]: out += vorsilbe(v, de, x[1])
     return out
 
 
 class Leser:
-    """설명의 글 줄을 차례로 읽습니다. '>' 는 바로 앞 줄(낱말, 동의어)의 예문, 'x' 는 뉘앙스 차이 아래의 틀리기 쉬운 문장입니다"""
-    def __init__(self, W): self.W, self.w, self.t, self.ex = W, None, None, None
+    """설명의 글 줄을 차례로 읽습니다. '>' 는 바로 앞 줄(낱말, 동의어)의 예문, 'x' 는 뉘앙스 차이 아래의 틀리기 쉬운 문장, 'v-' 는 바로 앞 'v' 줄의 다른 전철입니다"""
+    def __init__(self, W): self.W, self.w, self.t, self.ex, self.v = W, None, None, None, None
 
     def zeile(self, z, body):
         """읽지 못하면 까닭을 돌려줍니다"""
         f = [x.strip() for x in body.split(' | ')]
-        if z in 'gn+~↔' and (len(f) != 2 or not all(f)):
+        if z in 'gn' and len(f) == 1 and f[0]: f.append('')   # 전철 설명만 있는 낱말
+        elif z in 'gn+~↔' and (len(f) != 2 or not all(f)):
             return '동의어 · 반의어 · 뉘앙스 차이는 핵심 낱말에만, 따로 줄로 적습니다' if len(f) > 2 else '낱말 | 설명 꼴이 아닙니다'
-        if z in 'gn': self.w = [z, f[0], f[1], [], [], '', [], [], '', [], '']; self.W.append(self.w); self.t = (self.w, 3, 7, 10); self.ex = self.w[9]; return
+        if z in 'gn': self.w = [z, f[0], f[1], [], [], '', [], [], '', [], '', []]; self.W.append(self.w); self.t = (self.w, 3, 7, 10); self.ex = self.w[9]; self.v = None; return
         if self.w is None: return '앞에 g · n 줄이 없습니다'
+        if z in ('v', 'v-'):
+            m = VS.match(f[0]); q = [x.partition(' = ')[::2] for x in f[2 if z == 'v' else 1:4 if z == 'v' else 2]]; ins = 1 if m and m.group(1) else 0
+            if not m or not all(f) or not q or not all(q[-1]) or (len(f) != 2 or not self.v if z == 'v-' else len(f) not in (4, 5)):
+                return '전철은 「v 전철/느낌 | 전철의 뜻 | 바탕 = 뜻 | 동사 = 뜻 | 덧붙임(없어도 됨)」, 그 아래 다른 전철은 「v- 전철/느낌 | 동사 = 뜻」으로 적습니다'
+            if z == 'v-': self.v[9].append([m.group(2), m.group(3), q[0][0], q[0][1], ins]); return
+            self.v = [m.group(2), m.group(3), f[1], *q[0], *q[1], f[4] if len(f) > 4 else '', ins, [], [int(m.group(4)), int(m.group(5))] if m.group(4) else None]; self.w[11].append(self.v); return
         if z == '=': self.w[8] = body.strip(); return
         if z == '+': y = [f[0], f[1], [], [], '', [], [], '']; self.w[6].append(y); self.t = (y, 2, 5, 7); self.ex = y[6]; return
         o, i, k, q = self.t
@@ -197,6 +220,11 @@ def regeln(S):
     err, zahl, arten = [], 0, set()
     for n, x in S.items():
         for w in x['w']:
+            if not w[2] and not w[11]: err.append('#%s %s: 설명이 없습니다.' % (n, w[1]))
+            for v in w[11]:
+                v[10] = v[10] or stelle(x['d'], w[1], v[0])
+                if not v[10] or x['d'][v[10][0]:v[10][1]].lower() != v[0]: err.append('#%s %s: 문장에서 전철 %s 의 자리를 찾지 못했습니다. 「v %s/%s@시작-끝」처럼 글자 번호를 적습니다.' % (n, w[1], v[0], v[0], v[1]))
+                if len(v[9]) > 4: err.append('#%s %s: 다른 전철은 네 개까지 적습니다.' % (n, w[1]))
             for wort, syn, ant, nu, ex, wa in teile(voll(w)):
                 if not (syn or ant or nu): continue
                 zahl += 1; arten.add(wa)
@@ -204,7 +232,7 @@ def regeln(S):
                 if not 1 <= len(syn) <= 3 or len(ant) > 2: err.append('#%s %s: 동의어는 한 개에서 세 개, 반의어는 두 개까지입니다.' % (n, wort))
                 if any(len(y) < 3 or not y[2] for y in syn): err.append('#%s %s: 동의어마다 예문을 적습니다.' % (n, wort))
                 if not 25 <= len(nu) <= 150: err.append('#%s %s: 뉘앙스 차이는 한두 문장(25~150자)으로 짧고 분명하게 적습니다. 지금 %d자입니다.' % (n, wort, len(nu)))
-    if not 12 <= zahl <= 17: err.append('핵심 낱말이 %d개입니다. 15개쯤 고릅니다(12~17개).' % zahl)
+    if not 26 <= zahl <= 34: err.append('핵심 낱말이 %d개입니다. 30개쯤 고릅니다(26~34개).' % zahl)
     if len(arten) < 4: err.append('핵심 낱말의 품사를 네 가지 넘게 섞습니다. 지금은 %s뿐입니다.' % ' · '.join(sorted(arten)))
     return err
 
@@ -219,7 +247,7 @@ def dump(T, old):
     old = (old or {'s': {}})['s']; same = {x['d']: x for x in old.values()}; out = []
     for n, s in T.s.items():
         x = same.get(s['d'], {}); out += ['#%d' % n, 'D ' + s['d'], 'L ' + x.get('l', ''), 'K ' + x.get('k', '')]
-        for w in x.get('w', []): out += zeilen(w)
+        for w in x.get('w', []): out += zeilen(w, x['d'])
         out.append('')
     return '\n'.join(out)
 
@@ -235,7 +263,7 @@ def parse(T, text):
             if cur not in T.s: err.append('본문에 없는 번호: #%d' % cur)
             continue
         t, _, body = line.partition(' ')
-        if cur is None or t not in ('L', 'K', 'g', 'n', '=', ':', '+', '~', '↔', '!', '>', 'x'): err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
+        if cur is None or t not in ('L', 'K', 'g', 'n', '=', ':', '+', '~', '↔', '!', '>', 'x', 'v', 'v-'): err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
         if t in ('L', 'K'): S[cur][t.lower()] = body.strip(); continue
         z = lese.zeile(t, body)
         if z: err.append('#%d %s: %s' % (cur, z, line[:60]))

@@ -397,6 +397,7 @@ html[data-page="view"] #views{animation:fadeIn .3s ease}
 #v-exp .lt-w{cursor:help;text-decoration-line:underline;text-decoration-color:var(--ochre);text-decoration-thickness:2px;text-underline-offset:5px;text-decoration-skip-ink:none;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:background-color .12s}
 #v-exp .lt-w.n{text-decoration-color:var(--nu,#4F7393);text-decoration-style:dotted;text-decoration-thickness:3px}
 #v-exp .lt-w.k{background:#E1EBF3;text-decoration-color:var(--nu);text-decoration-style:solid;text-decoration-thickness:2px;padding:.06em .14em}
+#v-exp .lt-v{color:#80488F}
 #v-exp .lt-de .lt-w.on{background:var(--hl-soft)}
 #v-exp .lt-de .lt-w.n.on{background:var(--nu-soft)}
 #v-exp .lt-de .lt-w.k.on{background:#C6D9E8}
@@ -416,6 +417,7 @@ html[data-page="view"] #views{animation:fadeIn .3s ease}
 #v-exp .lt-ph span{flex:none;font-size:12px;font-weight:700;line-height:20px;padding:0 8px;border-radius:99px;background:var(--ochre-soft);color:var(--ochre-ink)}
 #v-exp .lt-ph span.n{background:var(--nu-soft);color:#35566F}
 #v-exp .lt-ph span.k{background:var(--navy);color:#fff}
+#v-exp .lt-ph span.v{background:#F0E6F3;color:#6A3879}
 #v-exp .lt-ex{margin-top:1px;font-size:.92em;line-height:1.6;color:var(--ink-2)}
 #v-exp .lt-ex span[lang]{font-family:var(--serif);font-weight:600;color:var(--navy);margin-right:.35em;word-break:normal}
 #v-exp .lt-ex.no span{display:block}
@@ -438,15 +440,32 @@ html[data-page="view"] #views{animation:fadeIn .3s ease}
 #v-exp .lt-ant span{margin-right:9px;font-size:12.5px;font-weight:700;color:var(--ink-3)}
 #v-exp .lt-ant b{color:#94503F}
 #v-exp .lt-sub{margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+/* 분리동사: 전철의 뜻 · 다른 전철이 붙으면 */
+#v-exp .lt-vs{margin-top:10px;padding-top:8px;border-top:1px solid var(--line-2)}
+#v-exp .lt-vs h4{font-size:12.5px;font-weight:700;color:#6A3879;margin-bottom:1px}
+#v-exp .lt-vs b{font-family:var(--serif);font-size:1.05em;font-weight:700;color:var(--navy);word-break:normal}
+#v-exp .lt-vs u{text-decoration:none;color:#80488F}
+#v-exp .lt-va p{font-size:.95em;line-height:1.6}
+#v-exp .lt-va .lt-vq{margin:4px 0 3px;padding:4px 11px 5px;border-radius:7px;background:#F6F1F8}
+#v-exp .lt-vb{margin-top:9px}
+#v-exp .lt-vt{display:grid;grid-template-columns:max-content max-content minmax(0,1fr);gap:2px 13px}
+#v-exp .lt-vt p{display:contents;font-size:.95em;line-height:1.55}
+#v-exp .lt-vt b,#v-exp .lt-vt i,#v-exp .lt-vt span{align-self:baseline}
+#v-exp .lt-vt i{font-style:normal;font-size:13px;color:var(--ink-3)}
+#v-exp .lt-vt span{font-size:.95em;line-height:1.55}
 #v-exp .lt-pop.two{width:min(900px,calc(100vw - 24px));max-width:none}
 #v-exp .lt-pop.two .lt-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:26px;align-items:start}
 #v-exp .lt-pop.two .lt-nu{margin-top:0}
+#v-exp .lt-pop.two .lt-vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:26px;align-items:start}
+#v-exp .lt-pop.two .lt-vb{margin-top:0}
 #v-exp .lt-pop.tight{padding:9px 16px 10px;font-size:14.6px;line-height:1.52}
 #v-exp .lt-pop.tight .lt-cols{margin-top:6px}
 #v-exp .lt-pop.tight .lt-syn{padding-top:5px}
 #v-exp .lt-pop.tight .lt-it p,#v-exp .lt-pop.tight .lt-nu p,#v-exp .lt-pop.tight .lt-ex{line-height:1.46}
 #v-exp .lt-pop.tight .lt-it+.lt-it{margin-top:4px}
 #v-exp .lt-pop.tight .lt-nu{padding:6px 12px 7px}
+#v-exp .lt-pop.tight .lt-vs{margin-top:7px;padding-top:5px}
+#v-exp .lt-pop.tight .lt-va p,#v-exp .lt-pop.tight .lt-vt span{line-height:1.46}
 #v-exp.m-lt-l .lt-l:not(.open) .lt-tx,#v-exp.m-lt-k .lt-k:not(.open) .lt-tx{color:transparent;background:var(--mist);border-radius:6px;cursor:pointer;-webkit-user-select:none;user-select:none}
 #v-exp.m-lt-l .lt-l:not(.open) .lt-tx *{color:transparent}
 #v-exp .lt-note{margin-top:22px;padding:16px 20px;border:1px solid var(--line);border-radius:12px;background:var(--mist);font-size:14px;line-height:1.7;color:var(--ink-2)}
