@@ -472,7 +472,7 @@ html[data-page="view"] #views{animation:fadeIn .3s ease}
 #v-exp .tb-x{flex:none;width:32px;padding:0;border:0;background:none;color:#6F7B90;display:grid;place-items:center;border-radius:0 9px 0 0}
 #v-exp .tb-x:hover{color:var(--ink);background:rgba(46,58,85,.08)}
 #v-exp .tb-x svg{width:15px;height:15px}
-#v-exp .tb-t{flex:1;min-height:0;width:100%;margin:0;padding:8px 13px 12px;border:0;border-radius:0 0 9px 9px;background:transparent;font-family:var(--sans);font-size:calc(var(--tf,16px)*var(--sfz,1));line-height:1.6;color:var(--ink);resize:none;overflow:auto;outline:0;-webkit-appearance:none;appearance:none;word-break:keep-all;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#v-exp .tb-t{flex:1;min-height:0;width:100%;margin:0;padding:8px 13px 12px;border:0;border-radius:0 0 9px 9px;background:transparent;font-family:var(--sans);font-size:calc(var(--tf,16px)*var(--sfz,1));line-height:1.6;text-align:center;color:var(--ink);resize:none;overflow:auto;outline:0;-webkit-appearance:none;appearance:none;word-break:keep-all;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 #v-exp .tb-t:focus-visible{outline:0}
 #v-exp .tb-t::placeholder{color:#9AA3B3}
 #v-exp .tb-r{position:absolute;touch-action:none;-webkit-user-select:none;user-select:none}
