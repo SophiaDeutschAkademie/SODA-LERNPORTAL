@@ -469,64 +469,43 @@ html[data-page="view"] #views{animation:fadeIn .3s ease}
 #v-exp .lt-note dl{grid-template-columns:minmax(0,1fr)}
 #v-exp .lt-note dd{margin-bottom:5px}}
 
-/* ---------- 메모 상자(학생용 Explikation) ---------- */
-#v-exp.has-tb{position:relative}
-#v-exp .tb-layer{position:absolute;inset:0;z-index:60;pointer-events:none}
-#v-exp .tb{position:absolute;display:flex;flex-direction:column;pointer-events:auto;background:var(--paper);border:1px solid #AEB8C8;border-radius:10px;box-shadow:0 8px 22px rgba(46,58,85,.15),0 1px 3px rgba(46,58,85,.1);animation:fadeIn .15s ease}
-#v-exp .tb[hidden]{display:none}
-#v-exp .tb:focus-within{border-color:var(--navy)}
-#v-exp .tb.hold{box-shadow:0 14px 34px rgba(46,58,85,.24),0 2px 6px rgba(46,58,85,.12)}
-#v-exp .tb-h{flex:none;display:flex;height:28px;background:#EDF0F5;border-radius:9px 9px 0 0;touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}
-#v-exp .tb:focus-within .tb-h{background:#DFE5EE}
-#v-exp .tb.hold .tb-h,#v-exp .tb.hold .tb-g{cursor:grabbing}
-#v-exp .tb-g{flex:1;min-width:0;display:flex;align-items:center;padding:0 11px;border:0;background:none;color:#8893A7;cursor:inherit;touch-action:none}
-#v-exp .tb-g svg{width:24px;height:12px;pointer-events:none}
-#v-exp .tb-f{flex:none;width:28px;padding:0;border:0;background:none;color:#5B6780;font-weight:600;font-size:12px;line-height:1;display:grid;place-items:center}
-#v-exp .tb-f.up{font-size:17px}
-@media (hover:hover){#v-exp .tb-f:hover{color:var(--ink);background:rgba(46,58,85,.08)}}
-#v-exp .tb-f:disabled{opacity:.35;background:none;cursor:default}
-#v-exp .tb-x{flex:none;width:32px;padding:0;border:0;background:none;color:#6F7B90;display:grid;place-items:center;border-radius:0 9px 0 0}
-#v-exp .tb-x:hover{color:var(--ink);background:rgba(46,58,85,.08)}
-#v-exp .tb-x svg{width:15px;height:15px}
-#v-exp .tb-t{flex:1;min-height:0;width:100%;margin:0;padding:8px 13px 12px;border:0;border-radius:0 0 9px 9px;background:transparent;font-family:var(--sans);font-size:calc(var(--tf,16px)*var(--sfz,1));line-height:1.6;text-align:center;color:var(--ink);resize:none;overflow:auto;outline:0;-webkit-appearance:none;appearance:none;word-break:keep-all;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
-#v-exp .tb-t:focus-visible{outline:0}
-#v-exp .tb-t::placeholder{color:#9AA3B3}
-#v-exp .tb-r{position:absolute;touch-action:none;-webkit-user-select:none;user-select:none}
-#v-exp .tb-r.e{right:-5px;top:28px;bottom:22px;width:10px;cursor:ew-resize}
-#v-exp .tb-r.w{left:-5px;top:28px;bottom:14px;width:10px;cursor:ew-resize}
-#v-exp .tb-r.s{left:14px;right:22px;bottom:-5px;height:10px;cursor:ns-resize}
-#v-exp .tb-r.sw{left:-6px;bottom:-6px;width:20px;height:20px;cursor:nesw-resize}
-#v-exp .tb-r.se{right:-4px;bottom:-4px;width:26px;height:26px;padding:0;border:0;background:none;cursor:nwse-resize;border-radius:0 0 12px 0}
-#v-exp .tb-r.se::after{content:"";position:absolute;right:9px;bottom:9px;width:10px;height:10px;border:solid #8893A7;border-width:0 2px 2px 0;border-radius:0 0 3px 0}
-#v-exp .tb-r.se:hover::after{border-color:var(--navy)}
-#v-exp .tb-add{position:fixed;right:26px;bottom:26px;z-index:70;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 19px 0 14px;border:0;border-radius:99px;background:var(--navy);color:#fff;font-weight:600;font-size:15px;box-shadow:0 6px 18px rgba(46,58,85,.28);transition:background-color .15s}
-#v-exp .tb-add:hover{background:var(--navy-2)}
-#v-exp .tb-add svg{width:22px;height:22px;flex:none}
-#v-exp .tb-undo{position:fixed;left:50%;bottom:26px;z-index:71;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:9px 10px 9px 18px;border-radius:10px;background:var(--navy);color:#fff;font-size:14.5px;white-space:nowrap;box-shadow:0 6px 18px rgba(46,58,85,.28)}
-#v-exp .tb-undo[hidden]{display:none}
-#v-exp .tb-undo button{border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:600;font-size:14.5px;min-height:34px;padding:0 13px;border-radius:7px}
-#v-exp .tb-undo button:hover{background:rgba(255,255,255,.26)}
-@media (pointer:coarse){
-  #v-exp .tb-h{height:38px}
-  #v-exp .tb-x{width:46px}
-  #v-exp .tb-f{width:42px;font-size:13px}
-  #v-exp .tb-f.up{font-size:19px}
-  #v-exp .tb-x svg{width:17px;height:17px}
-  #v-exp .tb-r.e,#v-exp .tb-r.w{top:38px;width:18px}
-  #v-exp .tb-r.e{right:-10px}
-  #v-exp .tb-r.w{left:-10px}
-  #v-exp .tb-r.s{height:18px;bottom:-10px;right:34px}
-  #v-exp .tb-r.sw{width:30px;height:30px;left:-10px;bottom:-10px}
-  #v-exp .tb-r.se{width:40px;height:40px;right:-8px;bottom:-8px}
-  #v-exp .tb-r.se::after{right:14px;bottom:14px;width:12px;height:12px}
+/* ---------- 메모장(학생용 Explikation): 글 옆에 고정. 860px 이하에서는 「메모」 버튼으로 위쪽에 연다 ---------- */
+#v-exp .memo{display:flex;flex-direction:column;min-width:0;background:var(--paper);border:1px solid #C3CAD6;border-radius:12px;overflow:hidden}
+#v-exp .memo:focus-within{border-color:var(--navy)}
+#v-exp .memo-h{flex:none;display:flex;align-items:center;height:42px;padding:0 6px 0 16px;border-bottom:1px solid var(--line-2);background:#F3F5F8}
+#v-exp .memo-h b{font-size:14.5px;font-weight:700;color:var(--navy)}
+#v-exp .memo-h small{flex:1;min-width:0;margin-left:9px;font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden}
+#v-exp .memo-f,#v-exp .memo-x{flex:none;width:34px;height:32px;padding:0;border:0;border-radius:7px;background:none;color:#4B5872;font-weight:600;font-size:12.5px;line-height:1;display:grid;place-items:center}
+#v-exp .memo-f.up{font-size:18px}
+#v-exp .memo-x{display:none}
+#v-exp .memo-x svg{width:17px;height:17px}
+@media (hover:hover){#v-exp .memo-f:hover,#v-exp .memo-x:hover{color:var(--ink);background:rgba(46,58,85,.08)}}
+#v-exp .memo-f:disabled{opacity:.35;background:none;cursor:default}
+#v-exp .memo-t{flex:1;min-height:0;width:100%;margin:0;padding:14px 18px 18px;border:0;background:transparent;font-family:var(--sans);font-size:calc(var(--tf,16px)*var(--sfz,1));line-height:1.75;text-align:justify;text-justify:inter-word;color:var(--ink);resize:none;overflow:auto;overscroll-behavior:contain;outline:0;-webkit-appearance:none;appearance:none;white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#v-exp .memo-t:focus-visible{outline:0}
+#v-exp .memo-t::placeholder{color:#9AA3B3}
+#v-exp .memo-b{display:none}
+@media screen and (min-width:861px){
+  #v-exp.has-memo .main{display:grid;grid-template-columns:minmax(0,1080px) clamp(280px,27vw,500px);column-gap:clamp(22px,2.6vw,44px);justify-content:center;align-items:start}
+  #v-exp.has-memo .col{width:100%;margin:0}
+  #v-exp .memo{position:sticky;top:calc(var(--bar-h) + 14px);height:calc(100vh - var(--bar-h) - 28px);min-height:260px;margin:-26px 0 -82px;transition:top .25s ease,height .25s ease}
+  html.soda-nav-hidden #v-exp .memo{top:14px;height:calc(100vh - 28px)}
 }
-@media (max-width:640px){
-  #v-exp .tb-add{right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:54px;height:54px;padding:0;justify-content:center}
-  #v-exp .tb-add span{display:none}
-  #v-exp .tb-add svg{width:26px;height:26px}
-  #v-exp .tb-undo{left:16px;bottom:calc(20px + env(safe-area-inset-bottom));transform:none}
+@media screen and (min-width:861px) and (max-width:1100px){#v-exp .memo{margin:-14px 0 -58px}}
+@media screen and (max-width:860px){
+  #v-exp .memo{display:none;position:fixed;z-index:80;left:10px;right:10px;top:calc(var(--bar-h) + 8px);height:44vh;min-height:210px;box-shadow:0 14px 34px rgba(46,58,85,.26),0 2px 6px rgba(46,58,85,.12);transition:top .25s ease}
+  html.soda-nav-hidden #v-exp .memo{top:8px}
+  #v-exp .memo.open{display:flex}
+  #v-exp .memo-h{height:46px}
+  #v-exp .memo-f,#v-exp .memo-x{width:44px;height:42px}
+  #v-exp .memo-f{font-size:13.5px}#v-exp .memo-f.up{font-size:20px}
+  #v-exp .memo-x{display:grid}
+  #v-exp .memo-t{padding:12px 15px 15px}
+  #v-exp .memo-b{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:79;display:inline-flex;align-items:center;gap:7px;min-height:48px;padding:0 18px 0 14px;border:0;border-radius:99px;background:var(--navy);color:#fff;font-weight:700;font-size:15px;box-shadow:0 6px 18px rgba(46,58,85,.3)}
+  #v-exp .memo-b svg{width:20px;height:20px;flex:none}
+  #v-exp.memo-open .memo-b{display:none}
 }
-@media print{#v-exp .tb-layer,#v-exp .tb-add,#v-exp .tb-undo{display:none!important}}
+@media print{#v-exp .memo,#v-exp .memo-b{display:none!important}}
 #v-arb *{margin: 0; padding: 0; box-sizing: border-box;}
 #v-arb{font-family: var(--sans);
     font-size: 10.5pt;
