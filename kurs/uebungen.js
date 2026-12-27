@@ -19,6 +19,8 @@
     '학습 포탈에 로그인했으면 바로 열립니다(아니면 받은 아이디·비밀번호로 로그인). 마이크가 있는 기기에서 하십시오. 챕터마다 2회까지 연습할 수 있고, 더 필요하면 선생님께 말씀해 주십시오.',
     '대화는 녹음됩니다. 연습이 끝난 화면에서 다시 듣고 WAV 파일로 내려받을 수 있습니다. 내려받지 않으면 그 화면을 나가거나 창을 닫을 때 녹음이 자동으로 지워집니다. 녹음은 서버에 저장되지 않고 선생님께 제출되지도 않습니다.',
     '연습이 끝나면 이 탭으로 돌아오십시오. 연습 기록과 평가 결과는 아래 「제출하기」를 누를 때 다른 과제와 함께 제출됩니다.'];
+  /* 말하기 연습은 비밀번호로 연 챕터에서만 됩니다: 링크를 누르는 순간 챕터 화면(shell.js 의 SODA_SPRECHEN)이 이 챕터를 연 것을 말하기 앱에 넘깁니다 */
+  const passOn = () => { try { if (window.parent !== window && window.parent.SODA_SPRECHEN) window.parent.SODA_SPRECHEN(); } catch (e) { } };
   const SpeakCard = () => {
     const [rec, setRec] = React.useState(readSpeak);
     React.useEffect(() => {
@@ -36,10 +38,11 @@
         h('div', { className: 'spk-chips' }, g[1].map((x, j) => h('span', { key: j, className: 'spk-chip', lang: 'de' }, x[0], h('span', { lang: 'ko' }, x[1]))))))) : null,
       h('div', { className: 'spk-foot' },
         h('p', { className: 'spk-st', style: { color: rec ? '#2F6B4F' : '#7A5C26' } }, st),
-        h('a', { className: 'spk-go', href: CFG.speak.href, target: '_blank', rel: 'noopener' }, '말하기 연습 열기')));
+        h('a', { className: 'spk-go', href: CFG.speak.href, target: '_blank', rel: 'noopener', onPointerDown: passOn, onClick: passOn }, '말하기 연습 열기')));
   };
   /* ───── 시험 유형 연습 카드(선택) ─────
      챕터의 작문은 의견 글, 말하기는 챕터 주제 대화다. 메일 쓰기와 시험 방식의 말하기는 Lehrwerk 의 쓰기 훈련(schreibtraining)과 말하기 연습(sprechen)으로 이어 준다.
+     시험 방식의 말하기(모의고사)는 자격증 대비반에만 열려 있다(2026-12-27). 그 시험이 열린 학생에게만 카드를 보인다: 말하기 앱과 학습 포탈이 로그인할 때 적어 둔 'soda-sprechen:zert'.
      PR_CH: 챕터 → [쓰기 훈련 과제, 말하기 시험, Teil, 이름] · PR_W: 쓰기 훈련 과제 → [제목, 유형, 분, 단어 수](schreibtraining/data/chapters.js 와 같게) */
   const PR_CH = {
     'a2-01': ['a2-01', 'goethe-a2', 2, '사는 곳 이야기하기'],
@@ -156,6 +159,8 @@
     'c1-07': ['결정에 이의 제기하기', '독일 대학과 관청의 결정에 이의를 제기하는 격식 서한(Widerspruch) · 대학 생활에서 실제로 쓰는 글', 30, '140–190']
   };
   const PR_TEIL = { 'goethe-a2': ['Goethe-Zertifikat A2', { 2: '내 이야기 하기', 3: '함께 계획하기' }], 'goethe-b1': ['Goethe-Zertifikat B1', { 1: '함께 계획하기', 2: '주제 발표' }], 'telc-b2': ['telc Deutsch B2', { 1: '경험 발표', 2: '토론' }] };
+  const PR_KEY = { 'goethe-a2': 'Goethe-A2', 'goethe-b1': 'Goethe-B1', 'telc-b2': 'telc-B2' };
+  const zertOf = () => { try { return JSON.parse(localStorage.getItem('soda-sprechen:zert') || '[]') || []; } catch (e) { return []; } };
   const LW = 'https://sophiadeutschakademie.github.io/SODA-Lehrwerk/';
   const PR = PR_CH[String(CFG.speak.exam || '').replace(/^ueb-/, '')];
   const PrCard = ({ kind }) => {
@@ -172,7 +177,7 @@
     } else {
       if (!PR || !PR[1]) return null;
       const m = PR[1].match(/^([a-z]+-[a-z]\d)(?:-(\d+))?$/), T = m && PR_TEIL[m[1]];
-      if (!T) return null;
+      if (!T || zertOf().indexOf(PR_KEY[m[1]]) < 0) return null;
       title = '시험 말하기 · ' + PR[3];
       meta = T[0] + ' · Modelltest ' + (m[2] || 1) + ' · Teil ' + PR[2] + ' ' + T[1][PR[2]];
       desc = '위의 말하기 연습은 이 과의 주제로 대화하는 연습입니다. 시험과 같은 방식은 「말하기 실전 연습」에서 연습합니다. 열린 화면에서 Teil ' + PR[2] + (PR[2] === 2 ? '를' : '을') + ' 고르십시오.';

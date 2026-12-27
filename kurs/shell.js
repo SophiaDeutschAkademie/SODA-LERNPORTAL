@@ -73,7 +73,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
 (function () {
   'use strict';
   /* 공통 파일 번호: kurs/ 의 파일을 고칠 때마다 올린다 */
-  var V = '20261227b';
+  var V = '20261227c';
   var PARAMS = { N: 65536, r: 8, p: 1 }, PWLEN = 10;
   var root = document.documentElement, META = JSON.parse(document.getElementById('meta').textContent);
   var KURS = window.SODA_KURS || {}, LV = KURS.lv || 'A2', LVK = LV.toLowerCase();
@@ -201,7 +201,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     catch (e) { var w = new Error('wrong'); w.wrong = true; throw w; }
     say('챕터를 여는 중입니다…'); await frame();
     var html = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    return { html: html, audio: audioOf(m, key, subtle), lehrer: function () { return lehrerExp(m, key, subtle); } };
+    return { html: html, kb: kb, audio: audioOf(m, key, subtle), lehrer: function () { return lehrerExp(m, key, subtle); } };
   }
   /* 선생님용 Explikation 자료(2026-12-25): 'NN lehrer.bin' = iv(12) + AES-256-GCM(gzip(JSON)), 추가 인증 값은 aad + '-lehrer', 열쇠는 본문과 같다.
      선생님용으로 열 때만 받아 본문에 <script id="sda-lehrer"> 로 넣는다(학생 화면에는 받지도 넣지도 않는다). 파일이 없거나 풀지 못하면 학생용과 같은 Explikation 이 나온다.
@@ -1628,6 +1628,21 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     return '';
   }
 
+  /* ───── 말하기 연습으로 넘기는 열쇠 (2026-12-27) ─────
+     챕터의 말하기 연습(SODA-Lehrwerk sprechen/#ueb-b2-05)은 비밀번호로 연 챕터에서만 할 수 있다. 챕터 안에서 「말하기 연습 열기」를 누르면(uebungen.js)
+     이 챕터를 푼 열쇠를 잠깐 localStorage 'soda-kurs:auf' 에 둔다. 새로 열린 말하기 연습이 바로 꺼내 지우고 말하기 서버에 보내면, 서버가 그 열쇠로 챕터 본문이
+     실제로 풀리는지 확인하고 이 학생에게 그 챕터를 연다(열쇠는 서버에도 남기지 않는다). 아무도 꺼내지 않으면 2분 뒤에 지운다. 학습 저장(sync.js)은 이 값을 올리지 않는다 */
+  var AUF = 'soda-kurs:auf', AUF_MS = 120000, aufT = 0, kapKey = null;
+  function aufDrop(old) {
+    try { var o = JSON.parse(localStorage.getItem(AUF) || 'null'); if (o && (!old || !(Date.now() - o.t < AUF_MS))) localStorage.removeItem(AUF); } catch (e) { try { localStorage.removeItem(AUF); } catch (x) {} }
+  }
+  aufDrop(true);
+  window.SODA_SPRECHEN = function () {
+    if (!reading || !kapKey) return;
+    try { localStorage.setItem(AUF, JSON.stringify({ e: 'ueb-' + LVK + '-' + reading.no, k: btoa(String.fromCharCode.apply(null, new Uint8Array(kapKey))), t: Date.now() })); } catch (e) { return; }
+    clearTimeout(aufT); aufT = setTimeout(aufDrop, AUF_MS);
+  };
+
   /* ───── 챕터 읽기 화면 ───── */
   var OPEN = 'soda-kurs:open:' + LVK, lastHtml = null, reading = null, viewNow = '', viewWant = '';
   function noteOpen() { ss(OPEN, reading ? JSON.stringify({ no: reading.no, view: viewNow }) : ''); }
@@ -1662,7 +1677,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     KMODE = mode || 'stu';
     var html = got.html;
     if (KMODE !== 'lehrer') html = stuStage(html);
-    lastHtml = html; reading = m; viewNow = view || ''; viewWant = view || '';
+    lastHtml = html; reading = m; kapKey = got.kb || null; viewNow = view || ''; viewWant = view || '';
     window.SODA_AUDIO = got.audio;
     $('reader').removeAttribute('data-bar');
     var f = document.createElement('iframe');
@@ -1678,7 +1693,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     if (r.className !== 'on') return;
     r.className = ''; r.textContent = ''; r.removeAttribute('data-bar');
     if (window.SODA_AUDIO) { try { window.SODA_AUDIO.close(); } catch (e) {} window.SODA_AUDIO = null; }
-    lastHtml = null; reading = null; viewNow = ''; viewWant = ''; noteOpen();
+    lastHtml = null; reading = null; kapKey = null; viewNow = ''; viewWant = ''; noteOpen();
     document.body.style.overflow = '';
     document.title = TITLE;
     if (!silent) show('list');
