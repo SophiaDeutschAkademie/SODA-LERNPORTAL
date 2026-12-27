@@ -73,7 +73,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
 (function () {
   'use strict';
   /* 공통 파일 번호: kurs/ 의 파일을 고칠 때마다 올린다 */
-  var V = '20261227c';
+  var V = '20261227d';
   var PARAMS = { N: 65536, r: 8, p: 1 }, PWLEN = 10;
   var root = document.documentElement, META = JSON.parse(document.getElementById('meta').textContent);
   var KURS = window.SODA_KURS || {}, LV = KURS.lv || 'A2', LVK = LV.toLowerCase();
@@ -1553,6 +1553,15 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     bar.insertBefore(b, bar.firstChild);
   }
   /* ⟪/soda-ans⟫ */
+  /* 본문 안의 말하기 연습 링크(#ueb-…)를 누르는 순간, 이 챕터를 연 것을 말하기 앱에 넘긴다(아래 SODA_SPRECHEN). 연습 코드가 본문에 들어 있는 예전 챕터에서도 듣는다 */
+  function sodaSp() {
+    function go(e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href*="sprechen/"][href*="#ueb-"]') : null;
+      if (a) try { window.parent.SODA_SPRECHEN(); } catch (x) {}
+    }
+    document.addEventListener('pointerdown', go, true); document.addEventListener('click', go, true);
+  }
+  var SP_INJECT = '<script>(' + sodaSp.toString() + ')();<\/script>';
   function injectFS(html) {
     html = html.replace(/(\/SODA-LERNPORTAL\/kurs\/[\w.-]+\.(?:js|css))(?=["'])/g, '$1?v=' + V);
     /* Übungen: 문제 앞 레벨 표시(A1·A2·B1·B2 배지)를 그리지 않는다 — 문제 카드의 LevelBadge, Teil 6 쓰기 과제의 badge() */
@@ -1560,7 +1569,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
       .replace(/(function badge\(l\)\s*\{)(\s*var c = LV\[l\] \|\| LV\.A2;)/g, '$1 return null;$2');
     /* 문장 만들기 카드 섞기(sodaMix)는 챕터 데이터보다 먼저 준비되어야 하므로 <head> 바로 뒤에 넣는다 */
     var hm = /<head(\s[^>]*)?>/i.exec(html);
-    if (hm) html = html.slice(0, hm.index + hm[0].length) + MIX_INJECT + (html.indexOf('/SODA-LERNPORTAL/sync.js') < 0 ? SYNC_INJECT : '') + restoreView() + html.slice(hm.index + hm[0].length);
+    if (hm) html = html.slice(0, hm.index + hm[0].length) + MIX_INJECT + SP_INJECT + (html.indexOf('/SODA-LERNPORTAL/sync.js') < 0 ? SYNC_INJECT : '') + restoreView() + html.slice(hm.index + hm[0].length);
     var h = html.indexOf('</head>');
     if (h >= 0) html = html.slice(0, h) + DEV_INJECT + '<style data-soda-justify>' + JUSTIFY_CSS + '</style>' + PRINT_INJECT + CUE_INJECT + (KMODE === 'lehrer' ? ANS_INJECT_L : ANS_INJECT) + html.slice(h);
     var i = html.lastIndexOf('</body>');
@@ -1629,7 +1638,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
   }
 
   /* ───── 말하기 연습으로 넘기는 열쇠 (2026-12-27) ─────
-     챕터의 말하기 연습(SODA-Lehrwerk sprechen/#ueb-b2-05)은 비밀번호로 연 챕터에서만 할 수 있다. 챕터 안에서 「말하기 연습 열기」를 누르면(uebungen.js)
+     챕터의 말하기 연습(SODA-Lehrwerk sprechen/#ueb-b2-05)은 비밀번호로 연 챕터에서만 할 수 있다. 챕터 안에서 「말하기 연습 열기」를 누르면(위 sodaSp)
      이 챕터를 푼 열쇠를 잠깐 localStorage 'soda-kurs:auf' 에 둔다. 새로 열린 말하기 연습이 바로 꺼내 지우고 말하기 서버에 보내면, 서버가 그 열쇠로 챕터 본문이
      실제로 풀리는지 확인하고 이 학생에게 그 챕터를 연다(열쇠는 서버에도 남기지 않는다). 아무도 꺼내지 않으면 2분 뒤에 지운다. 학습 저장(sync.js)은 이 값을 올리지 않는다 */
   var AUF = 'soda-kurs:auf', AUF_MS = 120000, aufT = 0, kapKey = null;

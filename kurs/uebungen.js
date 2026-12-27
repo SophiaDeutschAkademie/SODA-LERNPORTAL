@@ -19,8 +19,6 @@
     '학습 포탈에 로그인했으면 바로 열립니다(아니면 받은 아이디·비밀번호로 로그인). 마이크가 있는 기기에서 하십시오. 챕터마다 2회까지 연습할 수 있고, 더 필요하면 선생님께 말씀해 주십시오.',
     '대화는 녹음됩니다. 연습이 끝난 화면에서 다시 듣고 WAV 파일로 내려받을 수 있습니다. 내려받지 않으면 그 화면을 나가거나 창을 닫을 때 녹음이 자동으로 지워집니다. 녹음은 서버에 저장되지 않고 선생님께 제출되지도 않습니다.',
     '연습이 끝나면 이 탭으로 돌아오십시오. 연습 기록과 평가 결과는 아래 「제출하기」를 누를 때 다른 과제와 함께 제출됩니다.'];
-  /* 말하기 연습은 비밀번호로 연 챕터에서만 됩니다: 링크를 누르는 순간 챕터 화면(shell.js 의 SODA_SPRECHEN)이 이 챕터를 연 것을 말하기 앱에 넘깁니다 */
-  const passOn = () => { try { if (window.parent !== window && window.parent.SODA_SPRECHEN) window.parent.SODA_SPRECHEN(); } catch (e) { } };
   const SpeakCard = () => {
     const [rec, setRec] = React.useState(readSpeak);
     React.useEffect(() => {
@@ -38,7 +36,7 @@
         h('div', { className: 'spk-chips' }, g[1].map((x, j) => h('span', { key: j, className: 'spk-chip', lang: 'de' }, x[0], h('span', { lang: 'ko' }, x[1]))))))) : null,
       h('div', { className: 'spk-foot' },
         h('p', { className: 'spk-st', style: { color: rec ? '#2F6B4F' : '#7A5C26' } }, st),
-        h('a', { className: 'spk-go', href: CFG.speak.href, target: '_blank', rel: 'noopener', onPointerDown: passOn, onClick: passOn }, '말하기 연습 열기')));
+        h('a', { className: 'spk-go', href: CFG.speak.href, target: '_blank', rel: 'noopener' }, '말하기 연습 열기')));
   };
   /* ───── 시험 유형 연습 카드(선택) ─────
      챕터의 작문은 의견 글, 말하기는 챕터 주제 대화다. 메일 쓰기와 시험 방식의 말하기는 Lehrwerk 의 쓰기 훈련(schreibtraining)과 말하기 연습(sprechen)으로 이어 준다.

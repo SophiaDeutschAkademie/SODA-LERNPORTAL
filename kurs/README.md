@@ -66,7 +66,7 @@
 
 챕터의 말하기 연습은 그 챕터를 비밀번호로 연 학생만 할 수 있습니다(2026-12-27). 학생이 따로 할 일은 없습니다.
 
-1. 챕터 안에서 「말하기 연습 열기」를 누르면 `uebungen.js`가 `shell.js`의 `window.SODA_SPRECHEN()`을 부르고, `shell.js`는 이 챕터를 푼 열쇠를 localStorage `soda-kurs:auf`에 잠깐 둡니다(`e` 연습 id, `k` 열쇠, `t` 시각).
+1. 챕터 안에서 「말하기 연습 열기」(주소에 `sprechen/`과 `#ueb-`가 있는 링크)를 누르면, `shell.js`가 본문에 넣어 둔 작은 코드(`sodaSp`)가 바깥 창의 `window.SODA_SPRECHEN()`을 부르고, 이 함수가 이 챕터를 푼 열쇠를 localStorage `soda-kurs:auf`에 잠깐 둡니다(`e` 연습 id, `k` 열쇠, `t` 시각).
 2. 새로 열린 말하기 연습(SODA-Lehrwerk `sprechen/`)이 바로 꺼내 지우고, 로그인할 때 말하기 서버에 보냅니다. 아무도 꺼내지 않으면 2분 뒤에 지웁니다.
 3. 말하기 서버(SODA-SPRECHEN-WORKER의 `kapitelAuf`)가 그 열쇠로 챕터의 `NN text.bin`이 실제로 풀리는지 확인하고, 풀리면 그 학생에게 그 챕터를 엽니다. 열쇠는 저장하지 않습니다. 한 번 연 챕터는 다른 기기에서도 열려 있습니다.
 
