@@ -377,7 +377,8 @@ function $(s,r){return (r||document).querySelector(s);}
    - sp: 말하기 연습(SODA Sprechen) 계정. 학생 파일의 sprechen 값이 먼저이고, 없으면 포탈과 같은 아이디 · 비밀번호로 말하기 서버에 로그인이 될 때 그 값입니다
    - spc: sp가 비어 있을 때의 말하기 계정 확인 상태(아래 "말하기 계정 확인")
    - exp: 유효 시각(로그인 후 12시간). 로그아웃하면 바로 지웁니다. 관리자 로그인은 저장하지 않습니다.
-     열어 둔 포탈 화면도 이 시각이 지나면, 그 화면으로 돌아오거나 다른 화면으로 갈 때 로그인 화면으로 돌아갑니다(onReturn, route). */
+     열어 둔 포탈 화면도 이 시각이 지나면, 그 화면으로 돌아오거나 다른 화면으로 갈 때 로그인 화면으로 돌아갑니다(onReturn, route).
+   SODA-Lehrwerk의 회원 화면(konto/index.html 「학습 포탈 아이디로 로그인」)도 같은 로그인을 만듭니다. 로그인과 로그인 정보의 꼴을 고치면 그쪽도 같게 고칩니다(README 「Lehrwerk에서 로그인」). */
 /* 로그인 뒤 첫 화면의 격언 80개: [독일어, 한국어, 출처]. 출처가 확실한 인용만 저자와 작품을 적고, 나머지는 속담(Sprichwort)입니다 */
 var QUOTES=[
  ['Wer fremde Sprachen nicht kennt, weiß nichts von seiner eigenen.','외국어를 모르는 사람은 자기 언어에 대해서도 아무것도 모릅니다.','Johann Wolfgang von Goethe, Maximen und Reflexionen'],
