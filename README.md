@@ -32,6 +32,8 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
   - 남기는 값: 학생 파일 id, 학생 파일을 여는 키(비밀번호에서 계산한 값), 이름, 레벨, 말하기 계정과 그 확인 상태(아래), 유효 시각. 포탈 비밀번호 자체와 리포트 내용은 남기지 않습니다.
   - 선생님이 그 학생의 파일을 새로 저장하면(리포트 등록 등) 남겨 둔 키로는 파일이 열리지 않습니다. 이때 첫 화면과 학습 진행하기는 그대로 열리고, 「나의 학습 기록 보기」에서만 비밀번호를 한 번 더 묻습니다.
   - 관리자 로그인은 남기지 않습니다.
+- **Lehrwerk에서 로그인(2026-12-28).** SODA-Lehrwerk의 회원 화면(`/SODA-Lehrwerk/konto/`)도 학습 포탈 아이디와 비밀번호를 받습니다. 거기서 로그인하면 여기서 로그인한 것과 똑같은 `soda-portal:session`(12시간)이 남아 포탈이 로그인 화면 없이 열리고, 말하기 계정 확인과 마지막 로그인 기록도 같게 합니다. 어느 쪽에서 로그아웃하든 함께 로그아웃됩니다.
+  - 그 화면의 코드는 `index.html`의 로그인(`deriveId` · `openBundle` · `saveSess` · `teacherSess` · `findSp` · `portalSeen` · `dropKeys`, 유효 시간 `STTL`, 학생 파일 형식)을 옮긴 것입니다. 이 가운데 하나를 고치면 SODA-Lehrwerk `konto/index.html`의 「학습 포탈 아이디로 로그인」도 같게 고칩니다. SODA-Lehrwerk에서 `python3 tools/lern-test/konto.test.py`를 실행하면 두 화면에서 로그인한 결과가 같은지 볼 수 있습니다.
 - **말하기 연습(SODA Sprechen) 연결.** 말하기 연습에는 따로 계정(말하기 서버의 아이디와 비밀번호)이 있습니다. 학습 포탈에 로그인한 브라우저에서는 말하기 연습(챕터의 Sprechen, 문법 과제의 말하기 연습, 모의고사의 말하기 실전 연습)이 로그인 화면 없이 열립니다. 쓰는 말하기 계정은 다음 순서로 정합니다.
   1. 학생 파일에 연결된 말하기 계정(`sprechen`). 포탈과 다른 말하기 계정을 써야 하는 학생만 `set-sprechen`으로 넣습니다. 말하기 서버가 포탈 로그인으로 계정을 맞추므로(아래 2의 「계정 자동 맞춤」) 보통은 넣지 않아도 됩니다.
   2. 연결된 계정이 없으면, 포탈에 로그인한 직후 포탈과 같은 아이디·비밀번호로 말하기 서버에 로그인이 되는지 확인합니다(말하기 계정 확인, `index.html`의 `findSp`). 되면 그 계정을 씁니다.
@@ -88,7 +90,7 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
 
 ### Lehrwerk 회원 로그인
 
-- 학습 포탈 로그인(`soda-portal:session`)이 없고 SODA-Lehrwerk 회원 화면(`/SODA-Lehrwerk/konto/`)에서 로그인한 브라우저(localStorage `soda-member:session`, `{v:1, uid, login, tok, at, exp}`)에서는 sync.js와 VOKALAB이 회원 서버(Cloudflare Worker `soda-members`, `https://soda-members.windschlaf.workers.dev`)의 `/kv`·`/sync`로 주고받습니다. 두 로그인이 다 있으면 학습 포탈이 먼저입니다.
+- 학습 포탈 로그인(`soda-portal:session`)이 없고 SODA-Lehrwerk 회원 화면(`/SODA-Lehrwerk/konto/`)에서 회원 아이디로 로그인한 브라우저(localStorage `soda-member:session`, `{v:1, uid, login, tok, at, exp}`)에서는 sync.js와 VOKALAB이 회원 서버(Cloudflare Worker `soda-members`, `https://soda-members.windschlaf.workers.dev`)의 `/kv`·`/sync`로 주고받습니다. 두 로그인이 다 있으면 학습 포탈이 먼저입니다.
 - 회원 서버의 `/kv`·`/sync`는 `sync-server/soda-sync.js`의 코드를 그대로 옮기고 학생 확인만 회원 로그인 토큰으로 바꾼 것입니다(서버 코드는 SODA-Lehrwerk `tools/members-worker/worker.js`). `soda-sync.js`의 `/kv`·`/sync`를 고치면 그쪽도 같이 고칩니다.
 - sync.js: `sess()`가 포탈 로그인이 없으면 회원 로그인을 `{m:1, sid:'m-'+uid, k:tok, tok, …}`로 돌려주고, `/token` 없이 로그인 토큰을 그대로 씁니다. 서버가 401을 주면 「다시 로그인」 상태가 되고, 학습 앱 화면 아래쪽 안내는 「Lehrwerk 회원으로 다시 로그인」으로 나옵니다(회원 화면에서는 띄우지 않음). 기기 주인 표시는 `m-`+회원 번호라서 학생과 회원, 회원과 회원이 바뀌어도 「여러 학생이 한 기기를 쓸 때」와 같이 처리합니다. `SodaSync.status()`의 `mode`는 `portal`·`member`·빈 값입니다. `SodaSync.release()`는 로그인이 없을 때 기기 주인 표시와 올리지 못한 목록을 지웁니다(회원 탈퇴 뒤 회원 화면이 부르고, 이 기기의 학습 내용은 남겨 다음에 로그인하는 사람의 것으로 봅니다). `SodaSync.flushFor()`는 회원 로그인 값을 그대로 받아도 됩니다.
 - 시험할 때는 localhost에서만 `window.SODA_MEMBER_API`로 회원 서버 주소를 바꿀 수 있습니다.
@@ -221,7 +223,7 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
   - 휴강으로 분류한 날 바로 해제하면 잘못 누른 것으로 보고 복귀일을 남기지 않습니다. 경과일은 휴강 전과 똑같이 셉니다(빨간색이던 학생은 그대로 빨간색).
   - 관리자 파일의 명단에만 저장합니다(학생 항목의 `hold` 휴강 시작일, `back` 복귀일, `YYYY-MM-DD`). 학생 파일은 바꾸지 않으므로 학생의 로그인 · 학습 기록 · 학생 화면과 말하기 연습은 그대로입니다. 토큰이 필요하고 커밋 메시지는 "데이터 갱신"입니다. CLI `link-student`는 이 두 값을 지우지 않고, `list-students`는 휴강 중인 학생 줄 끝에 「휴강 2026-12-19부터」를 붙입니다.
 - 마지막 로그인 · 마지막 말하기: 학생 현황 표의 두 칸입니다. 말하기 서버(SODA Sprechen Worker)의 `/portal/status`에서 받습니다.
-  - 마지막 로그인은 학생이 학습 포탈에 로그인하거나, 저장된 로그인으로 포탈을 열거나, 열어 둔 포탈 화면으로 돌아온 시각입니다. 포탈이 `/portal/seen`으로 알리고, 서버는 보낸 키로 그 학생의 `data/{sid}.bin`이 열리는지 확인한 뒤 시각만 남깁니다(D1 `portal_seen` 표, 키는 저장하지 않음). SODA A2 · B1 · B2처럼 포탈 로그인 없이도 열리는 앱을 바로 열어 공부한 것은 들어가지 않습니다.
+  - 마지막 로그인은 학생이 학습 포탈에 로그인하거나, Lehrwerk 회원 화면에서 학습 포탈 아이디로 로그인하거나(2026-12-28부터), 저장된 로그인으로 포탈을 열거나, 열어 둔 포탈 화면으로 돌아온 시각입니다. 포탈이 `/portal/seen`으로 알리고, 서버는 보낸 키로 그 학생의 `data/{sid}.bin`이 열리는지 확인한 뒤 시각만 남깁니다(D1 `portal_seen` 표, 키는 저장하지 않음). SODA A2 · B1 · B2처럼 포탈 로그인 없이도 열리는 앱을 바로 열어 공부한 것은 들어가지 않습니다.
     - 보내는 방식(`index.html`의 `portalSeen`): 로그인할 때는 방금 계산한 키를 그대로 보내므로 브라우저에 로그인을 저장하지 못해도 기록됩니다. 서버가 받으면 같은 기기에서 30분 동안 다시 보내지 않고, 서버에 연결하지 못했으면 2분, 서버가 키를 받지 않았으면(학생 파일이 새로 저장되어 남겨 둔 키로 열리지 않음) 10분이 지난 뒤 다시 보냅니다. 결과는 학생 기기의 localStorage `soda-portal:seen`에 남습니다(`st`: `send` 보내는 중, `ok`, `net` 연결 실패, `bad` 키를 받지 않음). 요청은 `text/plain`이라 사전 확인 요청(CORS preflight) 없이 갑니다. 서버 코드는 바뀌지 않았습니다.
     - 2026-11-20 전에는 보내기 전에 "보냄" 표시를 먼저 남겨 실패해도 30분 동안 다시 보내지 않았고, 브라우저에 로그인을 저장하지 못하면 아예 보내지 않았으며, 열어 둔 화면으로 돌아와서 계속 쓰는 동안에도 보내지 않았습니다.
     - 학생 파일을 새로 저장하면(리포트 등록 등) 그 학생이 남겨 둔 키로는 기록되지 않다가, 학생이 다시 로그인하거나 「나의 학습 기록 보기」에서 비밀번호를 다시 넣으면 기록됩니다.
