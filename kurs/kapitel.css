@@ -370,6 +370,18 @@ html[data-page="view"] #views{animation:fadeIn .3s ease}
 /* ---------- Explikation 선생님용: 문장마다 독일어 · 직역 · 번역, 밑줄 낱말에 마우스를 올리면 설명 ---------- */
 #v-exp.is-lehrer{position:relative;--nu:#4F7393;--nu-soft:#E9F0F5}
 #v-exp .lt-hero{padding-bottom:22px}
+@media screen{
+  #v-exp .lt-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:32px}
+  #v-exp .lt-hero>*{grid-column:1}
+  #v-exp .lt-hero>.lt-dl{grid-column:2;grid-row:1/span 4;align-self:end;display:flex;flex-direction:column;align-items:flex-end}
+}
+#v-exp .lt-pdf{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px 0 16px;border:0;border-radius:99px;background:var(--navy);color:#fff;font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap}
+#v-exp .lt-pdf svg{width:18px;height:18px;flex:none}
+#v-exp .lt-pdf[aria-busy]{opacity:.78;cursor:progress}
+@media (hover:hover){#v-exp .lt-pdf:not([aria-busy]):hover{background:#1F2940}}
+#v-exp .lt-dl p{max-width:250px;margin:6px 4px 0;font-size:13px;line-height:1.5;color:var(--ink-3);text-align:right}
+#v-exp .lt-dl p:empty{display:none}
+#v-exp .lt-dl p.x{color:var(--red,#AA483C)}
 #v-exp .lt{margin-top:34px}
 #v-exp .lt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:2px 0 14px}
 #v-exp .lt-key{display:flex;gap:16px;font-size:14.5px;font-weight:600;color:var(--ink-2)}
@@ -507,7 +519,10 @@ html[data-page="view"] #views{animation:fadeIn .3s ease}
 #v-exp .lt-note dt{font-weight:600;color:var(--ink)}
 #v-exp .lt-note dd{margin:0}
 @media screen{#v-exp .lt-print{display:none}}
-@media (max-width:640px){#v-exp .lt-p{padding:2px 16px 4px;border-radius:12px}
+@media (max-width:640px){#v-exp .lt-hero{grid-template-columns:minmax(0,1fr)}
+#v-exp .lt-hero>.lt-dl{grid-column:1;grid-row:auto;align-items:flex-start;margin-top:16px}
+#v-exp .lt-dl p{max-width:none;margin-left:2px;text-align:left}
+#v-exp .lt-p{padding:2px 16px 4px;border-radius:12px}
 #v-exp .lt-s{grid-template-columns:minmax(0,1fr);padding:18px 0 16px}
 #v-exp .lt-s .num{font-size:17px;padding:0;margin-bottom:2px}
 #v-exp .lt-de{font-size:20px}

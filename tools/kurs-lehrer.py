@@ -33,7 +33,7 @@ class Kapitel:
         d = open(os.path.join(repo, m['text']), 'rb').read()
         self.k = AESGCM(hashlib.scrypt(pw.encode(), salt=d[:16], n=65536, r=8, p=1, dklen=32, maxmem=256 * 1024 * 1024))
         t = gzip.decompress(self.k.decrypt(d[16:28], d[28:], m['aad'].encode())).decode('utf-8')
-        self.sents = json.loads(re.search(r'<script[^>]*id="sda-data"[^>]*>(.*?)</script>', t, re.S).group(1))['sentences']
+        self.data = json.loads(re.search(r'<script[^>]*id="sda-data"[^>]*>(.*?)</script>', t, re.S).group(1)); self.sents = self.data['sentences']
         self.path = os.path.join(repo, re.sub(r'text\.bin$', 'lehrer.bin', m['text'])); self.aad = (m['aad'] + '-lehrer').encode()
 
     def read(self):
@@ -251,7 +251,7 @@ def main():
         elif a.was == 'pack':
             data, err = parse(kap, open(a.file, encoding='utf-8').read())
             if err: sys.exit('\n'.join(err))
-            kap.write(data); print(m['no'], '잠갔습니다:', kap.path)
+            kap.write(data); print(m['no'], '잠갔습니다:', kap.path, '\n수업 노트 PDF도 다시 만드십시오: python3 tools/notiz/notiz.py make', a.repo, m['no'], '--passwords …')
         else:
             d = kap.read()
             bad = [s['n'] for s in kap.sents if d and d['s'].get(str(s['n']), {}).get('d') != s['de']]

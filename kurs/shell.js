@@ -73,7 +73,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
 (function () {
   'use strict';
   /* 공통 파일 번호: kurs/ 의 파일을 고칠 때마다 올린다 */
-  var V = '20261228a';
+  var V = '20261229a';
   var PARAMS = { N: 65536, r: 8, p: 1 }, PWLEN = 10;
   var root = document.documentElement, META = JSON.parse(document.getElementById('meta').textContent);
   var KURS = window.SODA_KURS || {}, LV = KURS.lv || 'A2', LVK = LV.toLowerCase();
@@ -201,7 +201,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     catch (e) { var w = new Error('wrong'); w.wrong = true; throw w; }
     say('챕터를 여는 중입니다…'); await frame();
     var html = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    return { html: html, kb: kb, audio: audioOf(m, key, subtle), lehrer: function () { return lehrerExp(m, key, subtle); } };
+    return { html: html, kb: kb, audio: audioOf(m, key, subtle), notiz: notizOf(m, key, subtle), lehrer: function () { return lehrerExp(m, key, subtle); } };
   }
   /* 선생님용 Explikation 자료(2026-12-25): 'NN lehrer.bin' = iv(12) + AES-256-GCM(gzip(JSON)), 추가 인증 값은 aad + '-lehrer', 열쇠는 본문과 같다.
      선생님용으로 열 때만 받아 본문에 <script id="sda-lehrer"> 로 넣는다(학생 화면에는 받지도 넣지도 않는다). 파일이 없거나 풀지 못하면 학생용과 같은 Explikation 이 나온다.
@@ -214,6 +214,28 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
       JSON.parse(t);
       return '<script type="application/json" id="sda-lehrer">' + t.replace(/<\//g, '<\\/') + '<\/script>';
     } catch (e) { return ''; }
+  }
+
+  /* 수업 노트 PDF(2026-12-29): 'NN notiz.bin' = iv(12) + AES-256-GCM(PDF), 추가 인증 값은 aad + '-notiz', 열쇠는 본문과 같다.
+     선생님용 Explikation의 「수업 노트 PDF」를 눌렀을 때만 받아 풀고 저장한다(챕터 안에서 parent.SODA_NOTIZ). 학생용으로 열면 이 함수를 넘기지 않는다.
+     만드는 방법은 kurs/README.md 「수업 노트 PDF」 */
+  function notizOf(m, key, subtle) {
+    var made = null, name = ('수업 노트 SODA ' + LV + ' ' + m.no + ' ' + m.title).replace(/[^\p{L}\p{N} .\-]/gu, ' ').replace(/\s+/g, ' ').replace(/[ .]+$/, '') + '.pdf';
+    return {
+      save: function (prog) {
+        if (!made) {
+          var p = made = getBytes(m.text.replace(/text\.bin$/, 'notiz.bin'), prog).then(function (f) {
+            return subtle.decrypt({ name: 'AES-GCM', iv: f.subarray(0, 12), additionalData: new TextEncoder().encode(m.aad + '-notiz') }, key, f.subarray(12));
+          }).then(function (pt) { return URL.createObjectURL(new Blob([pt], { type: 'application/pdf' })); });
+          p.catch(function () { if (made === p) made = null; });
+        }
+        return made.then(function (u) {
+          var a = document.createElement('a'); a.href = u; a.download = name;
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        });
+      },
+      close: function () { if (made) made.then(function (u) { setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }, function () {}); made = null; }
+    };
   }
 
   var FS_STEPS = [0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], FS_KEY = 'soda-kurs-fs';
@@ -1653,7 +1675,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
   };
 
   /* ───── 챕터 읽기 화면 ───── */
-  var OPEN = 'soda-kurs:open:' + LVK, lastHtml = null, reading = null, viewNow = '', viewWant = '';
+  var OPEN = 'soda-kurs:open:' + LVK, lastHtml = null, reading = null, viewNow = '', viewWant = '', notizNow = null;
   function noteOpen() { ss(OPEN, reading ? JSON.stringify({ no: reading.no, view: viewNow }) : ''); }
   /* 새로고침했거나 다른 기기에서 저장한 내용을 받아 챕터를 다시 그릴 때, 보던 파트로 돌아가게 알린다 */
   function restoreView() { return /^(exp|arb|ueb)$/.test(viewWant) ? '<script>window.SODA_VIEW0="' + viewWant + '"<\/script>' : ''; }
@@ -1688,6 +1710,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     if (KMODE !== 'lehrer') html = stuStage(html);
     lastHtml = html; reading = m; kapKey = got.kb || null; viewNow = view || ''; viewWant = view || '';
     window.SODA_AUDIO = got.audio;
+    notizNow = got.notiz; window.SODA_NOTIZ = KMODE === 'lehrer' ? got.notiz.save : null;
     $('reader').removeAttribute('data-bar');
     var f = document.createElement('iframe');
     f.srcdoc = injectFS(html); f.title = '챕터 본문'; f.setAttribute('allow', 'autoplay');
@@ -1702,6 +1725,7 @@ function sodaScrypt(pw, salt, N, r, p, dkLen, subtle) {
     if (r.className !== 'on') return;
     r.className = ''; r.textContent = ''; r.removeAttribute('data-bar');
     if (window.SODA_AUDIO) { try { window.SODA_AUDIO.close(); } catch (e) {} window.SODA_AUDIO = null; }
+    if (notizNow) { notizNow.close(); notizNow = null; } window.SODA_NOTIZ = null;
     lastHtml = null; reading = null; kapKey = null; viewNow = ''; viewWant = ''; noteOpen();
     document.body.style.overflow = '';
     document.title = TITLE;

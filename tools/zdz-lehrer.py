@@ -6,7 +6,7 @@
   python3 tools/zdz-lehrer.py check  ../ZdZ --passwords 비밀번호.html                    # 본문이 바뀌어 다시 써야 할 자료가 있는지
   python3 tools/zdz-lehrer.py key    ../ZdZ --passwords 새비밀번호.html --old 예전비밀번호.html   # A2 · B1 챕터 비밀번호를 바꿨을 때 key.json 을 새 비밀번호로
 
-텍스트는 파일 이름의 번호로 적습니다(A2–B1은 01 ~ 18, B2는 b2-01 ~). 비밀번호 파일은 관리자 화면에 등록하는 챕터 비밀번호 HTML입니다.
+텍스트는 파일 이름의 번호로 적습니다(A2–B1은 01처럼, B2는 b2-01처럼). 비밀번호 파일은 관리자 화면에 등록하는 챕터 비밀번호 HTML입니다.
 글 파일은 잠금을 푼 자료이므로 저장소에 올리지 않습니다. 필요한 것: pip install cryptography
 """
 import argparse, base64, glob, gzip, hashlib, html, json, os, re, secrets, sys
@@ -333,7 +333,7 @@ def main():
     if a.was == 'unpack': open(a.file, 'w', encoding='utf-8').write(dump(T, T.read(k))); print(T.name, '→', a.file); return
     data, err = parse(T, open(a.file, encoding='utf-8').read())
     if err: sys.exit('\n'.join(err))
-    T.write(k, data); print('잠갔습니다:', T.path, '' if T.boot() else '\n이 페이지에 zl-boot 또는 ZK 줄이 없습니다. README 「선생님용」의 새 텍스트 부분을 보십시오.')
+    T.write(k, data); print('잠갔습니다:', T.path, '\n수업 노트 PDF도 다시 만드십시오: python3 tools/notiz/notiz.py make', a.repo, a.no, '--passwords …', '' if T.boot() else '\n이 페이지에 zl-boot 또는 ZK 줄이 없습니다. README 「선생님용」의 새 텍스트 부분을 보십시오.')
 
 
 if __name__ == '__main__': main()

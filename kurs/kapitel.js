@@ -478,7 +478,21 @@
     var h = '<header class="hero lt-hero" id="hero"><p class="eyebrow">Explikation · 선생님용</p><h1 lang="de">' + esc(D.title) + '</h1>';
     if (D.subtitle) h += '<p class="sub" lang="de">' + esc(D.subtitle) + '</p>';
     if (D.note) h += '<p class="lead note">' + esc(D.note) + '</p>';
+    if (notiz()) h += '<div class="lt-dl"><button type="button" class="lt-pdf" data-action="notiz" title="이 챕터의 설명을 모은 수업 노트를 PDF로 내려받습니다"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.2M6.2 8.6 10 12.4l3.8-3.8M4 16.2h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>수업 노트 PDF</span></button><p role="status"></p></div>';
     return h + '</header>';
+  }
+  /* 수업 노트 PDF(2026-12-29): 이 챕터의 설명을 모아 둔 PDF. 위 창(shell.js)이 선생님용으로 열 때만 넘기는 SODA_NOTIZ 가 받아서 저장한다 */
+  function notiz() { try { return typeof parent.SODA_NOTIZ === 'function' ? parent.SODA_NOTIZ : null; } catch (e) { return null; } }
+  function saveNotiz(b) {
+    var f = notiz(), s = $('span', b), st = $('p', b.parentNode), name = '수업 노트 PDF';
+    if (!f || b.getAttribute('aria-busy')) return;
+    function say(t, bad) { st.textContent = t; st.className = bad ? 'x' : ''; }
+    b.setAttribute('aria-busy', 'true'); s.textContent = '받는 중…'; say('');
+    f(function (p) { s.textContent = '받는 중 ' + p + '%'; }).then(function () {
+      say(/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps/i.test(navigator.userAgent) ? '앱 안의 화면에서는 저장되지 않을 수 있습니다. 그때는 다른 브라우저로 여십시오.' : '내려받기를 시작했습니다.');
+    }, function (e) {
+      say(e && e.message === 'fetch' ? '이 챕터의 수업 노트가 아직 없습니다.' : '받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오.', true);
+    }).then(function () { b.removeAttribute('aria-busy'); s.textContent = name; });
   }
   function lehrer() {
     var h = '<section class="sec lt" id="sec-lt" aria-labelledby="h-lt"><div class="sec-h"><span class="no" aria-hidden="true">1</span><div><h2 id="h-lt">본문 해설</h2><p>밑줄이 있는 말에 마우스를 올리면 설명이 나옵니다. 색을 칠한 핵심 낱말에는 동의어와 뉘앙스 차이가, 분리동사에는 다른 전철이 붙었을 때의 뜻이, 전치사 결합과 NVV에는 다른 전치사 · 동사와 쓸 때의 차이가 나옵니다. 누르면 그대로 남아 있습니다.</p></div></div>';
@@ -713,6 +727,7 @@
       case 'core': state.core = !state.core; applyFilter(); break;
       case 'play': togglePlay(); break;
       case 'say': playSeg(+art.dataset.n); break;
+      case 'notiz': saveNotiz(a); break;
       case 'lt-l': case 'lt-k': var lk = a.dataset.action.slice(3); ltMask(lk, !V.classList.contains('m-lt-' + lk)); break;
     }
   });
