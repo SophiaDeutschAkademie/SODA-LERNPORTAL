@@ -251,7 +251,7 @@ def main():
         elif a.was == 'pack':
             data, err = parse(kap, open(a.file, encoding='utf-8').read())
             if err: sys.exit('\n'.join(err))
-            kap.write(data); print(m['no'], '잠갔습니다:', kap.path, '\n수업 노트 PDF도 다시 만드십시오: python3 tools/notiz/notiz.py make', a.repo, m['no'], '--passwords …')
+            kap.write({**(kap.read() or {}), **data}); print(m['no'], '잠갔습니다:', kap.path, '\n수업 노트 PDF도 다시 만드십시오: python3 tools/notiz/notiz.py make', a.repo, m['no'], '--passwords …')
         else:
             d = kap.read()
             bad = [s['n'] for s in kap.sents if d and d['s'].get(str(s['n']), {}).get('d') != s['de']]

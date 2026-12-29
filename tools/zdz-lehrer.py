@@ -333,7 +333,7 @@ def main():
     if a.was == 'unpack': open(a.file, 'w', encoding='utf-8').write(dump(T, T.read(k))); print(T.name, '→', a.file); return
     data, err = parse(T, open(a.file, encoding='utf-8').read())
     if err: sys.exit('\n'.join(err))
-    T.write(k, data); print('잠갔습니다:', T.path, '\n수업 노트 PDF도 다시 만드십시오: python3 tools/notiz/notiz.py make', a.repo, a.no, '--passwords …', '' if T.boot() else '\n이 페이지에 zl-boot 또는 ZK 줄이 없습니다. README 「선생님용」의 새 텍스트 부분을 보십시오.')
+    T.write(k, {**(T.read(k) or {}), **data}); print('잠갔습니다:', T.path, '\n수업 노트 PDF도 다시 만드십시오: python3 tools/notiz/notiz.py make', a.repo, a.no, '--passwords …', '' if T.boot() else '\n이 페이지에 zl-boot 또는 ZK 줄이 없습니다. README 「선생님용」의 새 텍스트 부분을 보십시오.')
 
 
 if __name__ == '__main__': main()
