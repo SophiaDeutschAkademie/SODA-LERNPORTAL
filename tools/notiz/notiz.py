@@ -15,7 +15,7 @@ import argparse, collections, glob, hashlib, importlib.util, io, json, os, re, s
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 sys.dont_write_bytecode = True
-STAND = 1
+STAND = 2
 HIER = os.path.dirname(os.path.abspath(__file__)); KURS = os.path.join(HIER, '..', '..', 'kurs')
 
 
@@ -44,6 +44,11 @@ KLEIN = set('''ab aber achten als am an anders angesichts anstatt atmen auch auf
     in indem infolge ist je jede jeder jedes kaum kein keine keinen klingt kurz kurze lange laut man mehr mein meine mir mit nach nachdem neben neue nicht nichts nie noch nur nächste ob obwohl oder ohne praktisch
     produziert rot sein seine seit seitdem sich sie sind so sobald solange sowohl statt traurig trotz um und unter vergeblich viele von vor was weder wegen weil weiter wenn wer werden wie wieder wir wird wo wusste
     während wäre zu zum zur zwar zwischen über'''.split())
+
+
+def zeichen(t):
+    """곧은 따옴표를 화면의 다른 글처럼 둥글게: '…' → ‘…’, waren's → waren’s"""
+    return re.sub(r"'([^']+)'", r'‘\1’', re.sub(r"(?<=[A-Za-zÄÖÜäöüß])'(?=[A-Za-zäöüß])", '’', t))
 
 
 def praep(t, p):
@@ -155,9 +160,9 @@ class Zdz:
         S = J['s']; i = s.index('<script>var DATA=') + 17; T1 = json.loads(s[i:s.index('</script>', i)].rstrip().rstrip(';'))['t1']; gap = []
         for n in sorted(S, key=int):
             for g in S[n].get('g', []):
-                q = T1[str(g[0])]; gap.append({'g': g[0], 'n': int(n), 'w': q['o'][q['a']], 'b': 'abcdefgh'[q['a']], 's': q['e'], 'o': [['abcdefgh'[i], o] for i, o in enumerate(q['o']) if i != q['a']]})
+                q = T1[str(g[0])]; gap.append({'g': g[0], 'n': int(n), 'w': q['o'][q['a']], 'b': 'abcdefgh'[q['a']], 's': zeichen(q['e']), 'o': [['abcdefgh'[i], o] for i, o in enumerate(q['o']) if i != q['a']]})
         gap.sort(key=lambda q: q['g'])
-        unter = re.sub(r'\s+', ' ', K.html.unescape(re.sub(r'<[^>]+>', '', re.search(r'<p class="genre">(.*?)</p>', s, re.S).group(1)))).strip()
+        unter = re.sub(r'\s+', ' ', K.html.unescape(re.sub(r'<[^>]+>', '', re.search(r'<p class="genre">(.*?)</p>', s, re.S).group(1)))).strip(); unter = zeichen(unter)
         return {'id': ('zb2-' if self.b2 else 'za-') + self.no, 'no': self.no.zfill(2), 'titel': self.t.s[0]['d'], 'unter': unter, 'abs': [list(range(p[1], p[2] + 1)) for p in J['p']], 'saetze': {n: markiert(S[n]) for n in S}, 'luecken': gap, **inhalt(S)}
 
 
@@ -249,7 +254,7 @@ class Druck:
         for o in [{'t': '본문', 's': 1, 'k': []}] + [{**o, 'k': []} for o in r['out'][0]['k']] if einzeln else [{'t': '차례', 's': 2, 'k': []}] + r['out']:
             m = W.add_outline_item(o['t'], o['s'] - 1, is_open=False)
             for q in o['k']: W.add_outline_item(q['t'], q['s'] - 1, parent=m)
-        W.add_metadata({'/Title': titel, '/Author': 'Sophia Deutsch Akademie', '/Subject': unter + ' (선생님용)', '/Keywords': marke})
+        W.add_metadata({'/Title': titel, '/Author': 'Sophia Deutsch Akademie', '/Subject': unter, '/Keywords': marke})
         W.page_mode = '/UseOutlines'; W.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True); W.pdf_header = '%PDF-1.7'
         out = io.BytesIO(); W.write(out)
         self.leer = r['leer']
