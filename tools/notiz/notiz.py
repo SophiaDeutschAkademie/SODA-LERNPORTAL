@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""선생님용 Explikation의 설명을 챕터마다 「수업 노트」 PDF로 만들어 잠급니다. 팝업의 짧은 설명 대신 자료의 nz에 있는 풀어 쓴 설명과 예문을 씁니다. 선생님용 화면의 「수업 노트 PDF」 버튼이 내려받는 파일입니다.
+"""선생님용 Explikation의 자료를 챕터마다 「수업 노트」 PDF로 만들어 잠급니다. 본문을 문장마다 칸별 직역과 함께 싣고, 그 문장에 나온 문법과 낱말, 표현을 바로 아래에 정리합니다. 선생님용 화면의 「수업 노트 PDF」 버튼이 내려받는 파일입니다.
 
   python3 tools/notiz/notiz.py make  ../SODA-B1 [03 05 …] --passwords 비밀번호.html   # 'NN notiz.bin'. 번호를 적지 않으면 모든 챕터
   python3 tools/notiz/notiz.py make  ../ZdZ [01 b2-08 …] --passwords 비밀번호.html    # lehrer/<텍스트 이름>.notiz.bin
-  python3 tools/notiz/notiz.py check ../SODA-B1 --passwords 비밀번호.html             # 설명이 바뀌어 다시 만들어야 하는 챕터가 있는지
+  python3 tools/notiz/notiz.py check ../SODA-B1 --passwords 비밀번호.html             # 자료가 바뀌어 다시 만들어야 하는 챕터, 노트의 글이 아직 없는 챕터가 있는지
   python3 tools/notiz/notiz.py band  ../SODA-B1 --out 폴더 --passwords 비밀번호.html  # 모든 챕터를 한 권으로(표지 · 차례 · 찾아보기). 저장소에는 넣지 않습니다
-  python3 tools/notiz/notiz.py unpack ../SODA-B1 03 b1-03-nz.json --passwords 비밀번호.html # 노트에만 나오는 풀어 쓴 설명과 예문(nz)을 글 파일로
+  python3 tools/notiz/notiz.py unpack ../SODA-B1 03 b1-03-nz.json --passwords 비밀번호.html # 노트에만 나오는 글(nz)을 글 파일로
   python3 tools/notiz/notiz.py pack   ../SODA-B1 03 b1-03-nz.json --passwords 비밀번호.html # 고친 글 파일을 검사해 다시 잠금. 그다음 make
 
 --out 폴더를 주면 잠그지 않은 PDF도 그 폴더에 둡니다. 잠그지 않은 PDF에는 본문이 들어 있으므로 저장소에 올리지 않습니다.
 비밀번호는 tools/kurs-lehrer.py 와 같이 --passwords(관리자 화면에 등록하는 챕터 비밀번호 HTML) 또는 --password 로 줍니다. ZdZ는 --passwords 만 됩니다.
-바뀌지 않은 챕터는 건너뜁니다(PDF의 Keywords 에 자료의 지문을 적어 둡니다). 쪽 모양은 notiz.js · notiz.css 이고, 모양을 바꾸면 아래 STAND 를 올립니다.
-필요한 것: Chrome, 시스템 글꼴 Noto Sans CJK, pip install cryptography fonttools playwright pypdf (brotli 모듈이 없으면 node 로 대신합니다)
+바뀌지 않은 챕터는 건너뜁니다(PDF의 Keywords 에 자료의 지문을 적어 둡니다). 쪽 모양은 notiz.js · notiz.css, 글꼴은 schrift/ 이고, 모양을 바꾸면 아래 STAND 를 올립니다. 글(nz)의 형식은 kurs/README.md 「수업 노트 PDF」에 있습니다.
+필요한 것: Chrome, pip install cryptography playwright pypdf
 """
-import argparse, collections, glob, hashlib, importlib.util, io, json, os, re, secrets, shutil, subprocess, sys, tempfile, types
+import argparse, collections, glob, hashlib, importlib.util, io, json, os, re, secrets, shutil, sys, tempfile
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 sys.dont_write_bytecode = True
-STAND = 3
+STAND = 5
 HIER = os.path.dirname(os.path.abspath(__file__)); KURS = os.path.join(HIER, '..', '..', 'kurs')
 
 
@@ -30,15 +30,14 @@ K, Z = modul('kurs-lehrer'), modul('zdz-lehrer')
 LET, spots, voll = K.LET, K.spots, K.voll
 # 과정마다: 이름, 큰 글자, 쪽 위의 이름, 표지의 작은 글, 색, 옅은 색
 INFO = {'A2': ('SODA A2', 'A2', 'A2', 'A2 과정 본문 해설', '#3B6785', '#E1EAF0'),
-        'B1': ('SODA B1', 'B1', 'B1', 'B1 과정 본문 해설', '#386A5B', '#E0ECE7'),
+        'B1': ('SODA B1', 'B1', 'B1', 'B1 과정 본문 해설', '#2C6E5D', '#E0EFE9'),
         'B2': ('SODA B2', 'B2', 'B2', 'B2 과정 본문 해설', '#64507C', '#EAE4F0'),
-        'C1': ('SODA C1', 'C1', 'C1', 'C1 과정 본문 해설', '#1F5661', '#DEEAEC'),
-        'ZdZ A2-B1': ('Zwischen den Zeilen A2–B1', 'A2–B1', 'ZdZ A2–B1', 'A2–B1 텍스트 해설', '#3F4F87', '#E5E8F3'),
-        'ZdZ B2': ('Zwischen den Zeilen B2', 'B2', 'ZdZ B2', 'B2 텍스트 해설', '#2D3560', '#E2E4EE')}
+        'C1': ('SODA C1', 'C1', 'C1', 'C1 과정 본문 해설', '#1C6A7A', '#DDEBEE'),
+        'ZdZ A2-B1': ('Zwischen den Zeilen A2–B1', 'ZdZ', 'ZdZ A2–B1', 'A2–B1 텍스트 해설', '#3F4F87', '#E5E8F3'),
+        'ZdZ B2': ('Zwischen den Zeilen B2', 'ZdZ', 'ZdZ B2', 'B2 텍스트 해설', '#84476A', '#F1E4EB')}
 
 
 # ---------- 선생님용 자료 → 노트의 내용 ----------
-ZUS = {'am': 'an', 'im': 'in', 'beim': 'bei', 'vom': 'von', 'zur': 'zu'}
 WA = ['동사', '명사', '형용사', '부사', '접속사', '전치사', '대명사']
 # 문장 첫머리라서 대문자로 적힌 말 가운데 명사가 아닌 것. 이 챕터 안에 소문자로 나온 적이 없어도 소문자로 적는다
 KLEIN = set('''ab aber achten als am an anders angesichts anstatt atmen auch auf aufgrund aus außer bei beim besonders bevor bis bitte da damit dann darüber das dass davon dem den denn der des deshalb
@@ -53,47 +52,7 @@ def zeichen(t):
     return re.sub(r"'([^']+)'", r'‘\1’', re.sub(r"(?<=[A-Za-zÄÖÜäöüß])'(?=[A-Za-zäöüß])", '’', t))
 
 
-def praep(t, p):
-    """본문의 낱말이 전치사 p 인지: für, fürs, dafür, wofür, füreinander"""
-    return ZUS.get(t.lower()) == p or bool(re.match(r'^((da|wo|hier)r?)?' + p + r'([msn]|r?einander)?$', t.lower()))
-
-
-def farbe(d, y, r):
-    """결합에서 글자 색을 달리할 자리: NVV는 자리 모두, 나머지는 전치사만"""
-    if y[0] == 'n': return [r]
-    t = d[r[0]:r[1]]
-    return [(r[0] + m.start(), r[0] + m.end()) for m in re.finditer(r'[A-Za-zÀ-ÖØ-öø-ÿ]+', t) if praep(m.group(0), y[3]) and not (m.group(0).lower() == 'zu' and m.end() < len(t))]
-
-
 def kern(v): return bool(v[3] or v[4] or v[5])
-
-
-def markiert(x):
-    """문장 → [[글, 밑줄 · 배경, 글자 색, 빈칸 번호], …]. 선생님용 화면과 같은 색을 쓴다"""
-    d = x['d']; n = len(d); bg = [''] * n; col = [''] * n; gap = [0] * n
-    for w in x.get('w', []):
-        v = voll(w)
-        for a, b in spots(d, w[1]) or []:
-            for i in range(a, b): bg[i] = 'k' if kern(v) or v[6] else v[0]
-    for y in x.get('c', []):
-        for r in spots(d, y[-1]) or []:
-            for i in range(*r): bg[i] = bg[i] or 'c'
-            for a, b in farbe(d, y, r):
-                for i in range(a, b): col[i] = 'b'
-            a = r[0]
-            while a < r[1] and bg[a] == 'c' and not LET.match(d[a]): bg[a] = ''; a += 1
-    for w in x.get('w', []):
-        for v in voll(w)[11]:
-            if not v[8]:
-                for i in range(*v[10]): col[i] = 'v'
-    for g in x.get('g', []):
-        for i in range(g[1], g[2]): gap[i] = g[0]
-    out = []
-    for i in range(n):
-        c = (bg[i], col[i], gap[i])
-        if out and out[-1][1] == c: out[-1][0] += d[i]
-        else: out.append([d[i], c])
-    return [[t, *c] for t, c in out]
 
 
 def doppelt(x, w, v):
@@ -122,7 +81,7 @@ def inhalt(S):
             for y in v[6]: KE.append({'w': anfang(y[0], y[7]), 't': '', 'a': y[7], 's': y[1], 'e': y[6], 'y': y[2], 'g': y[3], 'u': y[4], 'x': y[5], 'n': ni})
             if v[2] and not eig:
                 if v[0] == 'n' and len(v[11]) == 1 and not v[6]: zus = v[2]
-                elif not doppelt(x, w, v): G.append({'n': ni, 'w': wort, 'b': v[8], 'a': v[0], 's': v[2], 'e': v[9]})
+                elif gezeigt(x, w): G.append({'n': ni, 'w': wort, 'a': v[0], 's': v[2]})
             for q in v[11]:
                 k = (q[5], q[6], q[7])
                 if k not in V: V[k] = {'v': q[0], 'gef': q[1], 'sinn': q[2], 'ba': q[3], 'bs': q[4], 'verb': q[5], 'ko': q[6], 'mehr': q[7], 'ins': q[8], 'r': q[9], 'n': [ni], 'z': [zus] if zus else []}; continue
@@ -137,40 +96,94 @@ def inhalt(S):
     return {'kern': KE, 'vor': sorted(V.values(), key=lambda q: (q['v'], q['n'][0])), 'komb': sorted(P.values(), key=lambda q: (q['y'][3].lower(), q['n'][0])), 'nvv': list(N.values()), 'gram': G}
 
 
-def tafel(e, i): y = e['y']; return '|'.join(sorted([y[1]] + [z[0] for z in y[i]]))
-def fw(z): return ('*' if z[4] else '') + z[0] + '/' + z[1]
-def vtafel(e): return '|'.join(sorted([e['verb'] + '=' + e['ko']] + [z[2] + '=' + z[3] for z in e['r']])) # 같은 동사가 다른 뜻으로 묶인 표가 있어 뜻까지 적는다
+def schluessel(e, art):
+    """표의 열쇠: 낱말 묶음은 낱말들, 나머지는 ‘표현=뜻’들을 정렬해 |로 잇는다"""
+    if art == 'k': return '|'.join(sorted([e['w']] + [y[0] for y in e['y']]))
+    return '|'.join(sorted(r[0] + '=' + r[1] for r in zeilen(e, art)))
 
 
-def schluessel(D):
-    """이 챕터의 표가 nz에서 찾는 열쇠. 형식은 kurs/README.md 「수업 노트 PDF」"""
-    o = {a: [] for a in 'kretqvs'}
-    for e in D['kern']: o['k'].append('|'.join(sorted([e['w']] + [y[0] for y in e['y']])))
-    for e in D['komb']: y = e['y']; o['r'].append(tafel(e, 9)); o['t'] += [t for t in [y[8]] + [z[5] for z in y[9]] if t]; o['q'] += ['|'.join(z[1:4]) for z in y[9]]
-    for e in D['nvv']: y = e['y']; o['r'].append(tafel(e, 5)); o['e'] += ['|'.join(q[:2]) for q in [y[1:3]] + y[5]]
-    for e in D['vor']: o['r'] += [vtafel(e)] if e['r'] else []; o['v'] += [e['verb'] + '|' + e['ko']] + [z[2] + '|' + z[3] for z in e['r']]; o['s'] += [fw(z) for z in e['r']]
-    return {a: sorted(set(L)) for a, L in o.items()}
+def zeilen(e, art):
+    """결합 p · NVV n · 분리동사 v 의 줄 [표현, 뜻, 전치사나 전철, 격이나 느낌, 뜻이나 비분리]. 첫 줄이 본문에 나온 말이다"""
+    if art == 'v': return [[e['verb'], e['ko'], e['v'], e['gef'], e['ins']]] + [[z[2], z[3], z[0], z[1], z[4]] for z in e['r']]
+    y = e['y']
+    if art == 'p': return [[y[1], y[7], y[3], y[4], y[5]]] + [[z[0], z[4], z[1], z[2], z[3]] for z in y[9]]
+    return [[y[1], y[2], '', '', '']] + [[z[0], z[1], '', '', ''] for z in y[5]]
 
 
-def erweitern(D, nz):
-    """팝업의 짧은 설명 대신 풀어 쓴 설명과 예문(자료의 nz)을 넣어 표의 줄로 만든다. nz에 없는 것은 팝업의 설명을 그대로 쓴다
-    줄 = [표현, 뜻, 설명, [[독일어, 한국어]…], …]. 첫 줄이 본문에 나온 말이다"""
-    G = lambda a, k: nz.get(a, {}).get(k)
-    for e in D['kern']:
-        W = [[e['w'], e['s'], e['e']]] + [[y[0], y[1], y[2]] for y in e['y']]; x = G('k', '|'.join(sorted(w[0] for w in W)))
-        e['z'] = [[w, *(x['w'][w] if x else [' · '.join(re.findall(r'‘([^’]+)’', s)), s]), b] for w, s, b in W]
-        e['v'] = x['v'] if x else []; e['u'] = x['u'] if x else e['u']
-    for e in D['komb']:
-        y = e['y']; b = lambda t: [[t, G('t', t) or '']] if t else []
-        e['z'] = [[y[1], y[7], y[6], b(y[8]), y[3], y[4], y[5]]] + [[z[0], z[4], G('q', '|'.join(z[1:4])) or '', b(z[5]), z[1], z[2], z[3]] for z in y[9]]
-        e['u'] = G('r', tafel(e, 9)) or y[10]
-    for e in D['nvv']:
-        y = e['y']; e['z'] = []; e['u'] = G('r', tafel(e, 5)) or y[6]
-        for q in [[y[1], y[2], y[4]]] + [[z[0], z[1], ''] for z in y[5]]: x = G('e', q[0] + '|' + q[1]); e['z'].append([q[0], q[1], q[2] or (x[0] if x else ''), [[x[1], x[2]]] if x else []])
-    for e in D['vor']:
-        v = lambda a, b: [G('v', a + '|' + b)] if G('v', a + '|' + b) else []; e['u'] = G('r', vtafel(e)) or ''
-        e['q'] = [[e['verb'], e['ko'], e['sinn'], v(e['verb'], e['ko']), e['v'], e['gef']]] + [[z[2], z[3], G('s', fw(z)) or '', v(z[2], z[3]), z[0], z[1], z[4]] for z in e['r']]
-    return D
+REIHE = (('kern', 'K', 'k', 'k'), ('nvv', 'N', 'n', 'x'), ('komb', 'P', 'p', 'x'), ('vor', 'V', 'v', 'v')) # 한 문장 안의 차례: (자료, 표의 종류, 열쇠의 종류, nz의 자리)
+
+
+def tafeln(I, nz):
+    """설명을 처음 나온 문장에 표로 붙인다: {문장: [{a 종류, t 이름, m 뜻, d 다른 점, h 참고, z: [{w, m 뜻, t 이럴 때, n 쓰임, d 예문, k 번역, x, ist 본문의 말, ant 반의어}]}]}. nz에 글이 없으면 설명 상자의 글로 채운다"""
+    T = {}
+    for q, A, s, a in REIHE:
+        for e in I[q]:
+            x = nz.get(a, {}).get(schluessel(e, s))
+            if A == 'K':
+                W = [[e['w'], e['s']]] + [[y[0], y[1]] for y in e['y']]; b = (x or {}).get('b') or (e['g'][0][:2] if e['g'] else None)
+                Z = [{'w': w, 'm': r[0], 't': r[1], 'n': r[2], 'd': r[3], 'k': r[4], 'x': []} for w, r in ((w, x['w'][w]) for w, _ in W)] if x else [{'w': w, 'm': ' · '.join(re.findall(r'‘([^’]+)’', s0)), 't': s0, 'n': '', 'd': '', 'k': '', 'x': []} for w, s0 in W]
+                if b: Z[0]['ant'] = b
+                g = {'t': x['t'], 'd': x['d'], 'h': x['h']} if x else {'t': e['w'], 'd': e['u'], 'h': ''}; n = e['n']
+            else:
+                L = zeilen(e, s); Z = [{'w': r[0], 'm': r[1], **dict(zip('tndk', x['w'][r[0] + '=' + r[1]] if x else ('', '', '', ''))), 'x': r[2:]} for r in L]
+                g = {k: x[k] for k in 'tmdh'} if x else {'t': L[0][0], 'm': L[0][1], 'd': '', 'h': ''}; n = e['n'][0]
+            Z[0]['ist'] = True; g = {'a': A, **g, 'z': Z}; L = T.setdefault(n, [])
+            if not any(vereint(alt, g) for alt in L): L.append(g)
+    return T
+
+
+def vereint(g, h):
+    """한 문장에서 거의 같은 표가 두 번 나오면(Sobald ich angehe, geht er aus) 표 h를 g에 합친다: 본문에 나온 말들을 앞에 둔다"""
+    a = {(z['w'], z['m']): z for z in g['z']}; gleich = [z for z in h['z'] if (z['w'], z['m']) in a]
+    if g['a'] != h['a'] or len(gleich) < 3: return False
+    z = h['z'][0]; k = (z['w'], z['m']); ist = [y for y in g['z'] if y.get('ist')]
+    if h['h'] and h['h'] != g['h']: g.setdefault('h2', []).append([z['w'], h['h']])
+    if k in a: a[k]['ist'] = True
+    neu = [] if k in a and a[k] in ist else [a.get(k, z)]
+    g['z'] = ist + neu + [y for y in g['z'] if not y.get('ist')] + [y for y in h['z'][1:] if (y['w'], y['m']) not in a]
+    return True
+
+
+def innen(x, w):
+    """설명이 있는 자리가 결합의 자리 안에 다 들어가는지"""
+    C = {i for y in x.get('c', []) for r in spots(x['d'], y[-1]) or [] for i in range(*r)}; R = spots(x['d'], w[1]) or []
+    return bool(R) and all(i in C or not LET.match(x['d'][i]) for r in R for i in range(*r))
+
+
+def gezeigt(x, w):
+    """문법 · 말뜻 줄로 보일 설명인지: 결합의 표가 이미 말하는 한 문장짜리 뜻풀이는 뺀다"""
+    v = voll(w)
+    return bool(v[2]) and not kern(v) and not (v[0] == 'n' and len(v[11]) == 1 and not v[6]) and not doppelt(x, w, v) and not (innen(x, w) and re.match(r'^[^.]*[은는] [^.]*‘[^’]*’[^.]*\.$', v[2].replace(' … ', ' ')))
+
+
+def marken(x):
+    """본문에 표시할 자리: [[자리들, k 견주는 낱말 · x 결합과 분리동사 · g 설명이 있는 말, 낱말], …]"""
+    M = []
+    for w in x.get('w', []):
+        v = voll(w); R = [list(r) for r in spots(x['d'], w[1]) or []]
+        if not R: continue
+        if kern(v): M.append([R, 'k', v[8] or re.sub(r'#\d+', '', v[1])])
+        for y in v[6]: M.append([R, 'k', y[0]])
+        if v[11]: M.append([R, 'x', ''])
+        if gezeigt(x, w): M.append([R, 'g', ''])
+    for y in x.get('c', []):
+        R = [list(r) for r in spots(x['d'], y[-1]) or []]
+        if R: M.append([R, 'x', ''])
+    return M
+
+
+def notiz(D, S, nz):
+    """챕터의 자료 + 노트의 글(nz) → 쪽을 만드는 데 쓰는 구조. D = id, no, titel, unter, abs(문단마다 문장 번호), luecken"""
+    I = inhalt(S); A, G, X = nz.get('a') or [[i, i, '%d문단' % i, ''] for i in range(1, len(D['abs']) + 1)], {}, {}
+    for g in I['gram']: G.setdefault(g['n'], []).append([g['w'], g['s'], g['a']])
+    for g in D.pop('luecken', []): X.setdefault(g['n'], []).append(g)
+    s = {}
+    for n in S:
+        x = S[n]; c, l = (nz.get('s', {}).get(n) or '').split(' / '), x['l'].split(' / ')
+        if ' '.join(c) != x['d'] or len(c) != len(l): c, l = [x['d']], [x['l'].replace(' / ', ' ')]
+        s[n] = {'d': x['d'], 'c': c, 'l': l, 'k': x['k'], 'm': marken(x), **({'g': x['g']} if x.get('g') else {})}
+    return {**D, 'ko': nz.get('t', ''), 'stueck': any(a != b for a, b, *_ in A), 'abs': [{'t': t, 's': z, 'n': [n for p in D['abs'][a - 1:b] for n in p], 'p': D['abs'][a - 1:b]} for a, b, t, z in A],
+            'saetze': s, 'gram': G, 'luecken': X, 'lz': bool(X), 'tafeln': tafeln(I, nz), 'H': [{'t': g[0], 'f': g[1], 's': g[2], 'z': g[3]} for g in nz.get('g', [])]}
 
 
 class Kurs:
@@ -182,11 +195,11 @@ class Kurs:
     def lesen(self): return self.k.read()
     def schreiben(self, J): self.k.write(J)
 
-    def daten(self):
+    def roh(self):
+        """(챕터의 틀, 문장마다의 자료, 노트의 글)"""
         J, D = self.lesen(), self.k.data
         if not J: return None
-        S = J['s']
-        return erweitern({'id': self.kurs.lower() + '-' + self.no, 'no': self.no, 'titel': D['title'], 'unter': D.get('subtitle') or '', 'abs': D['paragraphs'], 'saetze': {n: markiert(S[n]) for n in S}, **inhalt(S)}, J.get('nz') or {})
+        return {'id': self.kurs.lower() + '-' + self.no, 'no': self.no, 'titel': D['title'], 'unter': D.get('subtitle') or '', 'abs': D['paragraphs']}, J['s'], J.get('nz') or {}
 
 
 class Zdz:
@@ -198,111 +211,61 @@ class Zdz:
     def lesen(self): return self.t.read(self.key)
     def schreiben(self, J): self.t.write(self.key, J)
 
-    def daten(self):
+    def roh(self):
         J = self.lesen(); s = self.t.src
         if not J: return None
         S = J['s']; i = s.index('<script>var DATA=') + 17; T1 = json.loads(s[i:s.index('</script>', i)].rstrip().rstrip(';'))['t1']; gap = []
         for n in sorted(S, key=int):
             for g in S[n].get('g', []):
-                q = T1[str(g[0])]; gap.append({'g': g[0], 'n': int(n), 'w': q['o'][q['a']], 'b': 'abcdefgh'[q['a']], 's': zeichen(q['e']), 'o': [['abcdefgh'[i], o] for i, o in enumerate(q['o']) if i != q['a']]})
+                q = T1[str(g[0])]; gap.append({'g': g[0], 'n': int(n), 'w': q['o'][q['a']], 's': zeichen(q['e']), 'o': [o for i, o in enumerate(q['o']) if i != q['a']]})
         gap.sort(key=lambda q: q['g'])
-        unter = re.sub(r'\s+', ' ', K.html.unescape(re.sub(r'<[^>]+>', '', re.search(r'<p class="genre">(.*?)</p>', s, re.S).group(1)))).strip(); unter = zeichen(unter)
-        return erweitern({'id': ('zb2-' if self.b2 else 'za-') + self.no, 'no': self.no.zfill(2), 'titel': self.t.s[0]['d'], 'unter': unter, 'abs': [list(range(p[1], p[2] + 1)) for p in J['p']], 'saetze': {n: markiert(S[n]) for n in S}, 'luecken': gap, **inhalt(S)}, J.get('nz') or {})
+        unter = zeichen(re.sub(r'\s+', ' ', K.html.unescape(re.sub(r'<[^>]+>', '', re.search(r'<p class="genre">(.*?)</p>', s, re.S).group(1)))).strip())
+        return {'id': ('zb2-' if self.b2 else 'za-') + self.no, 'no': self.no.zfill(2), 'titel': self.t.s[0]['d'], 'unter': unter, 'abs': [list(range(p[1], p[2] + 1)) for p in J['p']], 'luecken': gap}, S, J.get('nz') or {}
 
 
-# ---------- 글꼴: 나오는 글자만 담은 TrueType. 가변 글꼴이나 CFF를 그대로 쓰면 Chrome이 PDF에 Type 3로 넣는다 ----------
-def _brotli():
-    try: import brotli  # noqa
-    except ImportError:
-        m = types.ModuleType('brotli'); m.error = type('error', (Exception,), {}); m.MODE_FONT = 2
-        js = 'const z=require("zlib"),c=[];process.stdin.on("data",d=>c.push(d));process.stdin.on("end",()=>process.stdout.write(z.brotliDecompressSync(Buffer.concat(c))))'
-        m.decompress = lambda d: subprocess.run(['node', '-e', js], input=bytes(d), capture_output=True, check=True).stdout
-        sys.modules['brotli'] = m
-
-
-def schriften(ziel, text):
-    _brotli()
-    from fontTools import subset
-    from fontTools.pens.cu2quPen import Cu2QuPen
-    from fontTools.pens.ttGlyphPen import TTGlyphPen
-    from fontTools.ttLib import TTCollection, TTFont, newTable
-    from fontTools.varLib import instancer
-    z = {c for c in set(text) | {chr(i) for i in range(32, 127)} if ord(c) >= 32}; os.makedirs(ziel, exist_ok=True); da = set()
-    for gew, name in ((400, 'Regular'), (500, 'Medium'), (700, 'Bold')):
-        q = glob.glob('/usr/share/fonts/**/NotoSansCJK-%s.ttc' % name, recursive=True)
-        if not q: sys.exit('시스템 글꼴 NotoSansCJK-%s.ttc 가 없습니다(apt install fonts-noto-cjk fonts-noto-cjk-extra).' % name)
-        f = next(x for x in TTCollection(q[0]).fonts if x['name'].getDebugName(6).startswith('NotoSansCJKkr'))
-        o = subset.Options(); o.layout_features = ['kern', 'palt', 'liga', 'locl', 'ccmp']; o.notdef_outline = o.glyph_names = True; o.drop_tables += ['vhea', 'vmtx', 'VORG', 'BASE']
-        s = subset.Subsetter(o); s.populate(unicodes=[ord(c) for c in z]); s.subset(f)
-        gs, order, gl = f.getGlyphSet(), f.getGlyphOrder(), {}
-        for n in order: p = TTGlyphPen(gs); gs[n].draw(Cu2QuPen(p, 0.8, reverse_direction=True)); gl[n] = p.glyph()
-        f['loca'] = newTable('loca'); g = f['glyf'] = newTable('glyf'); g.glyphOrder, g.glyphs = order, gl
-        m = f['maxp']; m.tableVersion = 0x00010000
-        for k in 'maxTwilightPoints maxStorage maxFunctionDefs maxInstructionDefs maxStackElements maxSizeOfInstructions maxComponentElements maxPoints maxContours maxCompositePoints maxCompositeContours maxComponentDepth'.split(): setattr(m, k, 0)
-        m.maxZones = 1; p = f['post']; p.formatType, p.extraNames, p.mapping, p.glyphOrder = 2.0, [], {}, order
-        del f['CFF ']; f.sfntVersion = '\000\001\000\000'
-        for n in order:
-            if hasattr(gl[n], 'recalcBounds'): gl[n].recalcBounds(g)
-        for r in f['name'].names:
-            if r.nameID in (1, 16): r.string = 'SODA Noto KR'
-            if r.nameID == 4: r.string = 'SODA Noto KR %d' % gew
-            if r.nameID == 6: r.string = 'SODANotoKR-%d' % gew
-        da |= set(f.getBestCmap()); f.save(os.path.join(ziel, 'noto-%d.ttf' % gew))
-    for gew in (400, 600, 700):
-        for q, x in (('source-serif-011.woff2', ''), ('source-serif-010.woff2', 'x')):
-            f = TTFont(os.path.join(KURS, 'fonts', q)); f.flavor = None
-            if 'fvar' in f: f = instancer.instantiateVariableFont(f, {'wght': gew})
-            for r in f['name'].names:
-                if r.nameID in (1, 16): r.string = 'SODA Serif'
-                if r.nameID == 4: r.string = 'SODA Serif %d%s' % (gew, x)
-                if r.nameID == 6: r.string = 'SODASerif-%d%s' % (gew, x)
-            da |= set(f.getBestCmap()); f.save(os.path.join(ziel, 'serif-%d%s.ttf' % (gew, x)))
-    fehlt = sorted(c for c in z if ord(c) not in da and c not in '\u00ad\u2060')
-    if fehlt: print('글꼴에 없는 글자:', ''.join(fehlt))
+def daten(q):
+    r = q.roh()
+    return notiz(*r) if r else None
 
 
 # ---------- PDF ----------
 class Druck:
-    """Chrome으로 PDF를 만든다. with Druck(글) as d: d.pdf(자료, 이름, 지문)"""
-    def __init__(self, text): self.text = text
-
+    """Chrome으로 PDF를 만든다. with Druck() as d: d.pdf(과정, 챕터들, 하나인지, 제목, 지문)"""
     def __enter__(self):
         from playwright.sync_api import sync_playwright
         self.w = tempfile.mkdtemp(prefix='notiz-')
         for f in ('notiz.js', 'notiz.css'): shutil.copy(os.path.join(HIER, f), self.w)
-        shutil.copy(os.path.join(KURS, 'logo.png'), self.w)
-        schriften(os.path.join(self.w, 'schrift'), self.text + ''.join(open(os.path.join(HIER, f), encoding='utf-8').read() for f in ('notiz.js', 'notiz.css', 'notiz.py')))
+        shutil.copy(os.path.join(KURS, 'logo.png'), self.w); shutil.copytree(os.path.join(HIER, 'schrift'), os.path.join(self.w, 'schrift'))
+        F = [('EInter', 'inter', w) for w in (400, 500, 600, 700, 800)] + [('ELora', 'lora', w) for w in (400, 500, 600, 700)] + [('EPre', 'pretendard', w) for w in (400, 500, 600, 700)]
+        open(os.path.join(self.w, 'schrift.css'), 'w').write('\n'.join('@font-face{font-family:%s;font-weight:%d;src:url(schrift/%s-%d.woff2)}' % (a, w, b, w) for a, b, w in F))
         c = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or None
         self.p = sync_playwright().start(); self.b = self.p.chromium.launch(executable_path=c, args=['--no-sandbox', '--allow-file-access-from-files', '--disable-background-networking', '--disable-component-update', '--disable-sync'])
         return self
 
     def __exit__(self, *a): self.b.close(); self.p.stop(); shutil.rmtree(self.w)
 
-    def seite(self, D, a, a2):
-        f = os.path.join(self.w, 'notiz.html')
-        open(f, 'w', encoding='utf-8').write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>수업 노트</title><link rel="stylesheet" href="notiz.css"><style>:root{--akz:%s;--akz2:%s}</style></head><body><script>window.DATEN=%s</script><script src="notiz.js"></script></body></html>' % (a, a2, json.dumps(D, ensure_ascii=False).replace('</', '<\\/')))
-        g = self.b.new_page(); err = []; g.on('pageerror', lambda e: err.append(str(e))); g.goto('file://' + f)
-        return g, g.evaluate('LOS()'), err
-
     def pdf(self, kurs, kap, einzeln, titel, marke):
         from pypdf import PdfReader, PdfWriter
         t, gross, kurz, unter, a, a2 = INFO[kurs]; D = {'titel': t, 'gross': gross, 'kurz': kurz, 'unter': unter, 'zdz': kurs.startswith('ZdZ'), 'kap': kap, 'einzeln': einzeln}
-        g, r, err = self.seite(D, a, a2)
-        if einzeln and r['leer'][r['out'][0]['k'][-1]['s'] - 2] > 205: # 「복습」 앞의 마지막 쪽에 몇 줄만 남았다: 사이를 조금 좁혀 한 쪽을 줄여 본다
-            g2, r2, err2 = self.seite({**D, 'eng': True}, a, a2)
-            if r2['n'] < r['n']: g.close(); g, r, err = g2, r2, err2
-            else: g2.close()
+        f = os.path.join(self.w, 'notiz.html')
+        open(f, 'w', encoding='utf-8').write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>수업 노트</title><link rel="stylesheet" href="schrift.css"><link rel="stylesheet" href="notiz.css"><style>:root{--akz:%s;--akz2:%s}</style></head><body><script>window.DATEN=%s</script><script src="notiz.js"></script></body></html>' % (a, a2, json.dumps(D, ensure_ascii=False).replace('</', '<\\/')))
+        g = self.b.new_page(viewport={'width': 794, 'height': 1123}); g.set_default_timeout(0); err = []; g.on('pageerror', lambda e: err.append(str(e))); g.goto('file://' + f); r = g.evaluate('LOS()')
         W = PdfWriter(clone_from=PdfReader(io.BytesIO(g.pdf(prefer_css_page_size=True, print_background=True)))); g.close()
         for q in r['prob'] + err: print('   ! 쪽 모양:', titel, q)
-        if len(W.pages) != r['n']: sys.exit('쪽수가 맞지 않습니다: ' + titel)
-        for o in [{'t': '본문', 's': 1, 'k': []}] + [{**o, 'k': []} for o in r['out'][0]['k']] if einzeln else [{'t': '차례', 's': 2, 'k': []}] + r['out']:
-            m = W.add_outline_item(o['t'], o['s'] - 1, is_open=False)
-            for q in o['k']: W.add_outline_item(q['t'], q['s'] - 1, parent=m)
+        if len(W.pages) != r['n']: sys.exit('쪽수가 맞지 않습니다: %s %d/%d' % (titel, len(W.pages), r['n']))
+        def rein(L, m):
+            for o in L: rein(o.get('k', []), W.add_outline_item(o['t'], o['s'] - 1, parent=m, is_open=False))
+        rein(r['out'], None)
         W.add_metadata({'/Title': titel, '/Author': 'Sophia Deutsch Akademie', '/Subject': unter, '/Keywords': marke})
         W.page_mode = '/UseOutlines'; W.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True); W.pdf_header = '%PDF-1.7'
-        out = io.BytesIO(); W.write(out)
-        self.leer = r['leer']
+        out = io.BytesIO(); W.write(out); self.leer = r['leer']; self.prob = r['prob'] + err
         return out.getvalue(), r['n']
+
+
+def ohne(D):
+    """글꼴에 없는 글자(한글은 KS X 1001의 글자만 들어 있다)"""
+    import importlib.util as u; s = u.spec_from_file_location('schrift', os.path.join(HIER, 'schrift.py')); m = u.module_from_spec(s); s.loader.exec_module(m)
+    return ''.join(sorted(set(re.sub(r'[\n]', '', ''.join(re.findall(r'[^\x00-\x1f]', json.dumps(D, ensure_ascii=False))))) - set(m.LATEIN + m.KOREAN)))
 
 
 def name(*t): return re.sub(r'\s+', ' ', re.sub(r'[^\w .\-]|_', ' ', ' '.join(t))).strip()
@@ -321,56 +284,83 @@ def sichern(q, p):
     assert q.aes.decrypt(d[:12], d[12:], q.aad) == p
 
 
-def offen(q, D):
-    """풀어 쓴 설명이나 예문이 아직 없는 열쇠"""
-    nz = q.lesen().get('nz') or {}; return {a: L for a, L in ((a, [k for k in L if k not in nz.get(a, {})]) for a, L in schluessel(D).items()) if L}
+def offen(q):
+    """노트의 글에서 아직 없거나 자료와 맞지 않는 것. {'k': {열쇠: [낱말, …]}, 'x' · 'v': {열쇠: [표현=뜻, …]}, 's': {문장: 직역 칸}, 'ta': …}"""
+    D, S, nz = q.roh(); I = inhalt(S); o = {'k': {}, 'x': {}, 'v': {}, 's': {}}
+    for a, A, s, b in REIHE:
+        for e in I[a]:
+            k = schluessel(e, s)
+            if k not in nz.get(b, {}): o[b][k] = [e['w']] + [y[0] for y in e['y']] if A == 'K' else [r[0] + '=' + r[1] for r in zeilen(e, s)]
+    for n in S:
+        c = (nz.get('s', {}).get(n) or '').split(' / ')
+        if ' '.join(c) != S[n]['d'] or len(c) != len(S[n]['l'].split(' / ')): o['s'][n] = S[n]['d'] + '  ||  ' + S[n]['l']
+    if not nz.get('t') or not nz.get('a') or [i for a in nz['a'] for i in range(a[0], a[1] + 1)] != list(range(1, len(D['abs']) + 1)): o['ta'] = '한국어 제목 t와 문단 제목 · 요약 a (문단 %d개)' % len(D['abs'])
+    return {a: L for a, L in o.items() if L}
+
+
+def pruefen(nz):
+    """노트의 글 형식. 잘못된 것의 목록을 돌려준다"""
+    T, err = str, []
+    def text(x, wo):
+        for t in x.values() if type(x) is dict else x if type(x) is list else []: text(t, wo)
+        if type(x) is T and ("'" in x or '"' in x or '„' in x and '“' not in x): err.append('따옴표를 확인하십시오: %s %s' % (wo, x))
+    zeile = lambda z, n: type(z) is list and len(z) == n and all(type(t) is T for t in z) and z[n - 4].endswith('때')
+    F = {'k': lambda k, x: {'t', 'd', 'h', 'w'} <= set(x) <= {'t', 'd', 'h', 'w', 'b'} and '|'.join(sorted(x['w'])) == k and all(zeile(z, 5) for z in x['w'].values()),
+         'x': lambda k, x: set(x) == {'t', 'm', 'd', 'h', 'w'} and '|'.join(sorted(x['w'])) == k and all(zeile(z, 4) for z in x['w'].values()), 's': lambda k, x: type(x) is T and k.isdigit()}
+    F['v'] = F['x']
+    if set(nz) - set('taskxvg'): err.append('모르는 자리: %s' % (set(nz) - set('taskxvg')))
+    for a in 'kxvs':
+        for k, x in nz.get(a, {}).items():
+            try: ok = F[a](k, x)
+            except Exception: ok = False
+            if not ok: err.append('형식이 맞지 않습니다: %s %s' % (a, k))
+            if a != 's': text(x, a + ' ' + k)
+    for i, x in enumerate(nz.get('a', [])):
+        if not (len(x) == 4 and type(x[0]) is type(x[1]) is int and type(x[2]) is type(x[3]) is T): err.append('형식이 맞지 않습니다: a %d' % i)
+    for i, x in enumerate(nz.get('g', [])):
+        if not (len(x) == 4 and all(type(t) is T for t in x[:3]) and all(len(z) == 3 and all(type(t) is T for t in z) for z in x[3])): err.append('형식이 맞지 않습니다: g %d' % i)
+    text(nz.get('a', []), 'a'); text(nz.get('g', []), 'g')
+    return err
 
 
 def texte(was, q, f):
-    """수업 노트에만 나오는 풀어 쓴 설명과 예문(nz)을 JSON 글 파일로 꺼내거나(unpack), 고친 파일을 검사해 다시 잠근다(pack). 팝업의 글은 바뀌지 않는다"""
-    J, D = q.lesen(), q.daten()
-    if not D: sys.exit('선생님용 자료가 없습니다.')
+    """수업 노트에만 나오는 글(nz)을 JSON 글 파일로 꺼내거나(unpack), 고친 파일을 검사해 다시 잠근다(pack). 설명 상자의 글은 바뀌지 않는다"""
+    J = q.lesen()
+    if not J: sys.exit('선생님용 자료가 없습니다.')
     if was == 'unpack':
-        json.dump({'아직 없음': offen(q, D), **(J.get('nz') or {})}, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print(q.kurs, q.no, f); return
-    nz = json.load(open(f, encoding='utf-8')); nz.pop('아직 없음', None); T = str; err = []
-    ist = {'k': lambda k, x: set(x) == {'w', 'u', 'v'} and sorted(x['w']) == sorted(k.split('|')) and all(len(z) == 2 for z in x['w'].values()) and all(len(z) == 3 for z in x['v']), 'r': lambda k, x: type(x) is T, 't': lambda k, x: type(x) is T,
-           'q': lambda k, x: type(x) is T, 's': lambda k, x: type(x) is T, 'e': lambda k, x: type(x) is list and len(x) == 3, 'v': lambda k, x: type(x) is list and len(x) == 2}
-    for a, L in nz.items():
-        for k, x in L.items():
-            try: ok = ist[a](k, x)
-            except Exception: ok = False
-            if not ok: err.append('형식이 맞지 않습니다: %s %s' % (a, k))
-            for t in re.findall(r'"((?:[^"\\]|\\.)*)"', json.dumps(x, ensure_ascii=False)):
-                if "'" in t or '\\"' in t: err.append('곧은 따옴표가 있습니다: %s %s' % (a, k))
+        json.dump({'아직 없음': offen(q), **(J.get('nz') or {})}, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print(q.kurs, q.no, f); return
+    nz = json.load(open(f, encoding='utf-8')); nz.pop('아직 없음', None); err = pruefen(nz)
     if err: sys.exit('\n'.join(err))
-    S = schluessel(D); J['nz'] = {a: {k: x for k, x in L.items() if k in S[a]} for a, L in nz.items()}; q.schreiben(J)
-    print(q.kurs, q.no, '잠갔습니다. 수업 노트 PDF도 다시 만드십시오(make).')
+    J['nz'] = nz; q.schreiben(J); o = offen(q)
+    print(q.kurs, q.no, '잠갔습니다. 수업 노트 PDF도 다시 만드십시오(make).', '아직 없는 글 %d개' % sum(len(L) for L in o.values()) if o else '')
 
 
 def lauf(was, Q, out=None):
     """Q = 챕터(Kurs · Zdz) 목록"""
-    L = [(q, q.daten()) for q in Q]; n = neu = 0
+    L = [(q, daten(q)) for q in Q]; n = neu = 0
     for q, D in L:
         if not D: print(q.kurs, q.no, '선생님용 자료가 없습니다.')
     L = [(q, D) for q, D in L if D]
+    x = ohne([D for _, D in L])
+    if x: print('글꼴에 없는 글자:', x)
     if out: os.makedirs(out, exist_ok=True)
     if was == 'band':
-        with Druck(json.dumps([D for _, D in L], ensure_ascii=False)) as d:
+        with Druck() as d:
             for kurs in INFO:
                 kap = [D for q, D in L if q.kurs == kurs]
                 if not kap: continue
                 p, s = d.pdf(kurs, kap, False, '수업 노트 ' + INFO[kurs][0], marke(kap)); f = os.path.join(out, name('수업 노트', kurs if kurs.startswith('ZdZ') else 'SODA ' + kurs) + '.pdf')
-                open(f, 'wb').write(p); print(os.path.basename(f), s, '쪽', len(p) // 1024, 'KB')
+                open(f, 'wb').write(p); print(os.path.basename(f), s, '쪽', len(p) // 1024, 'KB', flush=True)
         return
-    M = [(q, D, marke(D)) for q, D in L]; M = [(q, D, k) for q, D, k in M if alt(q) != k or was == 'make' and out]
+    M = [(q, D, marke(D)) for q, D in L]; M = [(q, D, k) for q, D, k in M if was == 'make' and out or alt(q) != k]
     if was == 'check':
         for q, D, k in M: print(q.kurs, q.no, D['titel'], '노트를 다시 만들어야 합니다.' if os.path.exists(q.path) else '노트가 없습니다.')
         for q, D in L:
-            o = offen(q, D)
-            if o: print(q.kurs, q.no, D['titel'], '풀어 쓴 설명이 아직 없는 것', sum(map(len, o.values())), '개(unpack 으로 꺼내 쓰십시오)')
+            o = offen(q)
+            if o: print(q.kurs, q.no, D['titel'], '노트의 글이 아직 없는 것', sum(len(v) if type(v) is dict else 1 for v in o.values()), '개(unpack 으로 꺼내 쓰십시오)')
         print('챕터', len(L), '· 다시 만들 것', len(M)); return
     if M:
-        with Druck(json.dumps([D for _, D, _ in M], ensure_ascii=False)) as d:
+        with Druck() as d:
             for q, D, k in M:
                 t = '수업 노트 %s %s %s' % (INFO[q.kurs][0], q.no, D['titel']); p, s = d.pdf(q.kurs, [D], True, t, k)
                 if alt(q) != k: sichern(q, p); neu += 1
