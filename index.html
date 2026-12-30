@@ -901,8 +901,8 @@ function itemsFor(d,L){
  }
  return {exams:pick(d.exams),reps:reps};
 }
-/* 시험 결과의 시험 종류(telc B2, Goethe B1 ...)에서 ZERTIFIKAT 레벨을 찾습니다. 레벨이 없는 결과(말하기 종합 등)는 null */
-function resLevel(x){var m=String(x.exam||'').match(/\b(A2|B1|B2)$/);return m?'ZERTIFIKAT '+m[1]:null;}
+/* 시험 결과의 시험 종류(telc B2, Goethe B1, telc C1 HS ...)에서 ZERTIFIKAT 레벨을 찾습니다. 레벨이 없는 결과(말하기 종합 등)는 null */
+function resLevel(x){var m=String(x.exam||'').match(/\b(A2|B1|B2|C1 HS)$/);return m?'ZERTIFIKAT '+m[1]:null;}
 function startLevel(d){
  var best=null;
  (d.exams||[]).forEach(function(e){if(isZ(lvOf(e,d)))return; if(!best||String(e.date||'')>=String(best.date||''))best=e;});
