@@ -7,7 +7,8 @@
    - 대상 월은 이번 달부터 보이고 처음에는 다음 달이 골라집니다. 달이 바뀌면 지난달은 목록에서 빠집니다.
      지난달 자료는 서버에 남아 있고, 명단 아래 「지난달 자료 지우기」로 지웁니다(지난달 자료가 있을 때만 보임).
 
-   - 수강 신청 화면(anmeldung.js)의 「시간표 집계로 보내기」는 신청서의 가능 시간을 제출 코드로 바꿔 여기에 넣습니다(open()의 codes).
+   - 홈페이지 신청서(신규 · 계속 수강)로 낸 가능 시간은 신청 서버(anmeldung-server/worker.js의 plans)가 같은 저장 형식으로 바로 올립니다.
+     수강 신청 화면(anmeldung.js)의 「시간표 집계로 보내기」는 신청서의 가능 시간을 제출 코드로 바꿔 여기에 넣습니다(open()의 codes).
 
    관리자 확인
    - 관리자 파일(data/{sid}.bin)의 키를 서버의 /token에 보내면 서버가 그 파일이 열리는지 확인하고 13시간짜리 저장 토큰을 줍니다(학생 저장과 같은 방법).
@@ -25,7 +26,7 @@
 'use strict';
 var API=String(window.SODA_SYNC_API||'https://soda-sync.windschlaf.workers.dev').replace(/\/+$/,''), PRE='stundenplan:';
 var DAYS=['월','화','수','목','금','토','일'], SPD=26, TOTAL=182, T0=540;
-var LEVELS=['문법','A2','B1','B2','C1','자격증 A2','자격증 B1','자격증 B2','자격증 C1'], MODES=['그룹','개인'], PLACES=['온라인','오프라인','무관'];
+var LEVELS=['문법','A2','B1','B2','C1','자격증 A2','자격증 B1','자격증 B2','자격증 C1','TestDaF 대비반','생활 회화반'], MODES=['그룹','개인'], PLACES=['온라인','오프라인','무관'];
 var POLL=45000;                                   /* 화면을 보는 동안 다른 기기의 변경을 확인하는 간격 */
 
 var C=null, R={}, dirty={}, tok='', rev=0, loaded=false;          /* C: 관리자 로그인, R: 키 → 자료, dirty: 키 → 아직 올리지 않은 변경 시각 */
@@ -382,7 +383,7 @@ function drawRoster(force){
  $('#stp-rs').innerHTML=esc(monKo(V.m)+' 자료 '+ks.length+'명')+(hid?' · 가린 학생 '+hid+'명은 위의 표와 후보에서 빠집니다. <button type="button" class="btn sm" data-a="all">모두 다시 보이기</button>':'');
  el.innerHTML=ks.length?'<div class="stp-r hd"><span>이름</span><span>반</span><span>형태</span><span>방식</span><span>대상 월</span><span>가능 시간</span><span></span></div>'
   +MODES.map(function(m){var g=ks.filter(function(k){return R[k].mode===m;});return g.length?'<div class="stp-gh'+(m==='개인'?' p':'')+'">'+m+' 수업<small>'+g.length+'명</small></div>'+g.map(function(k){return rowHtml(k,dup);}).join(''):'';}).join('')
-  :'<div class="stp-empty">'+(inMonth().length?'이 조건에 맞는 학생이 없습니다.':monKo(V.m)+' 자료가 아직 없습니다.<br>「제출 코드 넣기」에 학생이 보낸 SP 코드를 붙여 넣으십시오.')+'</div>';
+  :'<div class="stp-empty">'+(inMonth().length?'이 조건에 맞는 학생이 없습니다.':monKo(V.m)+' 자료가 아직 없습니다.<br>홈페이지 신청서로 낸 시간표는 저절로 올라옵니다. SP 코드로 받은 것은 「제출 코드 넣기」에 붙여 넣으십시오.')+'</div>';
  $('#stp-ft').innerHTML=(ks.length?'<button type="button" class="btn sm" data-a="csv">CSV 내려받기</button><button type="button" class="btn sm" data-a="cp">명단 복사</button>':'')
   +(inMonth().length?'<button type="button" class="btn sm dng" data-a="clr">'+monKo(V.m)+' 자료 모두 지우기</button>':'')
   +(old?'<button type="button" class="btn sm dng" data-a="old">지난달 자료 지우기 ('+old+'건)</button>':'');

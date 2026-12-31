@@ -11,7 +11,7 @@ const API = 'http://127.0.0.1:18897', SITE = 'http://127.0.0.1:18898';
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'anm-test-'));
 execFileSync('python3', ['-I', path.join(HERE, 'gen-files.py'), path.join(TMP, 'SODA-LERNPORTAL', 'data'), path.join(TMP, 'info.json')]);
 const P = JSON.parse(fs.readFileSync(path.join(TMP, 'info.json')));
-const srv = spawn('node', ['--no-warnings', path.join(HERE, 'serve.mjs'), W, TMP, '18897', '18898'], { stdio: ['ignore', 'pipe', 'inherit'] });
+const srv = spawn('node', ['--no-warnings', path.join(HERE, 'serve.mjs'), W, TMP, '18897', '18898'], { env: { ...process.env, SYNC_PORT: '18896' }, stdio: ['ignore', 'pipe', 'inherit'] });
 srv.on('exit', c => { if (c) { console.log('시험 서버가 끝났습니다(포트 사용 중?)'); process.exit(2); } });
 await new Promise(r => srv.stdout.once('data', r));
 
@@ -24,6 +24,7 @@ async function post(p, body, o = {}) {
   return { st: r.status, j, h: r.headers };
 }
 const sql = async q => (await fetch(API + '/__sql?q=' + encodeURIComponent(q))).json();
+const ssql = async q => (await fetch(API + '/__sql?db=sync&q=' + encodeURIComponent(q))).json();
 const mon = n => { const d = new Date(Date.now() + 9 * 3600000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)).toISOString().slice(0, 7); };
 const key = () => crypto.randomUUID();
 const neu = (o = {}, d = {}) => ({ v: 1, typ: 'neu', key: key(), mon: mon(1), hp: '', d: { name: '홍길동', tel: '010-1234-5678', kakao: 'hong', land: '대한민국', fach: '음대 - 피아노', level: 'A2', dauer: '6–9개월', weg: ['독학'], europ: '없음', zweck: ['유학', '업무'], ziel: 'B2', zert: ['없음'], kurs: ['정규 A2'], modus: '온라인', plan: '6개월 이상', std: '1–2시간', quelle: '인스타그램', slots: 'f'.repeat(20) + '0'.repeat(26), note: '첫 줄\n둘째 줄', ...d }, ...o });
@@ -127,6 +128,39 @@ await t('개인정보 지우기: 이름으로 세던 수(np · nx)를 남기고,
   const again = (await post('/admin/anon', { tok, ids: [S[0].id] })).j.rows[0]; assert.deepEqual([again.d.np, again.d.nx], [2, 1]);
   await post('/admin/del', { tok, ids: [S[0].id] }); const back = (await post('/admin/add', { tok, rows: [again] })).j.rows[0]; assert.deepEqual([back.d.np, back.d.nx], [2, 1]); assert.equal(back.name, '');
   const f = (await post('/admin/add', { tok, rows: [{ typ: 'wieder', at: Date.now(), mon: '2026-11', src: 'hand', name: '이름있음', d: { np: 5, nx: 5 } }] })).j.rows[0]; assert.equal(f.d.np, undefined);
+});
+/* ---------- 시간표 집계에 올리기 ---------- */
+const plan = async n => (await ssql(`SELECT sid, k, v, t, rev FROM kv WHERE k LIKE 'stundenplan:%:${n}' ORDER BY k`)).map(x => ({ ...x, v: x.v && JSON.parse(x.v) }));
+const S1 = 'f'.repeat(20) + '0'.repeat(26);
+await t('시간표 집계: 관리자가 처음 연 뒤, 그 전에 들어온 신청도 올라감', async () => {
+  /* 위의 시험에서 관리자가 토큰을 받기 전에 낸 김하늘(계속 수강, 정규 B1)과, 그 뒤 여러 번의 요청 */
+  for (let i = 0; i < 12; i++) await fetch(API + '/'); const [x] = await plan('김하늘');
+  assert.equal(x.sid, P['시험관리자'].sid); assert.equal(x.k, 'stundenplan:' + mon(1) + ':B1:김하늘');
+  assert.deepEqual(x.v, { v: 1, name: '김하늘', level: 'B1', month: mon(1), mode: '그룹', place: '오프라인', slots: S1, at: x.v.at }); assert.equal(x.t, x.v.at);
+  assert.equal((await sql("SELECT COUNT(*) AS n FROM app WHERE src = 'web' AND pl = 0"))[0].n, 0);
+  assert.equal((await sql("SELECT pl FROM app WHERE name = '박서준'"))[0].pl, 2); // 휴학: 올릴 시간표가 없음
+});
+await t('시간표 집계: 새 신청은 바로, 반마다 한 줄씩', async () => {
+  await post('/apply', neu({}, { name: ' 새  학생:A ', level: 'B2', modus: '병행', kurs: ['자격증 B2', '개인 4회', 'TestDaF 대비반', '생활 회화반', '학업 코칭', '정규 B2'], slots: S1, note: '전할 말' }));
+  const L = await plan('새 학생 A'); assert.deepEqual(L.map(x => x.v.level).sort(), ['B2', 'TestDaF 대비반', '생활 회화반', '자격증 B2'].sort());
+  const by = Object.fromEntries(L.map(x => [x.v.level, x.v])); assert.equal(by.B2.mode, '그룹'); assert.equal(by.B2.note, '개인 4회 · 온라인 · 오프라인 병행 · 전할 말'); assert.equal(by.B2.place, '무관');
+  assert.equal(by['TestDaF 대비반'].place, '온라인'); assert.equal(by['TestDaF 대비반'].note, '전할 말'); assert.equal(new Set(L.map(x => x.rev)).size, 1);
+  await post('/apply', neu({}, { name: '코칭만', kurs: ['학업 코칭'], slots: undefined })); assert.equal((await plan('코칭만')).length, 0); assert.equal((await sql("SELECT pl FROM app WHERE name = '코칭만'"))[0].pl, 2);
+  await post('/apply', neu({}, { name: '처음배움', level: '처음', kurs: ['문법 과정'], slots: S1 })); assert.equal((await plan('처음배움'))[0].v.level, '문법');
+});
+await t('시간표 집계: 관리자가 나중에 고치거나 지운 것은 그대로, 다시 낸 신청은 새 시간표로', async () => {
+  const A = P['시험관리자'], T = await (await fetch('http://127.0.0.1:18896/token', { method: 'POST', headers: { Origin: SITE }, body: JSON.stringify({ sid: A.sid, k: A.k }) })).json();
+  const kv = b => fetch('http://127.0.0.1:18896/kv', { method: 'POST', headers: { Origin: SITE }, body: JSON.stringify({ tok: T.tok, now: Date.now(), since: 0, ...b }) }).then(r => r.json());
+  const k = 'stundenplan:' + mon(1) + ':문법:처음배움', got = await kv({}); assert.ok(got.items.some(x => x.k === k), '시간표 집계 화면이 받아 감');
+  await kv({ items: [{ k, v: null, t: Date.now() }] }); await sql("UPDATE app SET pl = 0 WHERE name = '처음배움'"); await fetch(API + '/'); assert.equal((await plan('처음배움'))[0].v, null, '지운 것을 되살리지 않음');
+  await new Promise(r => setTimeout(r, 5)); await post('/apply', neu({}, { name: '처음배움', level: '처음', kurs: ['문법 과정'], slots: 'e'.repeat(20) + '0'.repeat(26) })); assert.equal((await plan('처음배움'))[0].v.slots.slice(0, 3), 'eee');
+});
+await t('시간표 집계: 지웠다가 되돌린 신청은 다시 올리지 않음. 연결이 없어도 신청은 저장됨', async () => {
+  let L = [], q; do { q = (await post('/admin/list', { tok, off: L.length })).j; L = L.concat(q.rows); } while (q.more);
+  const x = L.find(r => r.name === '새 학생:A'); assert.equal(x.pl, 1); await post('/admin/del', { tok, ids: [x.id] }); await ssql("DELETE FROM kv WHERE k LIKE '%:새 학생 A'");
+  assert.equal((await post('/admin/add', { tok, rows: [x] })).j.rows[0].pl, 1); await fetch(API + '/'); assert.equal((await plan('새 학생 A')).length, 0);
+  await fetch(API + '/__ctl?nosync=1'); assert.equal((await post('/apply', neu({}, { name: '나중에', slots: S1 }))).st, 200); assert.equal((await plan('나중에')).length, 0);
+  await fetch(API + '/__ctl?nosync=0'); await fetch(API + '/'); assert.equal((await plan('나중에')).length, 1);
 });
 await t('요청 하나가 쓰는 쿼리가 D1 무료 요금제 제한(50개) 안', async () => { const c = await (await fetch(API + '/__ctl')).json(); assert.ok(c.ctl.max <= 50, String(c.ctl.max)); console.log('      가장 많이 쓴 요청: ' + c.ctl.max + '개'); });
 await t('메일 서버가 없어도 신청은 저장됨', async () => {

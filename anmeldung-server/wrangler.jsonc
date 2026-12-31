@@ -12,6 +12,8 @@
   // 신청자의 정보가 기록에 남지 않게, 요청 기록은 끄고 서버 오류만 남깁니다.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "d1_databases": [
-    { "binding": "DB", "database_name": "soda-anmeldung", "database_id": "a7042a8b-e125-481f-82ca-6baa5fcfb7a0" }
+    { "binding": "DB", "database_name": "soda-anmeldung", "database_id": "a7042a8b-e125-481f-82ca-6baa5fcfb7a0" },
+    // 학습 저장 서버(soda-sync)의 D1. 홈페이지에서 낸 가능 시간을 관리자의 시간표 집계에 올립니다.
+    { "binding": "SYNC", "database_name": "soda-sync", "database_id": "3ca210f3-d8f6-45c7-953a-7560766f2859" }
   ]
 }

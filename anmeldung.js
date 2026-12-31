@@ -4,14 +4,15 @@
    - 학원 홈페이지의 수강 신청 페이지(https://www.sophiadeutsch.com/anmeldung.html)로 들어온 신청서(처음 신청 · 재등록)를 보고 관리합니다.
      상태와 메모, 내용 고치기, 직접 추가, 지우기, CSV, 시간표 집계와 학생 추가로 보내기
    - 전에 Microsoft Forms로 받은 신청 내역을 엑셀 파일(.xlsx)로 가져옵니다. 파일은 이 화면에서 읽고, 이미 넣은 응답은 다시 넣지 않습니다.
-   - 신청 통계와 재등록 통계를 보여 줍니다. 서버가 준 목록으로 이 화면에서 계산합니다.
+   - 신청 통계와 재등록 통계를 보여 줍니다. 서버가 준 목록으로 이 화면에서 계산합니다. 연도와 달은 처음 신청 · 재등록 모두 신청한 날이 아니라 수강할 달(mon)로 나눕니다.
+   - 홈페이지에서 낸 가능 시간은 신청이 들어올 때 서버가 시간표 집계에 바로 올립니다(worker.js의 plans). 여기 있는 보내기 버튼은 그 밖의 신청과, 고친 뒤 다시 올릴 때 씁니다.
 
    자료와 관리자 확인
    - 자료는 수강 신청 서버(Cloudflare Worker soda-anmeldung, 코드는 anmeldung-server/worker.js)에 저장합니다. 이 저장소에는 신청자의 정보를 올리지 않습니다.
    - 관리자 파일(data/{sid}.bin)의 키를 서버의 /admin/token에 보내면 서버가 그 파일이 열리고 관리자 파일인지 확인한 뒤 13시간짜리 토큰을 줍니다(시간표 집계와 같은 방법).
    - 토큰과 자료는 이 화면의 메모리에만 두고 브라우저에 저장하지 않습니다.
 
-   신청 한 건: {id, typ: neu 처음 신청 · wieder 재등록, at 신청 시각, mon 시작할 달 · 수강할 달, src: web 홈페이지 · forms Microsoft Forms · hand 직접 추가, name, d 적은 내용, st 상태, memo, anon 개인정보를 지운 시각}
+   신청 한 건: {id, typ: neu 처음 신청 · wieder 재등록, at 신청 시각, mon 시작할 달 · 수강할 달, src: web 홈페이지 · forms Microsoft Forms · hand 직접 추가, name, d 적은 내용, st 상태, memo, anon 개인정보를 지운 시각, pl 1이면 서버가 가능 시간을 시간표 집계에 올림}
    d의 칸 이름과 고르는 값은 홈페이지(anmeldung.html)와 서버(worker.js의 SPEC)와 같게 씁니다. 고치면 세 곳을 함께 고칩니다. */
 (function(root){
 'use strict';
@@ -20,7 +21,12 @@ var API=String(W.SODA_ANM_API||'https://soda-anmeldung.windschlaf.workers.dev').
 var DAYS=['월','화','수','목','금','토','일'], SPD=26, TOTAL=182, T0=540, DAY=86400000, KST=9*3600000, POLL=60000, KEEP_M=6;
 var STS={neu:[['new','새 신청'],['talk','상담 중'],['wait','대기'],['done','등록'],['no','등록 안 함'],['cancel','등록 후 취소'],['','미분류']],
  wieder:[['new','확인 전'],['done','확인함'],['cancel','취소'],['','미분류']]};
-var KURS=['문법 과정','정규 A2','정규 B1','정규 B2','정규 C1','정규','자격증 A2','자격증 B1','자격증 B2','자격증 C1','서울대 그룹','개인 2회','개인 4회','개인 8회','아비투어 8회','학업 코칭'];
+var KURS=['문법 과정','정규 A2','정규 B1','정규 B2','정규 C1','정규','자격증 A2','자격증 B1','자격증 B2','자격증 C1','서울대 그룹','개인 2회','개인 4회','개인 8회','아비투어 8회','학업 코칭','TestDaF 대비반','생활 회화반'];
+/* 홈페이지 신청서에 보이는 이름이 저장한 값과 다른 과정. 화면에는 이 이름으로 보입니다 */
+var KNAME={'정규':'정규(A2–C1)','자격증 C1':'자격증 C1 HS','학업 코칭':'서울대 학습 코칭'};
+function kurKo(k){return KNAME[k]||k;}
+/* 강사가 온라인으로 하는 수업. 시간표 집계에서 저마다 한 반입니다 */
+var TEACH=['TestDaF 대비반','생활 회화반'];
 /* 전에 받은 신청서에만 있는 과정. 새로 고르는 칸에는 넣지 않고, 그 신청을 볼 때와 찾을 때만 나옵니다. 여기에도 없는 이름(FUN 과정 등)은 적힌 그대로 둡니다 */
 var OLDK=['그룹 주 2회','그룹 주 1회','그룹','주 2회','주 1회','개인 1회','개인 6회','개인','서울대 개인','특강'];
 var LEVEL=['처음','A1','A2','B1','B2','C1','C2','모르겠음'], MODUS=['온라인','오프라인','병행','무관'], WEITER=['계속 수강','일시 휴학','종료'];
@@ -44,7 +50,6 @@ function digits(s){return String(s||'').replace(/\D/g,'').replace(/^82/,'0');}
 function kst(t){return new Date(t+KST);}
 function ymOf(t,add){var d=kst(t);return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+(add||0),1)).toISOString().slice(0,7);}
 function monAdd(m,n){return new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+n,1)).toISOString().slice(0,7);}
-function yOf(t){return ymOf(t).slice(0,4);}
 /* 여러 해의 신청을 함께 보므로 날짜에는 늘 연도를 붙입니다 */
 function monKo(m){return m.slice(0,4)+'년 '+(+m.slice(5))+'월';}
 function dayKo(t){var d=kst(t);return d.getUTCFullYear()+'.'+(d.getUTCMonth()+1)+'.'+d.getUTCDate();}
@@ -76,25 +81,25 @@ function spCode(x){
  for(i=0;i<u.length;i++) s+=String.fromCharCode(u[i]);
  return 'SP2-'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
-/* 신청 한 건 → 시간표 집계에 넣을 자료. 반마다 하나씩, 수업이 없는 학업 코칭은 뺍니다. 시간표 집계는 이름 · 반 · 달이 같으면 한 건으로 보므로,
+/* 신청 한 건 → 시간표 집계에 넣을 자료(서버 worker.js의 plansOf와 같은 규칙). 반마다 하나씩, 수업이 없는 학업 코칭은 뺍니다. 시간표 집계는 이름 · 반 · 달이 같으면 한 건으로 보므로,
    같은 반의 그룹 수업과 개인 수업을 함께 골랐으면 그룹 하나로 넣고 개인 수업은 전달 사항에 적습니다 */
 function plansOf(r){
  var d=r.d||{}, lv={'처음':'문법','A1':'문법','모르겠음':'문법','C2':'C1'}[d.level]||(/^(A2|B1|B2|C1)$/.test(d.level||'')?d.level:'문법'), out={}, place=d.modus==='온라인'||d.modus==='오프라인'?d.modus:'무관';
  if(!d.slots||!cells(d.slots)||!r.name) return [];
  (d.kurs&&d.kurs.length?d.kurs:['정규']).forEach(function(k){
-  var one=/^(개인|아비투어)|개인$/.test(k), l=k==='학업 코칭'?'':/^문법/.test(k)?'문법':/^정규 /.test(k)?k.slice(3).replace('C2','C1'):/^자격증 /.test(k)?k:lv, note=[];
+  var one=/^(개인|아비투어)|개인$/.test(k), own=TEACH.indexOf(k)>=0, l=k==='학업 코칭'?'':own?k:/^문법/.test(k)?'문법':/^정규 /.test(k)?k.slice(3).replace('C2','C1'):/^자격증 /.test(k)?k:lv, note=[];
   if(!l) return;
   if(k==='서울대 그룹'||one) note.push(k);
   if(out[l]){if(!one) out[l].mode='그룹'; out[l].ks=out[l].ks.concat(note); return;}
-  out[l]={name:r.name,level:l,month:r.mon,ks:note,slots:d.slots,mode:one?'개인':'그룹',place:place};
+  out[l]={name:r.name,level:l,month:r.mon,ks:note,slots:d.slots,mode:one?'개인':'그룹',place:own?'온라인':place};
  });
- return Object.keys(out).map(function(k){var x=out[k]; x.note=x.ks.concat(d.modus==='병행'?['온라인 · 오프라인 병행']:[],d.note?[d.note]:[]).join(' · ').slice(0,400); delete x.ks; return x;});
+ return Object.keys(out).map(function(k){var x=out[k]; x.note=x.ks.concat(d.modus==='병행'&&TEACH.indexOf(k)<0?['온라인 · 오프라인 병행']:[],d.note?[d.note]:[]).join(' · ').slice(0,400); delete x.ks; return x;});
 }
 /* 신청한 과정 → 학습 포탈의 레벨 · 반 */
 function portalLevel(r){
  var k=(r.d.kurs||[])[0]||'', m=/^(정규|자격증) (A2|B1|B2|C1)$/.exec(k);
  if(m) return m[1]==='정규'?m[2]:'ZERTIFIKAT '+m[2]+(m[2]==='C1'?' HS':'');
- return /^서울대/.test(k)?'SNU':/^(A2|B1|B2|C1)$/.test(r.d.level||'')&&!/^문법/.test(k)?r.d.level:'GRAMMATIK';
+ return /^서울대/.test(k)||k==='학업 코칭'?'SNU':/^(A2|B1|B2|C1)$/.test(r.d.level||'')&&!/^문법/.test(k)?r.d.level:'GRAMMATIK';
 }
 
 /* ---------- Microsoft Forms 엑셀 읽기 ---------- */
@@ -279,7 +284,7 @@ if(window.HAAnmeldung) return;                                                  
 /* ---------- 화면의 상태 ---------- */
 var C=null, R={}, rev=-1, tok='', loaded=false, ST={k:'load',at:0}, V=null, shownOn=false, pushed=false, openNo=0, styled=false, timer=0, fails=0, busyN=0, wait=false;
 var REP={}, WN={}, RO={};                                                        /* 다시 낸 신청, 재등록 신청서의 이름 → 마지막 달, 학습 포탈 명단의 이름 */
-/* yr: 처음 신청에서 고른 연도, wm: 재등록에서 고른 달(2026-12) 또는 한 해(2026), range: 통계에서 고른 연도나 기간 */
+/* yr: 처음 신청에서 고른 연도(시작할 해), wm: 재등록에서 고른 달(2026-12) 또는 한 해(2026), range: 통계에서 고른 연도나 기간 */
 function freshView(){return {tab:'neu',yr:'전체',q:'',st:'전체',mon:'전체',kurs:'전체',wm:'',wf:'전체',open:{},edit:'',n:60,range:'all',heat:'neu',imp:null,old:false};}
 function H(){return window.HA;}
 function $(s){var a=H().app;return a?a.querySelector(s):null;}
@@ -416,10 +421,11 @@ async function memoSave(t){
 }
 
 /* ---------- 목록 ---------- */
-function inYr(r){return V.yr==='전체'||yOf(r.at)===V.yr;}
+function yM(r){return r.mon.slice(0,4);}                                        /* 신청을 넣는 연도: 신청한 날이 아니라 수강을 시작할 달 */
+function inYr(r){return V.yr==='전체'||yM(r)===V.yr;}
 function neuList(any){ /* any: 고른 연도와 상관없이 */
- var q=nk(V.q), qd=digits(V.q);
- return list('neu').filter(function(r){
+ var q=nk(V.q), qd=digits(V.q), g=V.yr==='전체'?4:7;                          /* 전체는 시작할 해, 한 해는 시작할 달이 늦은 것부터, 그 안에서는 나중에 낸 것부터 */
+ return list('neu').sort(function(a,b){var x=a.mon.slice(0,g), y=b.mon.slice(0,g); return x<y?1:x>y?-1:b.at-a.at;}).filter(function(r){
   var d=r.d;
   if(!any&&!inYr(r)) return false; if(V.st!=='전체'&&r.st!==V.st) return false; if(V.mon!=='전체'&&r.mon!==V.mon) return false; if(V.kurs!=='전체'&&(d.kurs||[]).indexOf(V.kurs)<0) return false;
   if(q&&nk([r.name,d.kakao,d.fach,d.buch,d.note,r.memo].join(' ')).indexOf(q)<0&&!(qd.length>=3&&digits(d.tel).indexOf(qd)>=0)) return false;
@@ -437,10 +443,10 @@ function wList(all){
 function line(t,h){return '<div class="anm-fl"><span>'+t+'</span>'+h+'</div>';}
 function btns(cls,attr,l,cur,name){return '<div class="'+cls+'" role="group" aria-label="'+name+'">'+l.map(function(x){return '<button type="button" data-'+attr+'="'+x[0]+'" aria-pressed="'+(x[0]===cur)+'">'+x[1]+(x[2]?'<small>'+x[2]+'</small>':'')+'</button>';}).join('')+'</div>';}
 function yearLine(attr,l,cur){return line('연도',btns('anm-yr',attr,l,cur,'연도'));}
-/* 목록을 연도나 달로 나누는 제목. key: 신청 → 묶음(2026 또는 2026-12), sub: 묶음의 신청들 → 제목 옆의 수 */
-function heading(L,key,sub){
+/* 목록을 연도나 달로 나누는 제목. key: 신청 → 묶음(2026 또는 2026-12), sub: 묶음의 신청들 → 제목 옆의 수, suf: 제목 뒤에 붙이는 말 */
+function heading(L,key,sub,suf){
  var by={}, last=''; L.forEach(function(r){var k=key(r); (by[k]=by[k]||[]).push(r);});
- return function(r){var k=key(r); if(k===last) return ''; last=k; return '<h2 class="anm-y">'+(k.length===4?k+'년':monKo(k))+'<small>'+sub(by[k])+'</small></h2>';};
+ return function(r){var k=key(r); if(k===last) return ''; last=k; return '<h2 class="anm-y">'+(k.length===4?k+'년':monKo(k))+(suf||'')+'<small>'+sub(by[k])+'</small></h2>';};
 }
 function chip(attr,v,txt,n,on){return '<button type="button" class="anm-c" data-'+attr+'="'+esc(v)+'" aria-pressed="'+!!on+'">'+esc(txt)+(n===undefined?'':'<small>'+n+'</small>')+'</button>';}
 function opt(l,cur){return l.map(function(x){var v=Array.isArray(x)?x[0]:x, t=Array.isArray(x)?x[1]:x;return '<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(t)+'</option>';}).join('');}
@@ -449,7 +455,7 @@ function stSelect(r){
  var l=STS[r.typ].filter(function(x){return x[0]||!r.st;});
  return '<select class="anm-s s-'+(r.st||'x')+'" data-st="'+r.id+'" aria-label="'+esc(r.name)+' 상태">'+opt(l,r.st)+'</select>';
 }
-function kursKo(r){var k=r.d.kurs||[];return k.length?k.map(function(x){return x==='정규'?'정규(A2–C1)':x;}).join(', '):'';}
+function kursKo(r){var k=r.d.kurs||[];return k.map(kurKo).join(', ');}
 function rowHtml(r){
  var d=r.d, o=!!V.open[r.id], n=cells(d.slots), w=r.typ==='wieder', rp=REP[r.id], h, sub=[dayKo(r.at)];
  if(rp) sub.push('다시 냄'); if(r.src==='hand') sub.push('직접 추가');
@@ -474,11 +480,11 @@ function moreHtml(r){
   +(d.kakao?'<div><span>카카오톡 <b>'+esc(d.kakao)+'</b></span><button type="button" class="btn sm" data-a="cp" data-t="'+esc(d.kakao)+'">복사</button></div>':'')+'</div>';
  h+='<dl>'+row(r.typ==='neu'?'시작할 달':'수강할 달',monKo(r.mon))+SHOW[r.typ].filter(function(k){return k!=='tel'&&k!=='kakao';}).map(function(k){var v=d[k];return row(k==='kurs'&&r.typ==='wieder'?'수강 과정':LABEL[k],Array.isArray(v)?(k==='kurs'?kursKo(r):v.join(', ')):v);}).join('')
   +(d.q||[]).map(function(x){return row(x[0],x[1]);}).join('')+row('신청 시각',timeKo(r.at)+(r.src==='forms'?' · Microsoft Forms':r.src==='web'?' · 홈페이지':' · 직접 추가'))+'</dl>';
- if(d.slots) h+='<h3>수강 가능 시간 <small>일주일에 '+hoursKo(cells(d.slots))+'</small></h3>'+gridHtml(d.slots)+'<p class="anm-st">'+esc(slotText(d.slots))+'</p>';
+ if(d.slots) h+='<h3>수강 가능 시간 <small>일주일에 '+hoursKo(cells(d.slots))+'</small></h3>'+gridHtml(d.slots)+'<p class="anm-st">'+esc(slotText(d.slots))+'</p>'+(r.pl===1?'<p class="anm-n">시간표 집계에 자동으로 올렸습니다.</p>':'');
  if(!r.anon){
   h+='<label class="anm-me">메모 <small></small><textarea data-memo="'+r.id+'" maxlength="3000" rows="2" placeholder="상담 내용이나 할 일을 적습니다. 저절로 저장됩니다">'+esc(r.memo)+'</textarea></label>';
   oth=plansOf(r).length;
-  h+='<div class="anm-ac">'+(oth?'<button type="button" class="btn sm" data-a="plan">시간표 집계로 보내기</button>':'')+(r.typ==='neu'&&!nks(r.name).some(function(n){return RO[n];})?'<button type="button" class="btn sm" data-a="stu">학습 포탈 학생으로 추가</button>':'')
+  h+='<div class="anm-ac">'+(oth?'<button type="button" class="btn sm" data-a="plan">시간표 집계로 '+(r.pl===1?'다시 ':'')+'보내기</button>':'')+(r.typ==='neu'&&!nks(r.name).some(function(n){return RO[n];})?'<button type="button" class="btn sm" data-a="stu">학습 포탈 학생으로 추가</button>':'')
    +'<button type="button" class="btn sm" data-a="edit">내용 고치기</button><button type="button" class="btn sm dng" data-a="del">지우기</button></div>';
  }
  return h+'</div>';
@@ -493,7 +499,7 @@ function formHtml(r){
   +f('휴대전화','<input name="tel" type="text" maxlength="40" autocomplete="off" value="'+esc(d.tel)+'">')+f('카카오톡 아이디','<input name="kakao" type="text" maxlength="60" autocomplete="off" value="'+esc(d.kakao)+'">')
   +f('지금 레벨','<select name="level">'+opt([['','선택 안 함']].concat(LEVEL),d.level||'')+'</select>')+f('수강 방식','<select name="modus">'+opt([['','선택 안 함']].concat(MODUS),d.modus||'')+'</select>')
   +(w?'':f('학원을 알게 된 경로','<select name="quelle">'+opt([['','선택 안 함'],'네이버·구글 검색','네이버 지도','인스타그램','스레드','SODA Lehrwerk','지인 소개','블로그','홈페이지','기타'],d.quelle||'')+'</select>'))
-  +'<fieldset class="w"><legend>'+(w?'수강 과정':'희망 과정')+'</legend><div class="anm-rw">'+KURS.filter(function(k){return k!=='정규'||(d.kurs||[]).indexOf('정규')>=0;}).concat((d.kurs||[]).filter(function(k){return KURS.indexOf(k)<0;})).map(function(k){return '<label class="kc"><input type="checkbox" name="kurs" value="'+esc(k)+'"'+((d.kurs||[]).indexOf(k)>=0?' checked':'')+'><span>'+(k==='정규'?'정규(A2–C1)':esc(k))+'</span></label>';}).join('')+'</div></fieldset>'
+  +'<fieldset class="w"><legend>'+(w?'수강 과정':'희망 과정')+'</legend><div class="anm-rw">'+KURS.filter(function(k){return k!=='정규'||(d.kurs||[]).indexOf('정규')>=0;}).concat((d.kurs||[]).filter(function(k){return KURS.indexOf(k)<0;})).map(function(k){return '<label class="kc"><input type="checkbox" name="kurs" value="'+esc(k)+'"'+((d.kurs||[]).indexOf(k)>=0?' checked':'')+'><span>'+esc(kurKo(k))+'</span></label>';}).join('')+'</div></fieldset>'
   +f('전할 말','<textarea name="note" rows="2" maxlength="1000">'+esc(d.note)+'</textarea>','w')+'</div>'
   +'<div class="anm-ac"><button type="submit" class="btn sm main">'+(add?'추가':'저장')+'</button><button type="button" class="btn sm" data-a="nof">취소</button></div></form>';
 }
@@ -525,21 +531,21 @@ function draw(){
 }
 function drawNeu(){
  var all=list('neu'), yc={}, n={}, ms={}, ks={}, h, L, x, kn;
- all.forEach(function(r){var y=yOf(r.at); yc[y]=(yc[y]||0)+1;}); if(!yc[V.yr]) V.yr='전체';
+ all.forEach(function(r){var y=yM(r); yc[y]=(yc[y]||0)+1;}); if(!yc[V.yr]) V.yr='전체';
  L=all.filter(inYr); x=L.filter(function(r){return !r.st&&!r.anon;}); kn=x.filter(function(r){return known(r);});
  L.forEach(function(r){n[r.st]=(n[r.st]||0)+1; ms[r.mon]=1; (r.d.kurs||[]).forEach(function(k){ks[k]=1;});});
  if(!ms[V.mon]) V.mon='전체'; if(!ks[V.kurs]) V.kurs='전체';
  h='<section class="card anm-f">'+(all.length?yearLine('yr',[['전체','전체',all.length+'건']].concat(Object.keys(yc).sort().reverse().map(function(y){return [y,y+'년',yc[y]+'건'];})),V.yr):'')
   +line('상태','<div class="anm-rw" role="group" aria-label="상태">'+chip('fst','전체','전체',L.length,V.st==='전체')+STS.neu.filter(function(s){return n[s[0]]||s[0]===V.st||s[0]==='new'||s[0]==='done';}).map(function(s){return chip('fst',s[0]||'-',s[1],n[s[0]]||0,V.st===s[0]);}).join('')+'</div>')
   +'<div class="anm-fr"><input type="search" id="anm-q" placeholder="이름, 전화번호, 카카오톡 아이디, 메모 찾기" aria-label="신청 찾기" value="'+esc(V.q)+'"><label>시작할 달 <select data-f="mon"><option>전체</option>'+opt(Object.keys(ms).sort().reverse().map(function(m){return [m,monKo(m)];}),V.mon)+'</select></label>'
-  +'<label>과정 <select data-f="kurs"><option>전체</option>'+opt(KURS.concat(OLDK).filter(function(k){return ks[k];}).concat(Object.keys(ks).filter(function(k){return KURS.concat(OLDK).indexOf(k)<0;}).sort()),V.kurs)+'</select></label></div>'
+  +'<label>과정 <select data-f="kurs"><option>전체</option>'+opt(KURS.concat(OLDK).filter(function(k){return ks[k];}).concat(Object.keys(ks).filter(function(k){return KURS.concat(OLDK).indexOf(k)<0;}).sort()).map(function(k){return [k,kurKo(k)];}),V.kurs)+'</select></label></div>'
   +(kn.length?'<p class="anm-n">'+(V.yr==='전체'?'':V.yr+'년 ')+'미분류 '+x.length+'건 가운데 '+kn.length+'건은 재등록 신청서나 학습 포탈 명단에 같은 이름이 있습니다. <button type="button" class="btn sm" data-a="regall">'+kn.length+'건을 「등록」으로 바꾸기</button></p>':'')+'</section>';
  $('#anm-b').innerHTML=h+'<section class="card anm-l" id="anm-l"></section>'+oldHtml(); drawRows();
 }
 function drawRows(){
  var el=$('#anm-l'), L=neuList(), all=list('neu').length, hd, oth; if(!el) return;
- /* 전체를 볼 때는 연도로, 한 해를 볼 때는 신청한 달로 나눕니다 */
- hd=heading(L,V.yr==='전체'?function(r){return yOf(r.at);}:function(r){return ymOf(r.at);},function(l){var g=l.filter(isReg).length;return l.length+'건'+(g?' · 등록 '+g+'건':'');});
+ /* 전체를 볼 때는 시작할 해로, 한 해를 볼 때는 시작할 달로 나눕니다 */
+ hd=heading(L,V.yr==='전체'?yM:function(r){return r.mon;},function(l){var g=l.filter(isReg).length;return l.length+'건'+(g?' · 등록 '+g+'건':'');},' 시작');
  oth=L.length||V.yr==='전체'?0:neuList(true).length;
  el.innerHTML=L.length?'<div class="anm-r hd" aria-hidden="true"><span>이름 · 신청일</span><span>희망 과정</span><span>지금 → 목표</span><span>시작</span><span>방식</span><span>가능 시간</span><span>상태</span><span></span></div>'+L.slice(0,V.n).map(function(r){return hd(r)+rowHtml(r);}).join('')
    +(L.length>V.n?'<button type="button" class="btn full anm-mo" data-a="more">'+(L.length-V.n)+'건 더 보기</button>':'')
@@ -547,7 +553,7 @@ function drawRows(){
   :'<div class="anm-e">'+(oth?V.yr+'년에는 이 조건에 맞는 신청이 없습니다. 다른 해에 '+oth+'건이 있습니다.<br><button type="button" class="btn sm" data-yr="전체">전체 연도에서 보기</button>':all?'이 조건에 맞는 신청이 없습니다.':'아직 받은 신청이 없습니다.<br>홈페이지 「수강 신청」 페이지로 신청서가 들어오면 여기에 나옵니다. 전에 Microsoft Forms로 받은 신청은 위의 「엑셀 가져오기」로 넣습니다.')+'</div>';
 }
 function drawWieder(){
- var L=wList(true), S=wList(), by={}, yn={}, cnt={}, h, cur=ymOf(Date.now()), y=V.wm.slice(0,4), one=!wYear(), M=wMonths(), My=M.filter(function(m){return m.slice(0,4)===y;}), nw=L.filter(function(r){return r.st==='new';}), pl=one?L.filter(function(r){return r.d.weiter==='계속 수강'&&!REP[r.id]&&plansOf(r).length;}):[], miss=[], an={}, nw0={}, hd, sum=0;
+ var L=wList(true), S=wList(), by={}, yn={}, cnt={}, h, cur=ymOf(Date.now()), y=V.wm.slice(0,4), one=!wYear(), M=wMonths(), My=M.filter(function(m){return m.slice(0,4)===y;}), nw=L.filter(function(r){return r.st==='new';}), pl=one?L.filter(function(r){return r.d.weiter==='계속 수강'&&!REP[r.id]&&r.pl!==1&&plansOf(r).length;}):[], miss=[], an={}, nw0={}, hd, sum=0;
  list('wieder').forEach(function(r){var v=r.mon.slice(0,4); yn[v]=(yn[v]||0)+1; if(!REP[r.id]) by[r.mon]=(by[r.mon]||0)+heads([r]);});
  L.forEach(function(r){var n=one?REP[r.id]?0:heads([r]):1; cnt[r.d.weiter]=(cnt[r.d.weiter]||0)+n; sum+=n; nks(r.name).forEach(function(x){an[x]=1;});}); /* 한 달을 볼 때는 사람 수, 한 해를 볼 때는 신청 수 */
  if(one&&V.wm>=cur&&C.students){
@@ -607,7 +613,7 @@ async function impGo(){
 function csv(){
  var q=function(v){v=String(v==null?'':v); if(/^[=+\-@\t]/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"';}, w=V.tab==='wieder', L=w?wList():neuList(), ks=SHOW[w?'wieder':'neu'];
  var hd=['이름','상태',w?'수강할 달':'시작할 달','신청 시각'].concat(ks.map(function(k){return k==='kurs'&&w?'수강 과정':LABEL[k];}),['그 밖의 질문과 답','주 가능 시간','수강 가능 시간','메모','받은 곳']);
- var rows=L.map(function(r){return [r.name,stKo(r),r.mon,timeKo(r.at)].concat(ks.map(function(k){var v=r.d[k];return Array.isArray(v)?v.join(', '):v;}),[(r.d.q||[]).map(function(x){return x[0]+' → '+x[1];}).join('\n'),r.d.slots?cells(r.d.slots)/2:'',r.d.slots?slotText(r.d.slots):'',r.memo,{web:'홈페이지',forms:'Microsoft Forms',hand:'직접 추가'}[r.src]]);});
+ var rows=L.map(function(r){return [r.name,stKo(r),r.mon,timeKo(r.at)].concat(ks.map(function(k){var v=r.d[k];return k==='kurs'?kursKo(r):Array.isArray(v)?v.join(', '):v;}),[(r.d.q||[]).map(function(x){return x[0]+' → '+x[1];}).join('\n'),r.d.slots?cells(r.d.slots)/2:'',r.d.slots?slotText(r.d.slots):'',r.memo,{web:'홈페이지',forms:'Microsoft Forms',hand:'직접 추가'}[r.src]]);});
  var u=URL.createObjectURL(new Blob(['\ufeff'+[hd].concat(rows).map(function(a){return a.map(q).join(',');}).join('\r\n')],{type:'text/csv;charset=utf-8'})), a=document.createElement('a');
  a.href=u; a.download=(w?'재등록 '+wmKo():'수강 신청'+(V.yr==='전체'?'':' '+V.yr+'년'))+'.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u);},4000);
 }
@@ -644,7 +650,7 @@ function bars(l,tot,unit,two){
 }
 function catFig(L,key,title,sub,two){
  var t=tally(L,key); if(!t.list.length) return '';
- t.list.forEach(function(x){if(x.k==='정규') x.k='정규(A2–C1)';});
+ if(key==='kurs') t.list.forEach(function(x){x.k=kurKo(x.k);});
  var more=t.list.length>12?t.list.length-11:0;                                   /* 적게 고른 답은 표에만 둡니다 */
  return fig(title,sub,bars(more?t.list.slice(0,11):t.list,t.n,'건',two)+(more?'<p class="anc-m">적게 고른 답 '+more+'가지는 표에 있습니다.</p>':'')+(two?legend([['등록',BLUE],['그 밖',ETC]]):''),tbl(['답','신청','비율','등록'],t.list.map(function(x){return [x.k,x.n,pct(x.n,t.n),x.done];})));
 }
@@ -662,37 +668,37 @@ function rates(ms,A,W){
   return all?{m:m,k:(+m.slice(5))+'월 → '+(+n.slice(5))+'월',all:all,stay:stay,n:stay/all*100,v:pct(stay,all),done:0}:null;
  }).filter(Boolean);
 }
-function yMonths(y,first){var s=[y+'-01',first||y+'-01'].sort()[1], e=[y+'-12',ymOf(Date.now())].sort()[0]; return s<=e?monthsBetween(s,e):[];} /* 그해에 신청을 받은 달: 첫 신청이 있던 달부터, 올해는 이번 달까지 */
+function yMonths(y,first,last){var s=[y+'-01',first||y+'-01'].sort()[1], e=[y+'-12',last].sort()[0]; return s<=e?monthsBetween(s,e):[];} /* 그해에 세는 달: 첫 신청의 시작할 달부터, 올해와 다음 해는 last(이번 달과 가장 늦은 시작할 달 가운데 늦은 쪽)까지 */
 function per(n,k){return k?(n/k).toFixed(1):'';}
 /* 연도별로 견주는 표. 연도를 누르면 그해의 통계로 갑니다 */
-function yearFig(ys,A,W,first){
+function yearFig(ys,A,W,first,end){
  function td(v,s,c){return '<td'+(c?' class="'+c+'"':'')+'>'+(v||'–')+(v&&s?'<small>'+s+'</small>':'')+'</td>';}
- return fig('연도별로 보기','연도를 누르면 그해의 통계가 나옵니다.','<div class="anc-y"><table><thead><tr><th>연도</th><th>처음 신청</th><th class="o">한 달 평균</th><th>등록률</th><th>계속 수강 <span>한 달 평균</span></th><th>다음 달에도 계속 수강</th></tr></thead><tbody>'+ys.map(function(y){
-  var a=A.filter(function(r){return yOf(r.at)===y;}), g=a.filter(isReg).length, no=a.filter(function(r){return r.st==='no';}).length, ms=yMonths(y,first), w=W.filter(function(r){return r.mon.slice(0,4)===y;}), wm=Object.keys(w.reduce(function(o,r){o[r.mon]=1;return o;},{})).sort(), k=rates(wm,A,W), all=0, st=0;
+ return fig('연도별로 보기','수강을 시작할 달과 수강할 달의 연도로 나눕니다. 연도를 누르면 그해의 통계가 나옵니다.','<div class="anc-y"><table><thead><tr><th>연도</th><th>처음 신청</th><th class="o">한 달 평균</th><th>등록률</th><th>계속 수강 <span>한 달 평균</span></th><th>다음 달에도 계속 수강</th></tr></thead><tbody>'+ys.map(function(y){
+  var a=A.filter(function(r){return yM(r)===y;}), g=a.filter(isReg).length, no=a.filter(function(r){return r.st==='no';}).length, ms=yMonths(y,first,end), w=W.filter(function(r){return r.mon.slice(0,4)===y;}), wm=Object.keys(w.reduce(function(o,r){o[r.mon]=1;return o;},{})).sort(), k=rates(wm,A,W), all=0, st=0;
   k.forEach(function(x){all+=x.all; st+=x.stay;});
   return '<tr><th scope="row"><button type="button" data-range="'+y+'">'+y+'년</button></th>'+td(a.length?a.length+'건':'',ms.length&&ms[0]>y+'-01'?(+ms[0].slice(5))+'월부터':'')+td(a.length?per(a.length,ms.length)+'건':'','','o')+td(g+no?pct(g,g+no):'',g?g+'건 등록':'')
    +td(wm.length?per(heads(w.filter(function(r){return r.d.weiter==='계속 수강';})),wm.length)+'명':'',wm.length&&wm[0]>y+'-01'?(+wm[0].slice(5))+'월부터':'')+td(all?pct(st,all):'')+'</tr>';}).join('')+'</tbody></table></div>','',true);
 }
 function drawStat(){
- var now=ymOf(Date.now()), A=list('neu').filter(function(r){return !REP[r.id];}), W=list('wieder').filter(function(r){return !REP[r.id];}), N=A.filter(function(r){return inRange(ymOf(r.at));}), Wd=W.filter(function(r){return inRange(r.mon);}), ys={}, yr=V.range.length===4?V.range:'', first=A.map(function(r){return ymOf(r.at);}).sort()[0], h, ms, reg, no, un, k, m1, wm, last, top;
- A.forEach(function(r){ys[yOf(r.at)]=1;}); W.forEach(function(r){ys[r.mon.slice(0,4)]=1;}); ys=Object.keys(ys).sort().reverse();
+ var now=ymOf(Date.now()), A=list('neu').filter(function(r){return !REP[r.id];}), W=list('wieder').filter(function(r){return !REP[r.id];}), N=A.filter(function(r){return inRange(r.mon);}), Wd=W.filter(function(r){return inRange(r.mon);}), ys={}, yr=V.range.length===4?V.range:'', sm=A.map(function(r){return r.mon;}).sort(), first=sm[0], end=[now,sm[sm.length-1]||now].sort()[1], h, ms, reg, no, un, k, m1, wm, last, top;
+ A.forEach(function(r){ys[yM(r)]=1;}); W.forEach(function(r){ys[r.mon.slice(0,4)]=1;}); ys=Object.keys(ys).sort().reverse();
  h='<section class="card anm-f">'+yearLine('range',[['all','전체']].concat(ys.map(function(y){return [y,y+'년'];})),V.range)+line('최근','<div class="anm-rw" role="group" aria-label="최근">'+[['3','3개월'],['6','6개월'],['12','12개월']].map(function(x){return chip('range',x[0],x[1],undefined,V.range===x[0]);}).join('')+'</div>')+'</section>';
  if(!N.length&&!Wd.length){$('#anm-b').innerHTML=h+'<div class="anm-e">이 기간에 받은 신청이 없습니다.</div>'; return;}
  reg=N.filter(isReg).length; no=N.filter(function(r){return r.st==='no';}).length; un=N.length-reg-no; k=A.filter(function(r){return ymOf(r.at)===now;}).length; m1=A.filter(function(r){return ymOf(r.at)===monAdd(now,-1);}).length;
  wm=Object.keys(Wd.reduce(function(o,r){o[r.mon]=1;return o;},{})).sort(); last=wm[wm.length-1];
- var lw=Wd.filter(function(r){return r.mon===last;}), go=lw.filter(function(r){return r.d.weiter==='계속 수강';}), rn=list('neu').filter(function(r){return REP[r.id]&&inRange(ymOf(r.at));}).length;
- ms=N.map(function(r){return ymOf(r.at);}).sort(); ms=yr?yMonths(yr,first):ms.length?monthsBetween(ms[0],now):[];
- var cnt=ms.map(function(m){return N.filter(function(r){return ymOf(r.at)===m;}).length;}), yes=ms.map(function(m){return N.filter(function(r){return ymOf(r.at)===m&&isReg(r);}).length;}), etc=cnt.map(function(n,i){return n-yes[i];}); top=Math.max.apply(null,cnt.concat(0));
+ var lw=Wd.filter(function(r){return r.mon===last;}), go=lw.filter(function(r){return r.d.weiter==='계속 수강';}), rn=list('neu').filter(function(r){return REP[r.id]&&inRange(r.mon);}).length;
+ ms=N.map(function(r){return r.mon;}).sort(); ms=yr?yMonths(yr,first,end):ms.length?monthsBetween(ms[0],end):[];
+ var cnt=ms.map(function(m){return N.filter(function(r){return r.mon===m;}).length;}), yes=ms.map(function(m){return N.filter(function(r){return r.mon===m&&isReg(r);}).length;}), etc=cnt.map(function(n,i){return n-yes[i];}); top=Math.max.apply(null,cnt.concat(0));
  function kpi(l,v,s){return '<div><span>'+l+'</span><b>'+v+'</b><small>'+s+'</small></div>';}
  h+='<section class="card anm-k">'+kpi((yr?yr+'년 ':'')+'처음 신청',N.length+'<i>건</i>',rn?'같은 사람이 다시 낸 '+rn+'건은 뺐습니다':'받은 신청서')
   +kpi('등록률',reg+no?pct(reg,reg+no):'–',reg+no?'결과가 정해진 '+(reg+no)+'건 가운데 '+reg+'건 등록':'신청의 상태를 「등록」이나 「등록 안 함」으로 정하면 나옵니다')
-  +(yr?kpi('한 달 평균 신청',N.length?per(N.length,ms.length)+'<i>건</i>':'–',N.length?'가장 많은 달은 '+(+ms[cnt.indexOf(top)].slice(5))+'월 '+top+'건':'이해에 받은 신청이 없습니다'):kpi('이번 달 신청',k+'<i>건</i>','지난달 '+m1+'건'))
+  +(yr?kpi('한 달 평균 신청',N.length?per(N.length,ms.length)+'<i>건</i>':'–',N.length?'가장 많은 달은 '+(+ms[cnt.indexOf(top)].slice(5))+'월 '+top+'건':'이해에 받은 신청이 없습니다'):kpi('이번 달에 받은 신청',k+'<i>건</i>','지난달 '+m1+'건'))
   +kpi(last?monKo(last)+' 계속 수강':'계속 수강',last?heads(go)+'<i>명</i>':'–',last?'재등록에 답한 '+heads(lw)+'명 가운데 '+pct(heads(go),heads(lw)):'재등록 신청이 들어오면 나옵니다')+'</section>';
  if(un&&N.length) h+='<p class="anm-n k">아직 결과를 정하지 않은 신청 '+un+'건은 등록률에 넣지 않았습니다. 그래프에서는 「그 밖」에 들어갑니다.</p>';
- if(V.range==='all'&&ys.length>1) h+='<div class="anm-cg">'+yearFig(ys,A,W,first)+'</div>';
+ if(V.range==='all'&&ys.length>1) h+='<div class="anm-cg">'+yearFig(ys,A,W,first,end)+'</div>';
  if(N.length){
   var two='여러 개를 고를 수 있는 질문이라 합계가 신청 수보다 많습니다.';
-  h+='<h2 class="anm-h">'+(yr?yr+'년 ':'')+'처음 신청</h2><div class="anm-cg">'+fig('달마다 받은 신청','신청서를 받은 달로 셉니다.',cols(ms,[['등록',BLUE,yes],['그 밖',ETC,etc]],'건')+legend([['등록',BLUE],['그 밖',ETC]]),tbl(['달','신청','등록','등록 비율'],ms.map(function(m,i){return [monKo(m),cnt[i],yes[i],pct(yes[i],cnt[i])];})),true)
+  h+='<h2 class="anm-h">'+(yr?yr+'년 ':'')+'처음 신청</h2><div class="anm-cg">'+fig('시작할 달마다의 신청','신청한 날이 아니라 수강을 시작할 달로 셉니다.',cols(ms,[['등록',BLUE,yes],['그 밖',ETC,etc]],'건')+legend([['등록',BLUE],['그 밖',ETC]]),tbl(['달','신청','등록','등록 비율'],ms.map(function(m,i){return [monKo(m),cnt[i],yes[i],pct(yes[i],cnt[i])];})),true)
    +catFig(N,'quelle','학원을 알게 된 경로','',true)+catFig(N,'kurs','희망 과정',two,true)+catFig(N,'zweck','공부하는 목적',two)+catFig(N,'level','지금 레벨','')+catFig(N,'ziel','목표 레벨','')+catFig(N,'zert','준비하는 자격증','')+catFig(N,'modus','수강 방식','')+catFig(N,'land','사는 나라','')+catFig(N,'std','하루 평균 공부 시간','')+catFig(N,'plan','예상 수강 기간','')+catFig(N,'dauer','지금까지 공부한 기간','')+'</div>';
  }
  if(Wd.length){
@@ -736,7 +742,7 @@ function onClick(e){
  if(a==='nof'){V.edit='';V.add=null;b.blur();draw();return;}
  if(a==='del'){if(window.confirm((r.name||'이 신청')+' 신청을 지웁니다. 통계에서도 빠집니다. 계속하시겠습니까?')) drop([id]);return;}
  if(a==='plan'){L=plansOf(r).map(spCode);toPlan(L);return;}
- if(a==='planall'){L=[]; wList(true).forEach(function(q){if(q.d.weiter==='계속 수강'&&!REP[q.id]) L=L.concat(plansOf(q).map(spCode));}); toPlan(L); return;}
+ if(a==='planall'){L=[]; wList(true).forEach(function(q){if(q.d.weiter==='계속 수강'&&!REP[q.id]&&q.pl!==1) L=L.concat(plansOf(q).map(spCode));}); toPlan(L); return;}
  if(a==='stu'){leaveTo(function(){C.add(r.name,portalLevel(r));});return;}
  if(a==='seen'){setSt(wList(true).filter(function(q){return q.st==='new';}).map(function(q){return q.id;}),'done');return;}
  if(a==='miss'){copy((V.miss||[]).map(function(s){return s.name;}).join(', '),b);return;}
