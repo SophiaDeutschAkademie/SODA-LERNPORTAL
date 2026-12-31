@@ -381,7 +381,7 @@ function inFilter(c,f){
 var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:1280px}'
 /* 머리글: 이름 · 버튼 · 수업 바로가기를 한 묶음으로 둡니다 */
 +'.vhead.adm{padding:16px 20px 18px}.adm .row{align-items:center}.vhead.adm .who{font-size:19px}.adm .who small{margin-left:8px;font-size:13.5px;font-weight:500;opacity:.78}'
-+'.vhead.adm .hb .btn{padding:6px 13px;font-size:13.5px}.vhead.adm .hb .go{background:#fff;border-color:#fff;color:var(--acc)}.vhead.adm .hb .go:hover{background:#e1e5ee}'
++'.vhead.adm .hb .btn{padding:6px 13px;font-size:13.5px}.vhead.adm .hb .go{background:#fff;border-color:#fff;color:var(--acc)}.vhead.adm .hb .go:hover{background:#e1e5ee}#anmn{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:999px;background:#c77b22;color:#fff;font-size:12px;font-weight:700;line-height:18px;text-align:center}#anmn[hidden]{display:none}'
 +'.cls{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16)}.cls ul{list-style:none;margin:0;padding:0;display:flex;gap:6px}'
 +'.cls a,.cls .off{display:flex;align-items:center;justify-content:center;min-width:46px;height:36px;padding:0 13px;border-radius:9px;background:rgba(255,255,255,.12);color:#fff;font-size:13.5px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}'
 +'.cls .sh{display:none}.cls a:hover{background:rgba(255,255,255,.24)}.cls a:focus-visible{outline:2px solid #fff;outline-offset:2px}.cls .off{background:none;border:1px dashed rgba(255,255,255,.36);color:rgba(255,255,255,.62);font-weight:500}'
@@ -717,18 +717,46 @@ async function savePwFiles(fl){
 }
 /* 시간표 집계(stundenplan.js): 학생이 보낸 SP 제출 코드를 모아 반을 편성하는 화면입니다. 자료는 저장 서버(soda-sync)에 관리자 파일 id로 저장해
    어느 기기에서나 관리자로 로그인하면 같은 자료가 보입니다. 파일은 처음 누를 때 받습니다. stundenplan.js를 고치면 SPV를 올립니다 */
-var SPV='1';
-function openStundenplan(){
- var b=$('#stpb'), s;
- function go(){if(A&&S&&$('#stpb')) window.HAStundenplan.open({sid:S.sid,pw:S.pw,kb:S.kb,back:function(){open({keep:true});}});}
+var SPV='2';
+function openStundenplan(o){ /* o: 수강 신청 화면에서 보낼 때 {codes: 넣을 코드, bk: 돌아가는 버튼의 글, back} */
  if(!A||!S) return;
  if(working){lsay('저장이 끝난 뒤 다시 누르십시오.');return;}
- if(window.HAStundenplan){go();return;}
- b.disabled=true;
- s=document.createElement('script'); s.src='stundenplan.js?v='+SPV;
- s.onload=function(){b.disabled=false; go();};
- s.onerror=function(){s.remove(); b.disabled=false; lsay('시간표 집계 화면을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 누르십시오.',true);};
+ o=o&&o.codes?o:{};
+ loadScreen('HAStundenplan','stundenplan.js?v='+SPV,$('#stpb'),'시간표 집계',function(){
+  window.HAStundenplan.open({sid:S.sid,pw:S.pw,kb:S.kb,codes:o.codes,bk:o.bk,back:o.back||function(){open({keep:true});}});
+ });
+}
+/* 처음 누를 때 화면 파일을 받고 엽니다. b: 받는 동안 누르지 못하게 할 버튼(관리자 화면에서 눌렀을 때만 있음) */
+function loadScreen(key,src,b,name,go){
+ var s, g=gen; if(window[key]){go();return;}
+ if(b) b.disabled=true;
+ s=document.createElement('script'); s.src=src;
+ s.onload=function(){if(b) b.disabled=false; if(A&&S&&g===gen&&(!b||b.isConnected)) go();};
+ s.onerror=function(){s.remove(); if(b) b.disabled=false; if(name) lsay(name+' 화면을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 누르십시오.',true);};
  document.head.appendChild(s);
+}
+/* 수강 신청(anmeldung.js): 학원 홈페이지로 들어온 신청서와 Microsoft Forms에서 옮겨 온 신청서를 보고 관리하고 통계를 봅니다. 자료는 수강 신청 서버(soda-anmeldung)에 있습니다.
+   아직 처리하지 않은 새 신청 수를 버튼에 보입니다. anmeldung.js를 고치면 ANV를 올립니다 */
+var ANV='1';
+function openAnmeldung(o){
+ if(!A||!S) return;
+ if(working){lsay('저장이 끝난 뒤 다시 누르십시오.');return;}
+ loadScreen('HAAnmeldung','anmeldung.js?v='+ANV,$('#anmb'),'수강 신청',function(){
+  window.HAAnmeldung.open({sid:S.sid,pw:S.pw,kb:S.kb,here:!!(o&&o.here),
+   students:function(){return A?A.students.map(function(s){return {name:s.name,level:s.level,hold:!!s.hold};}):[];},
+   back:function(){open({keep:true});},
+   plan:function(codes){openStundenplan({codes:codes,bk:'수강 신청으로',back:function(){openAnmeldung({here:true});}});},
+   add:function(name,level){ /* 「학생 추가」에 이름과 레벨을 채워 둡니다. 추가는 선생님이 누릅니다 */
+    openItem('m-add'); $('#an').value=name; if(LEVELS.indexOf(level)>=0) $('#al').value=level; $('#aew').hidden=!isZ($('#al').value);
+    say(name+' 학생의 이름과 레벨을 채웠습니다. 확인한 뒤 「추가」를 누르십시오.');
+   }});
+ });
+}
+function anmCount(){
+ var g=gen; if(!A||!S||!$('#anmb')) return;
+ loadScreen('HAAnmeldung','anmeldung.js?v='+ANV,null,'',function(){
+  window.HAAnmeldung.count({sid:S.sid,pw:S.pw,kb:S.kb}).then(function(n){var b=$('#anmn'); if(g!==gen||!b) return; b.hidden=!n; b.textContent=n||''; b.setAttribute('aria-label','새 신청 '+n+'건');});
+ });
 }
 function probeLinks(){
  (H().learn||[]).forEach(function(x){
@@ -894,7 +922,7 @@ function open(o){
  }
  injectStyle();
  var app=H().app; app.className='wrap wide ad'; $('#top').hidden=false;
- var h='<div class="vhead adm"><div class="row"><div class="who">관리자<small>'+esc(A.name||'')+'</small></div><div class="hb"><button type="button" class="btn go" id="stpb" title="학생이 보낸 SP 코드를 모아 가능한 시간과 반 편성 후보를 봅니다">시간표 집계</button>'+(NT()&&NT().btn?NT().btn():'<button type="button" class="btn ntc" data-ntc aria-haspopup="dialog">공지사항</button>')+'<button class="btn" id="out">로그아웃</button></div></div>'+linksHtml()+'</div>';
+ var h='<div class="vhead adm"><div class="row"><div class="who">관리자<small>'+esc(A.name||'')+'</small></div><div class="hb"><button type="button" class="btn go" id="anmb" title="홈페이지로 들어온 수강 신청과 재등록 신청을 보고 관리합니다">수강 신청<b id="anmn" hidden></b></button><button type="button" class="btn go" id="stpb" title="학생이 보낸 SP 코드를 모아 가능한 시간과 반 편성 후보를 봅니다">시간표 집계</button>'+(NT()&&NT().btn?NT().btn():'<button type="button" class="btn ntc" data-ntc aria-haspopup="dialog">공지사항</button>')+'<button class="btn" id="out">로그아웃</button></div></div>'+linksHtml()+'</div>';
  h+='<section class="card reg"><div class="rgh"><h2>학생 현황</h2><p class="ald" id="ald" role="status"></p><label class="thr">VOKA 기준 <input id="athr" type="number" min="1" max="90" value="'+thr+'" title="마지막 VOKA 제출 뒤 이 일수가 지나면 빨간색으로 표시합니다"> 일</label>'
   +'<div class="rgb"><button type="button" class="btn sm" id="aaddgo">학생 추가</button><button type="button" class="btn sm" id="arf">새로 불러오기</button></div></div>'
   +'<div class="flt" id="aflt" role="tablist" aria-label="보기"></div><div id="atb"></div><p class="note" id="anote"></p>'
@@ -929,7 +957,8 @@ function open(o){
  h+='<p class="foot">관리자 화면입니다. 다 본 뒤에는 로그아웃을 누르십시오.</p><div class="toast" id="atmsg" role="status" title="누르면 닫습니다"></div>';
  app.innerHTML=h;
  $('#out').addEventListener('click',H().leave);
- $('#stpb').addEventListener('click',openStundenplan);
+ $('#stpb').addEventListener('click',function(){openStundenplan();});
+ $('#anmb').addEventListener('click',function(){openAnmeldung();});
  $('#arf').addEventListener('click',function(){if(!working)loadAll();});
  $('#aaddgo').addEventListener('click',function(){openItem('m-add');});
  $('#atmsg').addEventListener('click',function(){if(!working) say('');});
@@ -967,11 +996,13 @@ function open(o){
  $('#alpwf').addEventListener('change',function(){var f=this.files;savePwFiles(Array.prototype.slice.call(f||[])).then(function(){$('#alpwf').value='';});});
  window.scrollTo(0,0);
  if(keep) renderTable(); else loadAll();
+ setTimeout(anmCount,keep?0:1200);
 }
 /* 앞 로그인에서 메모리에 둔 것(파일, 키, 계산해 둔 현황)을 비웁니다 */
 function forget(){CC=null; AF=null; keys={}; recent=[]; tokBad=null; dirNo++; dirCache={t:0,l:null}; dirP=null; PR={state:'load',seen:{},sp:{},at:0}; LD={k:'',n:0,of:0,had:false,at:0};}
 function close(){
  if(window.HAStundenplan) window.HAStundenplan.close();
+ if(window.HAAnmeldung) window.HAAnmeldung.close();
  gen++; A=null; S=null; st={}; shown={}; pending={}; token=''; working=false; forget();
  NA={list:[],state:'idle',edit:null,msg:'',err:false,busy:false};
  var a=H()&&H().app; if(a) a.className='wrap';

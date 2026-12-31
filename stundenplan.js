@@ -7,6 +7,8 @@
    - 대상 월은 이번 달부터 보이고 처음에는 다음 달이 골라집니다. 달이 바뀌면 지난달은 목록에서 빠집니다.
      지난달 자료는 서버에 남아 있고, 명단 아래 「지난달 자료 지우기」로 지웁니다(지난달 자료가 있을 때만 보임).
 
+   - 수강 신청 화면(anmeldung.js)의 「시간표 집계로 보내기」는 신청서의 가능 시간을 제출 코드로 바꿔 여기에 넣습니다(open()의 codes).
+
    관리자 확인
    - 관리자 파일(data/{sid}.bin)의 키를 서버의 /token에 보내면 서버가 그 파일이 열리는지 확인하고 13시간짜리 저장 토큰을 줍니다(학생 저장과 같은 방법).
      로그인한 뒤 관리자 파일이 새로 저장되면(학생 추가, 휴강 등) 로그인 때의 키로는 열리지 않으므로, 지금 게시된 파일에서 키를 다시 계산해 한 번 더 확인합니다.
@@ -141,6 +143,7 @@ async function push(me){
  }
  return ch;
 }
+function takeCodes(){var t=C&&C.codes; if(!t||!shownOn||!loaded) return; C.codes=''; addCodes(t);} /* 수강 신청 화면에서 보낸 코드: 서버의 자료를 받은 뒤에 넣습니다 */
 var run=null, again=false, timer=0, fails=0;
 function later(ms){clearTimeout(timer); timer=setTimeout(cycle,ms);}
 /* 받기 → 올리기. 한 번에 하나만 돌고, 도는 동안 들어온 요청은 끝난 뒤 한 번 더 돕니다 */
@@ -156,6 +159,7 @@ function cycle(){
    if(C!==me) return false;
    var first=!loaded; loaded=true; fails=0; ST={k:'ok',at:Date.now()};
    if(ch||first) drawAll(first); else drawState();
+   takeCodes();
    if(Object.keys(dirty).length) again=true; else if(shownOn&&document.visibilityState!=='hidden') later(POLL);
    return true;
   }catch(e){
@@ -504,10 +508,10 @@ function open(o){
  if(!o||!o.sid||!o.kb) return;
  if(!C||C.sid!==o.sid){C={sid:o.sid,pw:o.pw,kb:o.kb}; R={}; dirty={}; tok=''; rev=0; loaded=false; fails=0; ST={k:'load',at:0}; V=freshView();}
  else{C.pw=o.pw; C.kb=o.kb;} /* 그사이 관리 비밀번호나 관리자 파일이 바뀌었을 수 있습니다 */
- C.back=o.back; shownOn=true; openNo++;
+ C.back=o.back; C.codes=o.codes||''; shownOn=true; openNo++;
  if(!styled){var s=document.createElement('style'); s.textContent=CSS; document.head.appendChild(s); styled=true;}
  var app=H().app; app.className='wrap wide'; $_top(false);
- app.innerHTML='<div class="vhead"><div class="row"><div><div class="who">시간표 집계</div><div class="lv" id="stp-st" role="status"></div></div><div class="hb"><button type="button" class="btn" id="stp-bk">관리자 화면으로</button><button type="button" class="btn" id="stp-out">로그아웃</button></div></div></div>'
+ app.innerHTML='<div class="vhead"><div class="row"><div><div class="who">시간표 집계</div><div class="lv" id="stp-st" role="status"></div></div><div class="hb"><button type="button" class="btn" id="stp-bk">'+esc(o.bk||'관리자 화면으로')+'</button><button type="button" class="btn" id="stp-out">로그아웃</button></div></div></div>'
   +'<div class="stp" id="stp"><div class="stp-warn" id="stp-w" role="alert"></div><div class="stp-empty" id="stp-ld">서버에서 자료를 불러오고 있습니다.</div><div id="stp-body" hidden>'
   +'<section class="card stp-bar" id="stp-bar" aria-label="대상 월과 필터"></section>'
   +'<div class="stp-cols">'
