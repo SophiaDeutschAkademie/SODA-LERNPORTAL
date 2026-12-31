@@ -1,0 +1,17 @@
+{
+  // SODA 수강 신청 서버 · https://soda-anmeldung.windschlaf.workers.dev
+  // 저장소에 올리는 것만으로는 배포되지 않습니다. 코드를 고치면 이 폴더에서 "npx wrangler deploy"를 실행하거나, Cloudflare의 Worker soda-anmeldung → Edit code에 worker.js를 붙여 넣고 Deploy합니다.
+  "name": "soda-anmeldung",
+  "main": "worker.js",
+  "account_id": "48d08bd2dbbd833f6ebe8f9e03e27dc6",
+  "compatibility_date": "2026-12-22",
+  "workers_dev": true,
+  "preview_urls": false,
+  // 대시보드에서 정한 변수(MAIL_URL 등)를 배포 때 지우지 않습니다.
+  "keep_vars": true,
+  // 신청자의 정보가 기록에 남지 않게, 요청 기록은 끄고 서버 오류만 남깁니다.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "soda-anmeldung", "database_id": "a7042a8b-e125-481f-82ca-6baa5fcfb7a0" }
+  ]
+}
