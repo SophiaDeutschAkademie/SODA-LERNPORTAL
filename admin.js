@@ -293,7 +293,7 @@ function summarize(b){
    - 두는 곳: 이 기기의 IndexedDB(soda-admin의 c)와 학습 기록 저장 서버(soda-sync의 /kv, 관리자 파일 id 아래 admin-cache:1).
      서버에 둔 것은 처음 쓰는 기기에서 씁니다. 두 곳 모두 관리 비밀번호로 계산한 키로 암호화한 내용만 있습니다.
    - CC: {v 계산 방법 표시, u 서버에도 올렸으면 1, s:{파일 id:{h 파일 sha, t 비밀번호 표시, a 파일의 salt, m 현황}},
-          k:{파일 id:{a salt, t 비밀번호 표시, b 파일을 여는 키}}, p 마지막 로그인 · 말하기}. k와 p는 이 기기에만 두고 서버에는 올리지 않습니다.
+          k:{파일 id:{a salt, t 비밀번호 표시, b 파일을 여는 키}}, p 마지막 로그인 · 말하기, w 최근 7일 학습(아래 loadWeek)}. k · p · w는 이 기기에만 두고 서버에는 올리지 않습니다.
    - 현황 계산을 고치면 SUMV가 저절로 바뀌어 예전에 계산해 둔 것은 쓰지 않고 다시 계산합니다. summarize()가 새 함수를 부르게 하면 아래 SUMV 목록에도 더합니다. */
 function fnv(t){var h=2166136261,i;for(i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 var CC=null, SUMV='1.'+fnv([summarize,lastOf,parseD,isZ].map(String).join('|')), CKEY='admin-cache:1';
@@ -314,8 +314,8 @@ async function seal(me,o){
 async function unseal(me,buf){ /* 열리지 않으면(관리 비밀번호를 바꿈 등) null. 계산 방법이 다르면 현황은 버리고 키만 씁니다 */
  try{
   var u=new Uint8Array(buf), o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12),additionalData:aadOf(me)},await cacheKey(me),u.slice(12))));
-  if(o.v!==SUMV) o={u:0,s:{},k:o.k,p:o.p};
-  return {v:SUMV,u:o.u||0,s:o.s||{},k:o.k||{},p:o.p||null};
+  if(o.v!==SUMV) o={u:0,s:{},k:o.k,p:o.p,w:o.w};
+  return {v:SUMV,u:o.u||0,s:o.s||{},k:o.k||{},p:o.p||null,w:o.w||null};
  }catch(e){return null;}
 }
 async function readLocal(me){
@@ -378,7 +378,7 @@ function inFilter(c,f){
 }
 
 /* 화면 */
-var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:1280px}'
+var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:1280px}.wrap.wide.ad{max-width:1360px}.top:has(+ .wrap.ad) .top-in{max-width:1360px}'
 /* 머리글: 이름 · 버튼 · 수업 바로가기를 한 묶음으로 둡니다 */
 +'.vhead.adm{padding:16px 20px 18px}.adm .row{align-items:center}.vhead.adm .who{font-size:19px}.adm .who small{margin-left:8px;font-size:13.5px;font-weight:500;opacity:.78}'
 +'.vhead.adm .hb .btn{padding:6px 13px;font-size:13.5px}.vhead.adm .hb .go{background:#fff;border-color:#fff;color:var(--acc)}.vhead.adm .hb .go:hover{background:#e1e5ee}#anmn{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:999px;background:#c77b22;color:#fff;font-size:12px;font-weight:700;line-height:18px;text-align:center}#anmn[hidden]{display:none}'
@@ -408,21 +408,23 @@ var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:12
 +'.at .cv{width:108px}.at td.cv{vertical-align:top;padding:9px 6px 9px 2px;color:var(--acc)}.at th.cv{padding-left:2px}.cv>div{position:sticky;top:44px}.cv>div{white-space:normal;line-height:1.35}.cv b{margin-right:2px;font-size:19px}.cv b{white-space:nowrap}.cv b.lg{font-size:14px;line-height:1.8}.cv small{display:inline-block;font-size:12px;color:var(--mute)}.cv .z{display:block;color:var(--acc);font-weight:600;font-size:11.5px}.at i.ph{display:none}'
 +'.at td.cn{font-size:14.5px}.at a.nm{font-weight:700;color:var(--acc);text-decoration:underline;text-decoration-color:#b9c0d0;text-underline-offset:4px;cursor:pointer}.at a.nm:hover{text-decoration-color:currentColor}.at a.nm:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:3px}'
 +'.at tr[data-f]:hover>td:not(.cv){background:#f7f8fb}.at tr.late>td:not(.cv){background:#fdf0ee}.at tr.late:hover>td:not(.cv){background:#fbe6e3}.at tr.late .cn a,.at tr.late .cn b{color:var(--bad)}.at tr.hold>td:not(.cv){background:#f5f6f9}'
-+'.at .ca{text-align:right}@media(min-width:1111px){.at th.cn{width:128px}.at th.cs{width:158px}.at th.cd{width:84px}.at th.cl{width:106px}.at th.cp{width:100px}.at .ca{width:156px}}.acts{display:inline-flex;gap:2px}.lvh{display:none}'
+/* 최근 7일: 학생 첫 화면의 게이지를 작게. 색은 index.html의 .wg와 같습니다 */
++'.wm{--g:#2F7D5B;--gt:#DBE9E2;display:inline-flex;align-items:center;gap:6px;vertical-align:middle}.mi .wm{--g:#C4752A;--gt:#F5E6D7}.lo .wm{--g:#B5504A;--gt:#F4E0DD}.no .wm{--gt:#e8e4db}.wm svg{flex:none;width:34px;height:19.7px}.wm path{fill:none;stroke:var(--gt);stroke-width:29;stroke-linecap:round}.wm .fg{stroke:var(--g)}.wm b{font-weight:600;font-variant-numeric:tabular-nums}.wm small{margin-left:1px;font-size:11px;font-weight:500}'
++'.at .ca{text-align:right}@media(min-width:1180px){.at th.cn{width:128px}.at th.cw{width:88px}.at th.cs{width:140px}.at th.cd{width:84px}.at th.cl{width:106px}.at th.cp{width:100px}.at .ca{width:156px}}.acts{display:inline-flex;gap:2px}.lvh{display:none}'
 +'.at tr.det>td,.at tr.det:hover>td:not(.cv){height:auto;padding:0 0 10px;border-top:0;background:#fff;white-space:normal}.pn{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border-radius:10px;background:#eef1f6;font-size:13px}'
 +'.pn label{display:inline-flex;align-items:center;gap:7px;color:#4b5675;font-weight:600}.lvs{font:inherit;font-size:13.5px;font-weight:500;padding:4px 6px;border:1.5px solid #c5cbd8;border-radius:8px;background:#fff;color:var(--ink)}.pn .pwv{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.pn .pwv b{font-weight:600;font-size:13.5px}.pn .dng{margin-left:auto}'
 +'.pn p{flex-basis:100%;margin:0;color:#4b5675;font-size:12.5px;line-height:1.7}.pn .btn.ph,.pn p.ph{display:none}.lnk{display:inline-flex;align-items:center;gap:6px}.lnk input{width:170px;min-width:0;border:1.5px solid #c5cbd8;border-radius:8px;padding:4px 8px;font:inherit;font-size:13px;background:#fff}'
-/* 폭에 따라: 1360px 이하는 칸 사이를 좁히고 로그인 날짜를 뺌, 1210px 이하는 마지막 말하기 칸을 뺌(「관리」 안에 있음), 1110px 이하는 학생마다 두 줄, 800px 이하는 짧은 칸 이름, 700px 이하(핸드폰)는 개수와 휴강중 버튼도 「관리」 안으로 */
-+'@media(max-width:1360px){.at th,.at td{padding-left:6px;padding-right:6px}.at .cv{width:98px}.at .cl i.w{display:none}}@media(max-width:1210px){.at .cp{display:none}}'
-+'@media(max-width:1110px){.card.reg{padding:14px}.at,.at tbody,.at thead{display:block}.at thead{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #b9c0d0}.at thead th{position:static;background:none;box-shadow:none;padding:7px 0}'
-+'.at tr{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,86px) 156px;align-items:center}.at td{height:auto;padding:0;border:0!important;background:none!important}.at .cv,.at thead .cs,.at thead .cl{display:none}'
+/* 폭에 따라: 1380px 이하는 글자와 칸 사이를 조금 줄이고 로그인 날짜를 뺌, 1260px 이하는 마지막 말하기 칸을 뺌(「관리」 안에 있음), 1179px 이하는 학생마다 두 줄(최근 7일은 아랫줄의 로그인 앞), 800px 이하는 짧은 칸 이름, 700px 이하(핸드폰)는 개수와 휴강중 버튼도 「관리」 안으로, 420px 이하는 로그인 시각도 뺌, 358px 이하는 게이지 그림 없이 숫자만 */
++'@media(max-width:1380px){.at{font-size:13px}.at th,.at td{padding-left:5px;padding-right:5px}.at .cv{width:98px}.at .cl i.w{display:none}.acts .btn.sm{padding-left:8px;padding-right:8px}}@media(max-width:1260px){.at .cp{display:none}}@media(min-width:1180px) and (max-width:1380px){.at td.cn{max-width:126px;overflow:hidden;text-overflow:ellipsis}}'
++'@media(max-width:1179px){.at{font-size:13.5px}.card.reg{padding:14px}.at,.at tbody,.at thead{display:block}.at thead{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #b9c0d0}.at thead th{position:static;background:none;box-shadow:none;padding:7px 0}'
++'.at tr{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,86px) 156px;align-items:center}.at td{height:auto;padding:0;border:0!important;background:none!important}.at .cv,.at thead .cw,.at thead .cs,.at thead .cl{display:none}'
 +'.at tr.lvh{display:block;margin-top:14px;padding:4px 8px;border-radius:8px;background:var(--accbg);color:var(--acc)}.at tbody:first-of-type tr.lvh{margin-top:8px}.at tr.lvh td{display:inline;font-size:13.5px;font-weight:700}.at tr.lvh small{margin-left:3px;font-size:12px;font-weight:500;color:#4b5675}'
-+'.at tr[data-f]{padding:9px 0 9px 8px;border-bottom:1px solid #efece5}.at thead tr{padding-left:8px}.at tr.late{background:#fdf0ee}.at tr.hold{background:#f5f6f9}.at .cn{grid-area:1/1}.at .cs{grid-area:2/1/3/7;justify-self:start;padding-top:4px}.at .cl{grid-area:2/1/3/7;justify-self:end;padding-top:4px;font-size:12.5px;color:#4b5675}.at td.cl::before{content:"로그인 "}.at .ca{grid-area:1/7/3/8;width:auto}.at .cd{text-align:right}'
++'.at tr[data-f]{padding:9px 0 9px 8px;border-bottom:1px solid #efece5}.at thead tr{padding-left:8px}.at tr.late{background:#fdf0ee}.at tr.hold{background:#f5f6f9}.at .cn{grid-area:1/1}.at .cs{grid-area:2/1/3/7;justify-self:start;padding-top:4px;max-width:calc(100% - 266px);overflow:hidden;text-overflow:ellipsis}.at .cw{grid-area:2/1/3/7;justify-self:end;margin-right:118px;padding-top:4px}.at td.cw::before{content:"최근 7일 ";margin-right:3px;font-size:12.5px;color:#4b5675}.at .wm b{min-width:2.86em}.at .cl{grid-area:2/1/3/7;justify-self:end;padding-top:4px;font-size:12.5px;color:#4b5675}.at td.cl::before{content:"로그인 "}.at .ca{grid-area:1/7/3/8;width:auto}.at .cd{text-align:right}'
 +'.at tr.det{display:block;padding:0 0 10px}.at tr.det>td{display:block;padding:0}.pn{padding:12px}}'
 +'@media(max-width:800px){.flt button{padding-left:10px;padding-right:6px}.at tr{grid-template-columns:minmax(0,1fr) repeat(5,72px) 152px}.at .cn i,.at thead .cd span{display:none}.at .cs i.ph{display:inline}.at thead abbr{display:inline}}'
 +'@media(max-width:700px){.top:has(+ .wrap.ad){display:none}.flt{grid-template-columns:repeat(3,1fr);margin-top:10px}.flt button{padding:6px 10px 7px}.flt b{font-size:18px}.flt span{font-size:12px}.rgh h2{flex:1}.rgb{order:2}.ald{order:3;flex:1 1 auto}.thr{order:4}'
-+'.at tr{grid-template-columns:minmax(0,1fr) repeat(5,clamp(34px,11.2vw,46px)) 40px}.at{font-size:12.5px}.at .cd i,.at tr.hold .cs i:not(.ph){display:none}.at .cd.no i{display:inline}.at .ca .hb{display:none}.at .ca .mg{width:40px;height:44px;padding:0;justify-content:center}.at .ca .mg span{display:none}.at .ca .btn.mg,.at .ca .btn.mg:hover{background:none;border-color:transparent}.at .ca .mg svg{box-sizing:border-box;width:28px;height:28px;padding:7px;border-radius:8px}.at .ca .mg[aria-expanded="true"] svg{background:#d5dbe7}.pn .btn.ph{display:inline-flex}.pn p.ph{display:block}}'
-+'@media(max-width:700px){.pn{gap:10px}}@media(max-width:380px){.flt button{padding:6px 7px 7px}.flt span{font-size:11.5px;letter-spacing:-.02em}.thr{gap:5px}.thr input{width:42px;padding-left:8px;padding-right:2px}.at{font-size:12px}}'
++'.at tr{grid-template-columns:minmax(0,1fr) repeat(5,clamp(34px,11.2vw,46px)) 40px}.at{font-size:12.5px}.at td.cw::before{content:none}.at .cw{margin-right:107px}.at .cs{max-width:calc(100% - 186px)}.at .wm{gap:4px}.at .cd i,.at tr.hold .cs i:not(.ph){display:none}.at .cd.no i{display:inline}.at .ca .hb{display:none}.at .ca .mg{width:40px;height:44px;padding:0;justify-content:center}.at .ca .mg span{display:none}.at .ca .btn.mg,.at .ca .btn.mg:hover{background:none;border-color:transparent}.at .ca .mg svg{box-sizing:border-box;width:28px;height:28px;padding:7px;border-radius:8px}.at .ca .mg[aria-expanded="true"] svg{background:#d5dbe7}.pn .btn.ph{display:inline-flex}.pn p.ph{display:block}}'
++'@media(max-width:700px){.pn{gap:10px}}@media(max-width:420px){.at .cl i{display:none}.at .cw{margin-right:88px}.at .cs{max-width:calc(100% - 162px)}.at .wm svg{width:30px;height:17.4px}}@media(max-width:380px){.flt button{padding:6px 7px 7px}.flt span{font-size:11.5px;letter-spacing:-.02em}.thr{gap:5px}.thr input{width:42px;padding-left:8px;padding-right:2px}.at,.at .cl{font-size:12px}.at .cw{margin-right:84px}.at .cs{max-width:calc(100% - 149px)}.at .wm{gap:3px}.at .wm svg{width:24px;height:14px}}@media(max-width:358px){.at .cw{margin-right:83px}.at .cs{max-width:calc(100% - 120px)}.at .wm svg{display:none}}'
 +'@media(max-width:350px){.at{font-size:11.5px}.at td.cn{font-size:14px}.at tr{grid-template-columns:minmax(0,1fr) repeat(5,11vw) 28px}.at .ca .mg{width:28px}.at .ca .mg svg{width:22px;height:22px;padding:4px}.at .cl{font-size:12px}}'
 /* 처리 결과 알림: 표를 어디까지 내려 보고 있어도 보이게 화면 아래쪽에 띄웁니다(시간표 집계 화면의 알림과 같은 모양) */
 +'.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));z-index:950;transform:translateX(-50%);width:max-content;max-width:min(640px,calc(100vw - 28px));padding:12px 18px;border-radius:14px;background:#262220;color:#fff;font-size:14.5px;line-height:1.5;box-shadow:0 14px 40px rgba(20,24,36,.28);cursor:pointer}.toast:empty{display:none}.toast.err{background:var(--bad)}'
@@ -935,6 +937,7 @@ function open(o){
   +'<div class="flt" id="aflt" role="tablist" aria-label="보기"></div><div id="atb"></div><p class="note" id="anote"></p>'
   +'<details class="fold hlp"><summary>표 보는 법'+DN+'</summary><ul>'
   +'<li>상태는 마지막 VOKA 제출일로 정합니다. 기준 일수가 지나면 빨간색이 됩니다. 휴강에서 돌아온 학생은 복귀일부터 셉니다.</li>'
+  +weekHelp()
   +'<li>날짜는 마지막 제출일이고 옆의 수는 지금까지의 개수입니다. 시험 준비와 TRAINING은 등록일입니다.</li>'
   +'<li>「휴강중」을 누르면 표 맨 아래 「휴강 중」으로 옮기고 VOKA 경과 알림에서 뺍니다. 한 번 더 누르면 해제합니다.</li>'
   +'<li>레벨·반 변경, 시험 종류, 비밀번호, 학생 삭제는 줄 끝의 「관리」를 누르면 열립니다.</li>'
@@ -1007,7 +1010,7 @@ function open(o){
  setTimeout(anmCount,keep?0:1200);
 }
 /* 앞 로그인에서 메모리에 둔 것(파일, 키, 계산해 둔 현황)을 비웁니다 */
-function forget(){CC=null; AF=null; keys={}; recent=[]; tokBad=null; dirNo++; dirCache={t:0,l:null}; dirP=null; PR={state:'load',seen:{},sp:{},at:0}; LD={k:'',n:0,of:0,had:false,at:0};}
+function forget(){CC=null; AF=null; keys={}; recent=[]; tokBad=null; dirNo++; dirCache={t:0,l:null}; dirP=null; PR={state:'load',seen:{},sp:{},at:0}; WK={state:'load',why:'',at:0,d:null}; WC={}; wkN++; LD={k:'',n:0,of:0,had:false,at:0};}
 function close(){
  if(window.HAStundenplan) window.HAStundenplan.close();
  if(window.HAAnmeldung) window.HAAnmeldung.close();
@@ -1062,6 +1065,92 @@ async function loadPresence(){
  }catch(e){p={state:'err',why:'연결 실패'+(e&&e.message?' · '+e.message:''),seen:{},sp:{},at:0};}
  if(S!==me) return;
  PR=p; saveLocal(me); renderTable(); renderLast();
+}
+/* ===== 최근 7일 학습 =====
+   학생이 로그인하면 첫 화면에서 보는 「최근 7일 학습」 게이지를 학생 목록에 작게 보여 줍니다. 계산(wgScan · wgCalc)은 index.html의 것을 함께 쓰므로 두 화면의 값이 같습니다.
+   - 저장 서버(soda-sync의 /woche)에서 학생들의 기록 가운데 공부한 때가 든 것만 받습니다. 관리자 파일의 키로 관리자임을 확인합니다.
+   - 받은 기록은 공부한 때만 뽑아 CC.w에 두고, 다음에는 그 뒤에 바뀐 것만 받습니다. wgScan을 고치면 weekVer()가 저절로 바뀌어 처음부터 다시 받습니다.
+   - WK: {state, why, at 받은 때, d:{파일 id:{r [kv 번호, VOKALAB 번호], q {기록 이름: wgScan의 값}, z 시간대, o 9일보다 앞의 기록이 있으면 1, a 앞의 기록까지 모두 읽어 봤으면 1}}} */
+var WK={state:'load',why:'',at:0,d:null}, WC={}, wkN=0;
+function weekVer(){var W=H().week; return W?'1.'+fnv(String(W.scan)+String(window.HAAchRec&&window.HAAchRec._digest)):'';} /* 사이트를 고친 직후에는 index.html만 예전 것일 수 있어 W가 없으면 이 칸을 비워 둡니다 */
+function weekCalc(w){return H().week.calc(Date.now(),Object.keys(w.q).map(function(k){return w.q[k];}),undefined,w.o,w.z||'Asia/Seoul');}
+/* 이 학생의 셈(wgCalc의 값). 아직 모르면 null. 표를 자주 다시 그리므로 1분 동안은 셈한 것을 씁니다 */
+function weekOf(s){
+ var w=WK.d&&WK.d[s.fid], c=WC[s.fid], t=Math.floor(Date.now()/60000); if(!w) return null;
+ if(!c||c.w!==w||c.t!==t) c=WC[s.fid]={w:w,t:t,g:weekCalc(w)};
+ return c.g;
+}
+/* von(9일 전)보다 앞의 때는 그런 때가 있었다는 것(o)만 남기고 지웁니다. VOKALAB은 하루 5분부터 셉니다(wgCalc와 같음) */
+function weekTrim(w,von){
+ var c0=von/300000, d0=Math.floor(von/86400000), m={};
+ function keep(l){return l.filter(function(c){if(c>=c0) return true; w.o=1; return false;});}
+ Object.keys(w.q).forEach(function(k){
+  var q=w.q[k]; q.a=keep(q.a); q.l=q.l.map(keep);
+  Object.keys(q.m).forEach(function(d){if(+d<d0){m[d]=(m[d]||0)+q.m[d]; delete q.m[d];}});
+  if(!q.a.length&&!q.l.some(function(l){return l.length;})&&!Object.keys(q.m).length) delete w.q[k];
+ });
+ if(Object.keys(m).some(function(d){return m[d]>=300000;})) w.o=1;
+}
+/* at의 학생마다 적힌 번호 뒤에 바뀐 기록을 끝까지 받아 하나씩 take에 넘깁니다 */
+async function weekPull(me,von,at,tok,take){
+ var ks=[me.kb].concat(AF&&AF.key!==me.kb?[AF.key]:[]), i=0, n=0, out=null, cur=null, j, b;
+ while(n++<500){
+  b=tok?{tok:tok,von:von,at:at}:{sid:me.sid,k:b64(ks[i]),von:von,at:at}; if(cur) b.cur=cur;
+  try{j=await syncPost('/woche',b);}
+  catch(e){if(tok||e.status!==401||++i>=ks.length) throw e; continue;} /* 로그인 뒤 관리자 파일이 새로 저장됐으면 새 파일의 키로 */
+  if(!out) out={rev:j.rev,alt:j.alt,tok:j.tok};
+  tok=j.tok; j.rows.forEach(take);
+  if(!j.more) break; cur=j.cur;
+ }
+ return out;
+}
+async function loadWeek(){
+ var me=S, my=++wkN, von=Date.now()-9*86400000, d={}, at={}, more={}, j, back;
+ if(!me||!me.kb||!H().week||!A||!A.students.length){WK.state='off'; return;}
+ if(WK.state!=='ok') WK.state='load';
+ A.students.forEach(function(s){
+  var o=WK.d&&WK.d[s.fid]; d[s.fid]=o?Object.assign({},o,{q:Object.assign({},o.q)}):{r:[0,0],q:{},z:'',o:0,a:0}; at[s.fid]=d[s.fid].r;
+ });
+ function take(x){ /* x: [학생 파일 id, 0 | 1, 기록 이름, 값(지웠으면 null), 번호] */
+  var w=d[x[0]], q=w&&x[3]!==null?H().week.scan(x[2],x[3]):null; if(!w) return;
+  if(x[2]==='soda-zone') w.z=x[3]||''; else if(q) w.q[x[2]]=q; else delete w.q[x[2]];
+ }
+ try{
+  j=await weekPull(me,von,at,'',take); if(my!==wkN||S!==me) return;
+  back=Object.keys(at).some(function(f){return j.rev[f][0]<at[f][0]||j.rev[f][1]<at[f][1];});
+  if(back){WK.d=null; return loadWeek();} /* 서버의 번호가 받아 둔 번호보다 작음(데이터베이스를 새로 만든 경우): 처음부터 다시 받습니다 */
+  Object.keys(d).forEach(function(f){
+   var w=d[f]; w.r=j.rev[f]; weekTrim(w,von);
+   if(!w.o&&!w.a&&j.alt.indexOf(f)>=0&&weekCalc(w).sum) more[f]=[0,0]; /* 9일 전보다 앞서 고친 기록이 있는데 공부한 때가 들었는지 모름: 처음 쓰는 학생이면 목표를 줄여야 하므로 그 기록까지 읽어 봅니다 */
+  });
+  if(Object.keys(more).length){
+   await weekPull(me,0,more,j.tok,take); if(my!==wkN||S!==me) return;
+   Object.keys(more).forEach(function(f){d[f].a=1; weekTrim(d[f],von);});
+  }
+  WK={state:'ok',why:'',at:Date.now(),d:d}; WC={};
+  if(CC){CC.w={v:weekVer(),at:WK.at,d:d}; saveLocal(me);}
+ }catch(e){
+  if(my!==wkN||S!==me) return;
+  WK.state=e&&e.status===404?'old':'err'; WK.why=e&&e.status?'저장 서버 응답: '+e.status:'연결 실패';
+ }
+ renderTable();
+}
+/* 학생 목록의 작은 게이지. 그림은 첫 화면의 게이지와 같은 반원입니다 */
+function weekCell(s){
+ var g=weekOf(s), v=g?g.v:0;
+ if(!g) return '<td class="cw no">'+(WK.state==='load'?'…':'–')+'</td>';
+ return '<td class="cw'+(g.sum?' '+H().week.say(g)[0]:' no')+'" title="'+esc(g.sum?weekFacts(g,'\n').join('\n'):'최근 7일 동안 학습 기록 없음')+'"><span class="wm"><svg viewBox="0 0 200 116" aria-hidden="true"><path class="bg" pathLength="100" d="M16 100A84 84 0 0 1 184 100"/>'
+  +(v?'<path class="fg" pathLength="100" d="M16 100A84 84 0 0 1 184 100" stroke-dasharray="'+v+' 200"/>':'')+'</svg><b>'+v+'<small>%</small></b></span></td>';
+}
+/* 게이지에 마우스를 올렸을 때와 「관리」 칸에 적는 내용: [학습한 날과 시간, 무엇을 공부했는지] */
+function weekFacts(g,br){
+ var m=H().week.min;
+ return ['학습한 날 '+g.tage+'일 / '+g.zt+'일'+br+'학습 시간 '+m(g.sum)+' / '+m(g.zm)+(g.n<7?br+'학습 앱을 쓴 지 '+g.n+'일째라 목표를 줄여 계산':''),
+  ['수업 자료','단어 학습','LEHRWERK'].map(function(n,i){return g.a[i]?n+' '+m(g.a[i]):'';}).filter(Boolean).join(', ')];
+}
+function weekHelp(){
+ var W=H().week, z=W&&W.ziel; if(!W) return '';
+ return '<li>최근 7일은 학생이 로그인하면 첫 화면에서 보는 「최근 7일 학습」 게이지와 같은 값입니다. 하루 '+W.min(z.min)+'씩 일주일에 '+z.tage+'일을 목표로, 학습한 날과 학습 시간이 목표에 얼마나 가까운지를 평균합니다. '+z.gut[1]+'% 이상은 초록색, '+z.gut[2]+'% 이상은 주황색, 그 아래는 빨간색입니다. 학습한 날과 시간은 「관리」를 누르면 보입니다.</li>';
 }
 /* ===== 관리자 접속 기록 =====
    관리자 화면을 열거나 「새로 불러오기」를 누르면 말하기 서버(/portal/status)가 시각 · 기기 · 지역을 남기고 최근 기록(PR.adm)을 함께 돌려줍니다.
@@ -1141,7 +1230,7 @@ function rowHtml(s,c,lv,inHold){
  var bk=parseD(s.back), hs=parseD(s.hold), back=bk&&m&&m.vk&&m.vk.last&&bk>m.vk.last, t='', tag=(s.id&&s.id!==name?[s.id]:[]).concat(inHold&&lvl?[lvl]:[],isZ(lvl)?[ex||'시험 미정']:[]);
  if(x.re) t='새로 읽는 중'; else if(c.k==='hold') t=c.why||(hs?fmtS(hs)+'부터':''); else if((c.k==='ok'||c.k==='late')&&back) t='복귀 '+fmtS(bk)+'부터'; else if(c.k==='ok') t=agoText(c.n);
  var h='<tr class="'+(lv?'g1 ':'')+(c.k==='late'?'late':c.k==='hold'?'hold':'')+'" data-f="'+esc(s.fid)+'">'+(lv||'')
-  +'<td class="cn">'+(x.state==='ok'?'<a href="#" class="nm" data-a="view">'+esc(name)+'</a>':'<b>'+esc(name)+'</b>')+tag.map(function(q){return ' <i>'+esc(q)+'</i>';}).join('')+'</td>'
+  +'<td class="cn">'+(x.state==='ok'?'<a href="#" class="nm" data-a="view">'+esc(name)+'</a>':'<b>'+esc(name)+'</b>')+tag.map(function(q){return ' <i>'+esc(q)+'</i>';}).join('')+'</td>'+weekCell(s)
   +'<td class="cs"><span class="badge '+c.k+'">'+esc(c.label)+'</span>'+(t?' <i>'+esc(t)+'</i>':'')+tag.map(function(q){return ' <i class="ph">'+esc(q)+'</i>';}).join('')+'</td>';
  KINDS.forEach(function(k){
   var q=m&&m[k[0]];
@@ -1149,7 +1238,7 @@ function rowHtml(s,c,lv,inHold){
  });
  var p=presFor(s,m);
  h+=presCells(p)+'<td class="ca"><div class="acts">'+holdBtn(s)+'<button type="button" class="btn sm mg" data-a="more" aria-expanded="'+on+'" aria-label="'+esc(name)+' 관리"><span>관리</span>'+DN+'</button></div></td></tr>';
- return h+(on?'<tr class="det" data-f="'+esc(s.fid)+'"><td colspan="10">'+panelHtml(s,m,name,lvl,ex,p,hs)+'</td></tr>':'');
+ return h+(on?'<tr class="det" data-f="'+esc(s.fid)+'"><td colspan="11">'+panelHtml(s,m,name,lvl,ex,p,hs)+'</td></tr>':'');
 }
 /* 「관리」를 누르면 줄 아래에 열리는 칸 */
 function panelHtml(s,m,name,lvl,ex,p,hs){
@@ -1159,7 +1248,7 @@ function panelHtml(s,m,name,lvl,ex,p,hs){
  if(isZ(lvl)) h+='<label>시험 종류 <select class="lvs exs"><option value="">미정</option>'+EXAMS.map(function(q){return '<option'+(q===ex?' selected':'')+'>'+q+'</option>';}).join('')+'</select></label>';
  if(s.password) h+='<span class="pwv"><button type="button" class="btn sm" data-a="pw">비밀번호 '+(shown[s.fid]?'숨기기':'보기')+'</button>'+(shown[s.fid]?'<b class="mono">'+esc(s.password)+'</b>':'')+'</span>';
  h+=holdBtn(s,' ph')+'<button type="button" class="btn sm dng" data-a="del">학생 삭제</button>';
- var a=[]; if(hs) a.push('휴강 시작 '+fmtD(hs)+' ('+agoText(daysAgo(hs))+')');
+ var a=[], wg=weekOf(s), wt=wg&&wg.sum?weekFacts(wg,', '):null; if(wg) a.push('최근 7일 학습 '+(wt?wg.v+'% ('+wt[0]+')':'기록 없음')); if(wt) a.push(wt[1]); if(hs) a.push('휴강 시작 '+fmtD(hs)+' ('+agoText(daysAgo(hs))+')');
  if(!p.no){a.push('마지막 로그인 '+(p.lg?fullWhen(p.lg):'없음')); a.push('마지막 말하기 '+(!p.sp?'계정 없음':!p.sp.last?'기록 없음':fullWhen(p.sp.last)+', '+exLabel(p.sp.exam,p.sp.teil)+', 총 '+p.sp.n+'회'));}
  if(a.length) h+='<p>'+a.map(esc).join('<br>')+'</p>';
  if(m) h+='<p class="ph">'+KINDS.map(function(k){return esc(k[1])+' '+((m[k[0]]||{}).n||0)+'개';}).join(', ')+'</p>'; /* 핸드폰에서는 표에 개수를 쓰지 않으므로 여기에 */
@@ -1186,7 +1275,7 @@ function renderTable(){
  else if(!rows.length) $('#atb').innerHTML='<div class="empty">'+(flt==='hold'?'휴강 중인 학생이 없습니다. 학생 줄의 「휴강중」 버튼으로 분류합니다.':'이 보기에 해당하는 학생이 없습니다.')+'</div>';
  else{
   var gs=[]; rows.forEach(function(r){var k=hd(r)?'휴강 중':lvOfS(r.s)||'-', g=gs[gs.length-1]; if(!g||g.k!==k) gs.push(g={k:k,r:[]}); g.r.push(r);});
-  $('#atb').innerHTML='<table class="at"><thead><tr><th class="cv">레벨·반</th><th class="cn">이름</th><th class="cs">상태</th>'+KINDS.map(function(k){return '<th class="cd"><span>'+k[1]+'</span><abbr title="'+k[1]+'">'+k[2]+'</abbr></th>';}).join('')+'<th class="cl">마지막 로그인</th><th class="cp">마지막 말하기</th><th class="ca"></th></tr></thead>'
+  $('#atb').innerHTML='<table class="at"><thead><tr><th class="cv">레벨·반</th><th class="cn">이름</th><th class="cw" title="학생이 로그인하면 첫 화면에서 보는 「최근 7일 학습」 게이지와 같은 값입니다">최근 7일</th><th class="cs">상태</th>'+KINDS.map(function(k){return '<th class="cd"><span>'+k[1]+'</span><abbr title="'+k[1]+'">'+k[2]+'</abbr></th>';}).join('')+'<th class="cl">마지막 로그인</th><th class="cp">마지막 말하기</th><th class="ca"></th></tr></thead>'
    +gs.map(function(g){
     var n=g.r.length, span=n+g.r.filter(function(r){return openF===r.s.fid||needPw(r.s);}).length;
     return '<tbody><tr class="lvh"><td>'+esc(g.k)+' <small>'+n+'명</small></td></tr>'+g.r.map(function(r,i){return rowHtml(r.s,r.c,i?'':'<td class="cv" rowspan="'+span+'"><div>'+lvLabel(g.k)+' <small>'+n+'명</small></div></td>',g.k==='휴강 중');}).join('')+'</tbody>';
@@ -1198,6 +1287,8 @@ function renderTable(){
  if(lastErr) n.push('불러오기 오류: '+lastErr);
  if(PR.state==='old') n.push('마지막 로그인·말하기: 말하기 서버(Worker)를 새 코드로 배포하면 보입니다.');
  else if(PR.state==='err') n.push('마지막 로그인·말하기를 불러오지 못했습니다(말하기 서버 응답: '+(PR.why||'알 수 없음')+'). "새로 불러오기"를 누르십시오.');
+ if(WK.state==='old') n.push('최근 7일 학습: 저장 서버(Worker soda-sync)를 새 코드로 배포하면 보입니다.');
+ else if(WK.state==='err') n.push('최근 7일 학습을 새로 받지 못했습니다('+WK.why+').'+(WK.d?' 지금 보이는 값은 '+accWhen(WK.at)+'에 받은 기록으로 셈한 것입니다.':' "새로 불러오기"를 누르십시오.'));
  $('#anote').textContent=n.join(' ');
  if(working) busy(true);
 }
@@ -1274,9 +1365,10 @@ async function loadAll(){
  if(!CC){
   a0=await readLocal(me); if(g!==gen) return;
   if(!a0) readServer(me); /* 처음 쓰는 기기: 다른 기기가 저장 서버에 올려 둔 것을 목록과 함께 받습니다 */
-  CC=a0||{v:SUMV,u:0,s:{},k:{},p:null};
+  CC=a0||{v:SUMV,u:0,s:{},k:{},p:null,w:null};
   A.students.forEach(function(s){var c=waits(s)&&hit(s); if(c){st[s.fid]={state:'ok',sum:dIn(c.m)};LD.had=true;}});
   if(CC.p&&PR.state==='load'){PR=presOf(CC.p,CC.p.at);PR.old=1;}
+  if(CC.w&&weekVer()&&CC.w.v===weekVer()&&!WK.d){WK.d=CC.w.d;WK.at=CC.w.at;}
   renderTable();
  }
  /* 2. 파일 목록. 관리자 파일이 로그인 때 읽은 것과 다르면 명단도 새로 읽습니다(GitHub Pages 사본은 몇 분 늦을 수 있음) */
@@ -1290,6 +1382,7 @@ async function loadAll(){
   }catch(e){if(g===gen) lastErr=msgOf(e);}
   if(g!==gen) return;
  }
+ loadWeek();
  /* 3. 바뀐 학생 파일만 여덟 개씩 함께 읽습니다. 이 기기에 없는 것이 많으면 저장 서버에 있는 것부터 채웁니다(최대 2초 기다리고, 늦게 오면 온 뒤에 채움) */
  need=plan(list); renderTable();
  all=new Promise(function(ok){done=ok;});

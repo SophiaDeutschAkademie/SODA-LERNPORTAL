@@ -24,7 +24,8 @@
  *   회원 로그인 토큰은 로그인할 때 받은 것을 그대로 쓰고(새로 받는 길이 없음), 끝났으면 다시 로그인하도록 알립니다.
  *   이 기기의 주인은 회원이면 'm-'+회원 uid로 적어, 학생과 회원이 한 기기를 번갈아 써도 서로의 내용이 섞이지 않습니다.
  * - 수업 자료(SODA A2 · B1 · B2 · C1, SODA GRAMMATIK, Zwischen den Zeilen, Goethe · telc 모의고사)에서 공부한 시각을 5분 칸으로 적습니다
- *   (soda-kurs-act:<YYYY-MM>, 아래 「수업 자료의 학습 시각」). 포탈 첫 화면의 「최근 7일 학습」 게이지가 읽습니다.
+ *   (soda-kurs-act:<YYYY-MM>, 아래 「수업 자료의 학습 시각」). 포탈 첫 화면과 관리자 화면의 「최근 7일 학습」 게이지가 읽습니다.
+ * - 한국 시각이 아닌 기기에서는 시간대 이름을 적습니다(soda-zone, 아래 「기기의 시간대」).
  */
 (function () {
   'use strict';
@@ -794,8 +795,24 @@
     if (W.sessionStorage.getItem('soda-sync:toast')) { W.sessionStorage.removeItem('soda-sync:toast'); toast('다른 기기에서 저장한 내용을 불러왔습니다.'); }
   } catch (e) {}
 
+  /* 이 기기의 주인이 학습 포탈 학생인가(Lehrwerk 회원, 선생님 통과 로그인, 로그인한 적이 없는 기기는 아님) */
+  function student() {
+    var s = jget(SKEY), o = st().owner;
+    return !(s && s.t) && typeof o === 'string' && !!o && o.lastIndexOf('m-', 0) !== 0;
+  }
+
+  /* ───── 기기의 시간대 ─────
+     날짜별 학습 시각(soda-act · soda-kurs-act)은 기기의 날짜와 시각으로 적힙니다. 관리자 화면의 학생 목록(admin.js)이 독일 같은 곳에 있는 학생의 게이지를 학생 화면과 같게 계산하려면
+     그 기기의 시간대를 알아야 하므로, 한국 시각이 아닌 기기에서만 시간대 이름(예: Europe/Berlin)을 soda-zone에 적습니다. 다시 한국 시각을 쓰면 고쳐 적습니다. */
+  setTimeout(function () {
+    try {
+      var z = new Date().getTimezoneOffset() === -540 ? 'Asia/Seoul' : Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (z && student() && z !== (nGet.call(LS, 'soda-zone') || 'Asia/Seoul')) LS.setItem('soda-zone', z);
+    } catch (e) {}
+  }, YIELD_MS + 1000); /* 연 직후에 쓴 값은 서버 값에 양보하므로 그 뒤에 적습니다 */
+
   /* ───── 수업 자료의 학습 시각 ─────
-     포탈 첫 화면의 「최근 7일 학습」 게이지(index.html의 wgRead)가 읽습니다. SODA-Lehrwerk의 앱은 그 저장소의 assets/lern/track.js가 soda-act:<YYYY-MM>에 따로 적습니다.
+     포탈 첫 화면과 관리자 화면의 「최근 7일 학습」 게이지(index.html의 wgScan)가 읽습니다. SODA-Lehrwerk의 앱은 그 저장소의 assets/lern/track.js가 soda-act:<YYYY-MM>에 따로 적습니다.
        soda-kurs-act:<YYYY-MM>  { v: 1, d: { <날짜 DD>: { <자료 id>: [공부한 5분 칸 번호 0–287] } } }   (soda-act와 같은 꼴)
      - 화면이 보이고, 최근 5분 안에 누르기 · 쓰기 · 넘기기가 있었거나 소리 · 영상을 재생 중일 때만 적습니다. 페이지를 열어만 둔 시간은 세지 않고, 무엇을 풀었는지도 적지 않습니다.
      - 이 기기의 주인이 학습 포탈 학생일 때만 적습니다(Lehrwerk 회원, 선생님 통과 로그인, 로그인한 적이 없는 기기는 적지 않음).
@@ -807,10 +824,6 @@
     var PRE = 'soda-kurs-act:', IDLE = 5 * 60000, KEEP = 12; /* 열두 달이 지난 달은 지움(track.js와 같게) */
     var act = 0, opened = now();
     function two(n) { return (n < 10 ? '0' : '') + n; }
-    function student() {
-      var s = jget(SKEY), o = st().owner;
-      return !(s && s.t) && typeof o === 'string' && !!o && o.lastIndexOf('m-', 0) !== 0;
-    }
     function touch(e) {
       if (e.type === 'scroll' && !act) return; /* 페이지를 열 때 저절로 움직인 것은 세지 않습니다 */
       var first = !act;

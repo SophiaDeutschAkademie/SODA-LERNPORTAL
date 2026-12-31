@@ -1355,59 +1355,89 @@ var IC_AR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
    다른 기기에서 공부한 기록은 sync.js가 받아 옵니다. 그래서 'soda-sync' 알림이 올 때마다 다시 셉니다.
    값은 지켜보지 않는 읽기(SodaSync._get)로만 읽습니다. 그냥 읽으면 다른 기기에서 값이 바뀔 때마다 이 화면이 새로 불러와집니다. */
 var WG={tage:5,min:60,tag:10,gut:[85,70,40]}, wgLast='', wgV=0;
-function wgGet(k){
- var Y=window.SodaSync, o=null;
- try{o=JSON.parse((Y&&typeof Y._get==='function'?Y._get(k):localStorage.getItem(k))||'null');}catch(e){}
- return o&&typeof o==='object'?o:{};
+/* 기록 하나(k 저장 이름, v 값)에서 공부한 때만 뽑습니다. 때는 5분 칸의 번호(1970-01-01 0시부터)로 적습니다. 공부한 때가 든 기록이 아니면 null
+     a  수업 자료를 푼 때. 세계 시각으로 센 번호(기록에 세계 시각이 남아 있음)
+     l  [수업 자료, 단어 학습, LEHRWERK]에서 공부한 때. 그 기기의 날짜와 시각으로 센 번호
+     m  VOKALAB에서 공부한 시간 {한국 날짜 번호: 밀리초}. 관리자 화면만 씁니다(학생 화면은 achieve-rec.js가 모아 둔 voka.days를 씁니다) */
+function wgScan(k,v){
+ var q={a:[],l:[[],[],[]],m:{}}, o=null, m, g;
+ function J(){try{o=JSON.parse(v);}catch(e){o=null;} return o=o&&typeof o==='object'?o:{};}
+ function span(to,b,e){if(b>0&&e>=b&&e-b<43200000) for(var c=Math.floor(b/300000);c<=Math.floor(e/300000);c++) to.push(c);}
+ if((m=/^soda-(kurs-)?act:(\d{4})-(\d{2})$/.exec(k))){
+  g=J().d||{};
+  Object.keys(g).forEach(function(dd){
+   var c=Date.UTC(+m[2],m[3]-1,+dd)/300000, x=g[dd]||{};
+   Object.keys(x).forEach(function(id){if(Array.isArray(x[id])) x[id].forEach(function(s){if(s>=0&&s<288&&c>0) q.l[m[1]?0:id==='vokalab'||id==='woerter'?1:2].push(c+(+s));});});
+  });
+ }
+ else if(/_log$/.test(k)){
+  J(); Object.keys(o).forEach(function(p){var y=o[p]; if(y&&typeof y==='object') Object.keys(y).forEach(function(no){var x=y[no]||{}; [x.f,x.l].forEach(function(t){t=typeof t==='string'?Date.parse(t):NaN; if(t>0) q.a.push(Math.floor(t/300000));});});});
+ }
+ else if(/^uebung-lektion-/.test(k)){if(Array.isArray(J().__s)) o.__s.forEach(function(x){if(x) span(q.a,+x.s,+x.e);});}
+ else if(/^soda(GZ|Telc)\w+\.v\d+\.mt\d+\.\w+\.result$/.test(k)){
+  m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(J().finished||'');
+  if(m){g=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]); span(q.l[0],g-(+o.used||0)*1000,g);}
+ }
+ else if(/^voka-.+-w\d+-log$/.test(k)){g=window.HAAchRec&&window.HAAchRec._digest(k,v); if(g) Object.keys(g.d).forEach(function(d){if(g.d[d][1]) q.m[d]=g.d[d][1];});}
+ else return null;
+ return q;
 }
-function wgRead(now,voka){
- var T=new Date(now), days=[], at={}, first='', keys=[], g={days:days,a:[0,0,0],sum:0,tage:0}, i, d, n=7;
- function two(x){return ('0'+x).slice(-2);}
- function key(x){return x.getFullYear()+'-'+two(x.getMonth()+1)+'-'+two(x.getDate());}
- for(i=6;i>=0;i--){d=new Date(T.getFullYear(),T.getMonth(),T.getDate()-i); at[key(d)]=days.length; days.push({d:d,s:{},m:[0,0,0],t:0});}
- var today=key(T);
- /* a: 0 내 수업, 1 단어 학습, 2 LEHRWERK. 같은 5분 칸에 두 가지를 했으면 앞의 것 하나로 셉니다 */
- function put(day,slot,a){
-  if(day>today||!(slot>=0&&slot<288)) return;
-  if(!first||day<first) first=day;
-  var x=days[at[day]]; if(x&&!(x.s[slot]<=a)) x.s[slot]=a;
+/* 세계 시각(ms)에서 그 기기의 시각을 얻으려고 빼는 분(getTimezoneOffset과 같음)을 주는 함수. zone은 시간대 이름이고, 없으면 이 기기의 시간대입니다 */
+function wgOff(zone){
+ var f=null, c={};
+ if(!zone) return function(t){return new Date(t).getTimezoneOffset();};
+ try{if(zone!=='Asia/Seoul') f=new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'});}catch(e){}
+ return function(t){
+  if(!f) return -540;
+  var h=Math.floor(t/900000), p={}; if(h in c) return c[h]; /* 서머타임이 바뀌는 때도 맞도록 15분마다 따로 봅니다 */
+  f.formatToParts(h*900000).forEach(function(x){p[x.type]=+x.value;});
+  return c[h]=(h*900000-Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute))/60000;
+ };
+}
+/* 최근 7일(오늘 포함)의 셈. 학생의 첫 화면과 관리자 화면의 학생 목록(admin.js의 weekOf)이 함께 씁니다
+     Q     wgScan이 돌려준 것들
+     voka  {한국 날짜 번호: [ , VOKALAB 분]} 또는 null. 넘기지 않으면 Q의 m을 더해 씁니다
+     alt   7일보다 앞의 기록이 있는 학생이면 참(관리자 화면은 그런 기록을 Q에 넣지 않으므로 따로 알림)
+     zone  학생 기기의 시간대 이름. 없으면 이 기기 */
+function wgCalc(now,Q,voka,alt,zone){
+ var off=wgOff(zone), days=[], g={days:days,a:[0,0,0],sum:0,tage:0}, T=Math.floor((now-off(now)*60000)/86400000), first=alt?-Infinity:Infinity, n=7, i;
+ for(i=6;i>=0;i--) days.push({d:new Date((T-i)*86400000),s:{},m:[0,0,0],t:0}); /* d: 그날 0시(UTC로 적은 날짜라 getUTC…로 읽음) */
+ /* 영역 a: 0 내 수업, 1 단어 학습, 2 LEHRWERK. 같은 5분 칸에 두 가지를 했으면 앞의 것 하나로 셉니다 */
+ function put(c,a){
+  var d=Math.floor(c/288), x=days[d-T+6];
+  if(d>T) return;
+  if(d<first) first=d;
+  if(x&&!(x.s[c]<=a)) x.s[c]=a;
  }
- function ms(t,a){var x=new Date(t); if(!isNaN(x)) put(key(x),Math.floor((x.getHours()*60+x.getMinutes())/5),a);}
- function span(b,e,a){if(b>0&&e>=b&&e-b<43200000) for(var t=Math.floor(b/300000)*300000;t<=e;t+=300000) ms(t,a);}
- function act(k,area){
-  var mon=k.slice(-7), D=wgGet(k).d||{};
-  Object.keys(D).forEach(function(dd){var x=D[dd]||{}; Object.keys(x).forEach(function(id){if(Array.isArray(x[id])) x[id].forEach(function(s){put(mon+'-'+dd,s,area(id));});});});
- }
- try{for(i=0;i<localStorage.length;i++) keys.push(localStorage.key(i)||'');}catch(e){}
- keys.forEach(function(k){
-  var o, m, e;
-  if(/^soda-act:\d{4}-\d{2}$/.test(k)) act(k,function(id){return id==='vokalab'||id==='woerter'?1:2;});
-  else if(/^soda-kurs-act:\d{4}-\d{2}$/.test(k)) act(k,function(){return 0;});
-  else if(/_log$/.test(k)){
-   o=wgGet(k);
-   Object.keys(o).forEach(function(p){var q=o[p]; if(q&&typeof q==='object') Object.keys(q).forEach(function(no){var x=q[no]||{}; [x.f,x.l].forEach(function(t){if(typeof t==='string') ms(Date.parse(t),0);});});});
-  }
-  else if(/^uebung-lektion-/.test(k)){
-   o=wgGet(k).__s; if(Array.isArray(o)) o.forEach(function(x){if(x) span(+x.s,+x.e,0);});
-  }
-  else if(/^soda(GZ|Telc)\w+\.v\d+\.mt\d+\.\w+\.result$/.test(k)){
-   o=wgGet(k); m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(o.finished||'');
-   if(m){e=+new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]); span(e-(+o.used||0)*1000,e,0);}
-  }
+ Q.forEach(function(q){
+  q.a.forEach(function(c){put(Math.floor(c-off(c*300000)/5),0);});
+  q.l.forEach(function(l,a){l.forEach(function(c){put(c,a);});});
  });
- if(T.getTimezoneOffset()!==-540) voka=null;
- if(voka) Object.keys(voka).forEach(function(d){var k=new Date(d*86400000).toISOString().slice(0,10); if(voka[d][1]>=5&&k<=today&&(!first||k<first)) first=k;});
- days.forEach(function(x){
-  Object.keys(x.s).forEach(function(s){x.m[x.s[s]]+=5;});
-  var v=voka&&voka[Date.UTC(x.d.getFullYear(),x.d.getMonth(),x.d.getDate())/86400000]; if(v) x.m[1]=Math.max(x.m[1],Math.round(v[1]/5)*5);
+ if(voka===undefined){voka={}; Q.forEach(function(q){Object.keys(q.m).forEach(function(d){(voka[d]||(voka[d]=[0,0]))[1]+=q.m[d]/60000;});});}
+ if(off(now)!==-540) voka=null;
+ if(voka) Object.keys(voka).forEach(function(d){if(voka[d][1]>=5&&+d<=T&&+d<first) first=+d;});
+ days.forEach(function(x,i){
+  Object.keys(x.s).forEach(function(c){x.m[x.s[c]]+=5;});
+  var v=voka&&voka[T-6+i]; if(v) x.m[1]=Math.max(x.m[1],Math.round(v[1]/5)*5);
   x.t=x.m[0]+x.m[1]+x.m[2];
   if(x.t>=WG.tag) g.tage++;
   g.sum+=x.t; x.m.forEach(function(v,j){g.a[j]+=v;});
  });
- if(first){d=first.split('-'); n=Math.max(1,Math.min(7,Math.round((new Date(T.getFullYear(),T.getMonth(),T.getDate())-new Date(+d[0],d[1]-1,+d[2]))/86400000)+1));}
+ if(first<Infinity) n=Math.max(1,Math.min(7,T-first+1));
  g.n=n; g.zt=Math.max(1,Math.round(WG.tage*n/7)); g.zm=Math.round(WG.tage*WG.min*n/35)*5;
  g.v=Math.round(50*Math.min(1,g.tage/g.zt)+50*Math.min(1,g.sum/g.zm));
  return g;
+}
+/* 이 기기의 기록으로 */
+function wgRead(now,voka){
+ var Y=window.SodaSync, Q=[], keys=[], i;
+ try{for(i=0;i<localStorage.length;i++) keys.push(localStorage.key(i)||'');}catch(e){}
+ keys.forEach(function(k){
+  var v=null, q; if(!/^soda-(kurs-)?act:|_log$|^uebung-lektion-|^soda(GZ|Telc).+\.result$/.test(k)) return; /* wgScan이 읽는 기록만. VOKALAB의 기록(voka-…)은 voka로 받습니다 */
+  try{v=Y&&typeof Y._get==='function'?Y._get(k):localStorage.getItem(k);}catch(e){}
+  q=wgScan(k,v); if(q) Q.push(q);
+ });
+ return wgCalc(now,Q,voka||null);
 }
 function wgMin(m){var h=Math.floor(m/60),r=m%60; return h?h+'시간'+(r?' '+r+'분':''):r+'분';}
 /* [모양, 상태, 다음에 할 일] */
@@ -1441,8 +1471,8 @@ function wgHtml(){
   +'<dl class="wgf"><div><dt>학습한 날</dt><dd><b>'+val(g.tage+'일')+'</b> / '+g.zt+'일</dd></div><div><dt>학습 시간</dt><dd><b>'+val(wgMin(g.sum))+'</b> / '+wgMin(g.zm)+'</dd></div></dl></div>'
   +'<div class="wgw"><ul class="wgb" ontouchstart=""><li class="ln" aria-hidden="true" style="bottom:calc(24px + (100% - 24px) * '+(60/max).toFixed(3)+')"><span>1시간</span></li>'
   +g.days.map(function(d,i){
-    var t=leer?0:d.t, w=W[d.d.getDay()], t2=t?wgMin(t):leer?'불러오기 전':'기록 없음';
-    return '<li'+(i===6?' class="td"':'')+'><span class="bx" tabindex="-1" role="img" aria-label="'+(d.d.getMonth()+1)+'월 '+d.d.getDate()+'일 '+w+'요일 '+t2+(t?' ('+parts(d.m)+')':'')+'" data-t="'+t2+'">'
+    var t=leer?0:d.t, w=W[d.d.getUTCDay()], t2=t?wgMin(t):leer?'불러오기 전':'기록 없음';
+    return '<li'+(i===6?' class="td"':'')+'><span class="bx" tabindex="-1" role="img" aria-label="'+(d.d.getUTCMonth()+1)+'월 '+d.d.getUTCDate()+'일 '+w+'요일 '+t2+(t?' ('+parts(d.m)+')':'')+'" data-t="'+t2+'">'
      +(t?d.m.map(function(y,j){return y?'<i class="a'+j+'" style="height:'+(y/max*100).toFixed(1)+'%"></i>':'';}).join(''):'')+'</span><span class="dn">'+(i===6?'오늘':w)+'</span></li>';
    }).join('')+'</ul>'
   +'<ul class="wgl">'+A.map(function(n,j){return j||kurs||g.a[0]?'<li><i class="a'+j+'"></i>'+n+' <b>'+val(wgMin(g.a[j]))+'</b></li>':'';}).join('')+'</ul></div></section>';
@@ -2330,6 +2360,7 @@ function leaveTo(clear,note){ /* clear=false: 다른 탭에서 선생님 통과 
 }
 
 window.HA={app:app,$:$,esc:esc,deriveId:deriveId,decryptBundle:decryptBundle,leave:leave,preview:previewStudent,session:function(){return session;},spApi:SP_API,b64e:b64e,learn:LEARN,teacherSess:teacherSess,
+ week:{scan:wgScan,calc:wgCalc,say:wgSay,min:wgMin,ziel:WG}, /* 학생 목록의 작은 게이지 */
  notice:{show:ntShow,close:ntClose,item:ntItem,norm:ntNorm,set:ntSet,mode:function(){return ntMode;},btn:ntBtn,badge:ntBadge,
   fresh:function(n){var v=ntViewer();return !!(v&&v.admin&&v.sid)&&ntIsNew(n,ntRead(v.sid));}, /* 관리자 화면: 이 기기에서 아직 열어 보지 않은 공지인지 */
   mark:function(ids){var v=ntViewer();if(v&&v.admin&&v.sid) ntMark(v.sid,ids);ntBadge();}}};
@@ -2412,6 +2443,6 @@ else{if(location.hash) setUrl(''); viewLogin();}
  mount(); new MutationObserver(mount).observe(document.getElementById('app'),{childList:true});
 })();
 </script>
-<script src="admin.js?v=27"></script>
+<script src="admin.js?v=28"></script>
 </body>
 </html>
