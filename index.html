@@ -156,23 +156,36 @@ iframe#rf,iframe#rfz,iframe#vf,iframe#gf,iframe#xf,iframe#trf{display:block;widt
 .golist li.big{grid-column:1/-1}
 .golist li.big a{min-height:96px;padding:18px 20px}
 .golist li.big b{font-size:21px}
-.golist li.big a{background:var(--acc);border-color:var(--acc);color:#fff}
-.golist li.big a:hover,.golist li.big a:focus-visible{background:#3B4863;border-color:#3B4863}
-.golist li.big .ds{color:rgba(255,255,255,.78)}
-.golist li.big .gar{color:#fff}
-.golist li.big .ds{font-size:14.5px}
+.golist li.big a{background:var(--c);border-color:var(--c);color:#fff}
+.golist li.big a:hover,.golist li.big a:focus-visible{background:var(--ch);border-color:var(--ch)}
+.golist li.big .ds{font-size:14.5px;color:var(--ct)}
+.golist li.big .gar{align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff}
+.golist li.big a:hover .gar{background:rgba(255,255,255,.26)}
+.golist li.big a:hover .ds,.golist li.big a:focus-visible .ds{color:#fff}
 .golist li.my a{min-height:116px;padding:22px 20px}
 .golist li.my b{font-size:26px}
-/* 내 수업 · 단어 학습 · 추가 학습 묶음, 접어 둔 다른 수업 자료 */
+/* 내 수업 · 단어 학습 · 추가 학습 묶음, 접어 둔 다른 수업 자료.
+   묶음마다 색이 하나씩 있습니다: --c 배너 바탕과 묶음 제목, --ch 배너에 마우스를 올렸을 때, --ct 배너의 설명 글씨, --cl 옅은 바탕(내 수업의 작은 버튼).
+   청록은 Lehrwerk 목차의 Vokalab 타일과 같은 색입니다 */
 .gsec{margin-top:22px}
-.gsec h3{margin:0 0 8px}
+.gsec.s-my{--c:#3560A8;--ch:#4070BD;--ct:#D9E5F8;--cl:#E9F0FB}
+.gsec.s-vk{--c:#1E5A5B;--ch:#276A6B;--ct:#CDE3E3}
+.gsec.s-lw{--c:#5B4B8A;--ch:#6B5A9E;--ct:#E2DCF3}
+.gsec h3{margin:0 0 8px;color:var(--c)}
+.gsec .golist .gar{color:var(--c)}
+.gsec .golist li.big .gar{color:#fff}
+.gsec .golist li:not(.big) a:hover{border-color:var(--c)}
+.gsec .golist a:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.golist li.neben a{background:var(--cl);border-color:var(--cl)}
+.golist li.neben b{color:var(--c)}
+.golist li.neben .ds{color:#4d5563}
 .gsec .golist{margin-top:0}
 .gnote{margin:-4px 0 10px;font-size:14.5px;line-height:1.6;text-align:justify}
 .gmore{margin-top:4px}
 .gmore:not([open]){margin-bottom:-12px}
-.gmore>summary{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 4px 0 0;border-radius:8px;color:var(--acc);font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.gmore>summary{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 4px 0 0;border-radius:8px;color:var(--c);font-size:14px;font-weight:600;cursor:pointer;list-style:none}
 .gmore>summary::-webkit-details-marker{display:none}
-.gmore>summary:focus-visible{outline:2px solid var(--acc);outline-offset:0}
+.gmore>summary:focus-visible{outline:2px solid var(--c);outline-offset:0}
 .gmore>summary svg{width:18px;height:18px;flex:none;transition:transform .15s}
 .gmore[open]>summary svg{transform:rotate(180deg)}
 .gmore .golist{margin:4px 0 0}
@@ -1217,23 +1230,23 @@ function learnBy(k){return LEARN.filter(function(x){return x.k===k;})[0];}
 function learnItem(x){
  return '<a href="'+esc(x.u)+'" target="_blank" rel="noopener"><span><b>'+esc(x.t)+'</b><span class="ds">'+esc(x.d)+'</span></span><span class="gar">'+IC_AR+'</span></a>';
 }
-/* my: 내 수업의 큰 버튼. 내 수업은 probe를 기다리지 않고 바로 연결합니다 */
+/* my: 내 수업의 버튼('big' 큰 버튼, 'neben' 그 옆의 작은 버튼). 내 수업은 probe를 기다리지 않고 바로 연결합니다 */
 function learnLi(x,my){
- var c=my?'big my':x.big?'big':'';
+ var c=my==='big'?'big my':my||(x.big?'big':'');
  return '<li id="go-'+x.k+'"'+(c?' class="'+c+'"':'')+'>'+((x.probe&&!my&&probed[x.k]!==true)?'<div class="off"><span><b>'+esc(x.t)+'</b><span class="ds">준비 중입니다</span></span></div>':learnItem(x))+'</li>';
 }
 function viewLearn(){
  $('#top').hidden=false; window.onresize=null;
  var lv=me().level, zt=zertItems(lv), mine=zt.length?zt:(MINE[lv]||[]).map(learnBy), known=!!lv&&lv!=='-';
  var rest=LEARN.filter(function(x){return !x.big&&mine.indexOf(x)<0;});
- function sec(id,t,h){return '<section class="gsec" aria-labelledby="gs-'+id+'"><h3 id="gs-'+id+'">'+t+'</h3>'+h+'</section>';}
+ function sec(id,t,h){return '<section class="gsec s-'+id+'" aria-labelledby="gs-'+id+'"><h3 id="gs-'+id+'">'+t+'</h3>'+h+'</section>';}
  function list(a,c){return '<ul class="golist'+(c?' '+c:'')+'">'+a.join('')+'</ul>';}
  /* 다른 수업 자료는 접어 둡니다. 반을 정하지 않은 학생에게는 펼쳐 보여 줍니다 */
  function more(t,open){return '<details class="gmore"'+(open?' open':'')+'><summary>'+t+IC_CHEV+'</summary>'+list(rest.map(function(x){return learnLi(x);}))+'</details>';}
  app.innerHTML=headHtml(true)
   +'<section class="card"><h2>학습 진행하기</h2><p class="sub" style="margin:0">위에서부터 차례로 학습하십시오.</p>'
   +(mine.length
-   ?sec('my','내 수업',list(mine.map(function(x,i){return learnLi(x,i===0||zt.length>0);}),mine.length<2?'':zt.length?'pair':'two')+more('다른 수업 자료 보기',false))
+   ?sec('my','내 수업',list(mine.map(function(x,i){return learnLi(x,i===0||zt.length?'big':'neben');}),mine.length<2?'':zt.length?'pair':'two')+more('다른 수업 자료 보기',false))
    :sec('my','수업 자료',more('수업 자료 모두 보기',!known)))
   +sec('vk','단어 학습',list([learnLi(learnBy('vk'))]))
   +sec('lw','추가 학습','<p class="gnote">수업과 단어 학습을 마친 뒤 LEHRWERK에서 다양한 독일어 학습을 추가로 하십시오.</p>'+list([learnLi(learnBy('lw'))]))
