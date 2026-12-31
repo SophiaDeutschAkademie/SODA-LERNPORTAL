@@ -404,7 +404,7 @@ var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:12
 /* 학생 표: 학생 한 명이 한 줄, 왼쪽에 레벨·반을 한 번만 적습니다. 레벨 변경 · 비밀번호 · 삭제는 「관리」를 누르면 줄 아래에 열립니다 */
 +'.at{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;line-height:1.5}.at th,.at td{padding:7px 8px;text-align:left;white-space:nowrap;font-weight:400}.at td{height:44px;border-top:1px solid #efece5}'
 +'.at thead th{position:sticky;top:0;z-index:2;background:#fff;box-shadow:inset 0 -1px 0 #b9c0d0;color:var(--mute);font-size:12.5px;font-weight:600}.at thead abbr{display:none;text-decoration:none}.at .g1 td{border-top-color:#b9c0d0}.at tbody:first-of-type .g1 td{border-top-color:transparent}'
-+'.at i{margin-left:2px;font-style:normal;font-size:12px;color:var(--mute)}.at .no i{margin-left:0;color:inherit}.at .cd,.at .cl,.at .cp{font-variant-numeric:tabular-nums}.at .no{color:#b3aea4}'
++'.at i{margin-left:2px;font-style:normal;font-size:12px;color:var(--mute)}.at .no i{margin-left:0;color:inherit}.at .cd,.at .cl,.at .cp{font-variant-numeric:tabular-nums}.at .no{color:#b3aea4}.at .yn,.at .cl i.o{display:none}'
 +'.at .cv{width:108px}.at td.cv{vertical-align:top;padding:9px 6px 9px 2px;color:var(--acc)}.at th.cv{padding-left:2px}.cv>div{position:sticky;top:44px}.cv>div{white-space:normal;line-height:1.35}.cv b{margin-right:2px;font-size:19px}.cv b{white-space:nowrap}.cv b.lg{font-size:14px;line-height:1.8}.cv small{display:inline-block;font-size:12px;color:var(--mute)}.cv .z{display:block;color:var(--acc);font-weight:600;font-size:11.5px}.at i.ph{display:none}'
 +'.at td.cn{font-size:14.5px}.at a.nm{font-weight:700;color:var(--acc);text-decoration:underline;text-decoration-color:#b9c0d0;text-underline-offset:4px;cursor:pointer}.at a.nm:hover{text-decoration-color:currentColor}.at a.nm:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:3px}'
 +'.at tr[data-f]:hover>td:not(.cv){background:#f7f8fb}.at tr.late>td:not(.cv){background:#fdf0ee}.at tr.late:hover>td:not(.cv){background:#fbe6e3}.at tr.late .cn a,.at tr.late .cn b{color:var(--bad)}.at tr.hold>td:not(.cv){background:#f5f6f9}'
@@ -419,9 +419,9 @@ var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:12
 +'@media(max-width:1179px){.at{font-size:13.5px}.card.reg{padding:14px}.at,.at tbody,.at thead{display:block}.at thead{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #b9c0d0}.at thead th{position:static;background:none;box-shadow:none;padding:7px 0}'
 +'.at tr{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,86px) 156px;align-items:center}.at td{height:auto;padding:0;border:0!important;background:none!important}.at .cv,.at thead .cw,.at thead .cs,.at thead .cl{display:none}'
 +'.at tr.lvh{display:block;margin-top:14px;padding:4px 8px;border-radius:8px;background:var(--accbg);color:var(--acc)}.at tbody:first-of-type tr.lvh{margin-top:8px}.at tr.lvh td{display:inline;font-size:13.5px;font-weight:700}.at tr.lvh small{margin-left:3px;font-size:12px;font-weight:500;color:#4b5675}'
-+'.at tr[data-f]{padding:9px 0 9px 8px;border-bottom:1px solid #efece5}.at thead tr{padding-left:8px}.at tr.late{background:#fdf0ee}.at tr.hold{background:#f5f6f9}.at .cn{grid-area:1/1}.at .cs{grid-area:2/1/3/7;justify-self:start;padding-top:4px;max-width:calc(100% - 266px);overflow:hidden;text-overflow:ellipsis}.at .cw{grid-area:2/1/3/7;justify-self:end;margin-right:118px;padding-top:4px}.at td.cw::before{content:"최근 7일 ";margin-right:3px;font-size:12.5px;color:#4b5675}.at .wm b{min-width:2.86em}.at .cl{grid-area:2/1/3/7;justify-self:end;padding-top:4px;font-size:12.5px;color:#4b5675}.at td.cl::before{content:"로그인 "}.at .ca{grid-area:1/7/3/8;width:auto}.at .cd{text-align:right}'
++'.at tr[data-f]{padding:9px 0 9px 8px;border-bottom:1px solid #efece5}.at thead tr{padding-left:8px}.at tr.late{background:#fdf0ee}.at tr.hold{background:#f5f6f9}.at .cn{grid-area:1/1}.at .cs{grid-area:2/1/3/7;justify-self:start;padding-top:4px;max-width:calc(100% - 266px);overflow:hidden;text-overflow:ellipsis}.at .cw{grid-area:2/1/3/7;justify-self:end;margin-right:118px;padding-top:4px}.at td.cw::before{content:"최근 7일 ";margin-right:3px;font-size:12.5px;color:#4b5675}.at .wm b{min-width:2.86em}.at .cl{grid-area:2/1/3/7;justify-self:end;padding-top:4px;font-size:12.5px;color:#4b5675}.at td.cl::before{content:"로그인 "}.at .ca{grid-area:1/7/3/8;width:auto}.at .cd{text-align:right}.at .yw{display:none}.at .od{position:relative}.at .yn{display:block;position:absolute;left:0;bottom:calc(100% - 2px);font-size:10.5px;line-height:1;color:var(--mute)}'
 +'.at tr.det{display:block;padding:0 0 10px}.at tr.det>td{display:block;padding:0}.pn{padding:12px}}'
-+'@media(max-width:800px){.flt button{padding-left:10px;padding-right:6px}.at tr{grid-template-columns:minmax(0,1fr) repeat(5,72px) 152px}.at .cn i,.at thead .cd span{display:none}.at .cs i.ph{display:inline}.at thead abbr{display:inline}}'
++'@media(max-width:800px){.flt button{padding-left:10px;padding-right:6px}.at tr{grid-template-columns:minmax(0,1fr) repeat(5,75px) 152px}.at .cn i,.at thead .cd span{display:none}.at .cs i.ph{display:inline}.at thead abbr{display:inline}}'
 +'@media(max-width:700px){.top:has(+ .wrap.ad){display:none}.flt{grid-template-columns:repeat(3,1fr);margin-top:10px}.flt button{padding:6px 10px 7px}.flt b{font-size:18px}.flt span{font-size:12px}.rgh h2{flex:1}.rgb{order:2}.ald{order:3;flex:1 1 auto}.thr{order:4}'
 +'.at tr{grid-template-columns:minmax(0,1fr) repeat(5,clamp(34px,11.2vw,46px)) 40px}.at{font-size:12.5px}.at td.cw::before{content:none}.at .cw{margin-right:107px}.at .cs{max-width:calc(100% - 186px)}.at .wm{gap:4px}.at .cd i,.at tr.hold .cs i:not(.ph){display:none}.at .cd.no i{display:inline}.at .ca .hb{display:none}.at .ca .mg{width:40px;height:44px;padding:0;justify-content:center}.at .ca .mg span{display:none}.at .ca .btn.mg,.at .ca .btn.mg:hover{background:none;border-color:transparent}.at .ca .mg svg{box-sizing:border-box;width:28px;height:28px;padding:7px;border-radius:8px}.at .ca .mg[aria-expanded="true"] svg{background:#d5dbe7}.pn .btn.ph{display:inline-flex}.pn p.ph{display:block}}'
 +'@media(max-width:700px){.pn{gap:10px}}@media(max-width:420px){.at .cl i{display:none}.at .cw{margin-right:88px}.at .cs{max-width:calc(100% - 162px)}.at .wm svg{width:30px;height:17.4px}}@media(max-width:380px){.flt button{padding:6px 7px 7px}.flt span{font-size:11.5px;letter-spacing:-.02em}.thr{gap:5px}.thr input{width:42px;padding-left:8px;padding-right:2px}.at,.at .cl{font-size:12px}.at .cw{margin-right:84px}.at .cs{max-width:calc(100% - 149px)}.at .wm{gap:3px}.at .wm svg{width:24px;height:14px}}@media(max-width:358px){.at .cw{margin-right:83px}.at .cs{max-width:calc(100% - 120px)}.at .wm svg{display:none}}'
@@ -1203,8 +1203,13 @@ function exLabel(ex,teil){
 }
 /* 표에 쓰는 짧은 날짜: 열한 달 안이면 「12.24」, 더 오래됐으면 「25.12.24」 */
 function fmtS(d){return (daysAgo(d)<330?'':String(d.getFullYear()).slice(2)+'.')+(d.getMonth()+1)+'.'+d.getDate();}
+/* 제출일 칸의 날짜. 열한 달이 지나 연도가 붙는 날짜(25.12.24)는 학생마다 두 줄인 폭(1179px 이하)에서 옆 칸과 겹치므로, 그 폭에서는 연도를 날짜 위에 작게 적습니다(「25년」, CSS의 .yn) */
+function cdDate(d){
+ var t=fmtS(d), m=/^(\d+)\.(\d+\.\d+)$/.exec(t);
+ return m?'<span class="od"><span class="yw">'+m[1]+'.</span><span class="yn">'+m[1]+'년</span>'+m[2]+'</span>':t;
+}
 function dayOf(ms){var d=new Date(ms);return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
-function relHtml(ms){var n=daysAgo(dayOf(ms));return n===0?'오늘 <i>'+hm(ms)+'</i>':n+'일 전 <i class="w">'+fmtS(dayOf(ms))+'</i>';}
+function relHtml(ms){var n=daysAgo(dayOf(ms));return n===0?'오늘 <i>'+hm(ms)+'</i>':n+'일 전 <i class="w'+(n<330?'':' o')+'">'+fmtS(dayOf(ms))+'</i>';} /* o: 연도가 붙는 날짜. 로그인 칸에서는 자리를 넘겨 빼고 「관리」에만 적습니다 */
 function fullWhen(ms){return fmtD(dayOf(ms))+' '+hm(ms)+' ('+agoText(daysAgo(dayOf(ms)))+')';}
 /* 학생의 마지막 로그인(lg)과 마지막 말하기(sp). 말하기 계정 찾기: 학생 파일의 말하기 계정 → 포탈 아이디 → 이름(띄어쓰기 없이) → 말하기 계정에 적힌 이름 */
 function presFor(s,m){
@@ -1234,7 +1239,7 @@ function rowHtml(s,c,lv,inHold){
   +'<td class="cs"><span class="badge '+c.k+'">'+esc(c.label)+'</span>'+(t?' <i>'+esc(t)+'</i>':'')+tag.map(function(q){return ' <i class="ph">'+esc(q)+'</i>';}).join('')+'</td>';
  KINDS.forEach(function(k){
   var q=m&&m[k[0]];
-  h+=q&&q.last?'<td class="cd">'+fmtS(q.last)+' <i>'+q.n+'개</i></td>':'<td class="cd no">'+(k[0]==='gm'&&m&&m.gr?'<i>0개</i>':'–')+'</td>'; /* GRAMMATIK 탭은 있고 리포트가 없으면 0개 */
+  h+=q&&q.last?'<td class="cd">'+cdDate(q.last)+' <i>'+q.n+'개</i></td>':'<td class="cd no">'+(k[0]==='gm'&&m&&m.gr?'<i>0개</i>':'–')+'</td>'; /* GRAMMATIK 탭은 있고 리포트가 없으면 0개 */
  });
  var p=presFor(s,m);
  h+=presCells(p)+'<td class="ca"><div class="acts">'+holdBtn(s)+'<button type="button" class="btn sm mg" data-a="more" aria-expanded="'+on+'" aria-label="'+esc(name)+' 관리"><span>관리</span>'+DN+'</button></div></td></tr>';
