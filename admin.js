@@ -744,7 +744,7 @@ function loadScreen(key,src,b,name,go){
 }
 /* 수강 신청(anmeldung.js): 학원 홈페이지로 들어온 신청서와 Microsoft Forms에서 옮겨 온 신청서를 보고 관리하고 통계를 봅니다. 자료는 수강 신청 서버(soda-anmeldung)에 있습니다.
    아직 처리하지 않은 새 신청 수를 버튼에 보입니다. anmeldung.js를 고치면 ANV를 올립니다 */
-var ANV='1';
+var ANV='2';
 function openAnmeldung(o){
  if(!A||!S) return;
  if(working){lsay('저장이 끝난 뒤 다시 누르십시오.');return;}
