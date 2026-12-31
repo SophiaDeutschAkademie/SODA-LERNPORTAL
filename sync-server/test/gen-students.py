@@ -42,6 +42,12 @@ for name, pw, level in students:
     with open(os.path.join(out_dir, sid + '.bin'), 'wb') as f:
         f.write(blob)
     info.append({'name': name, 'pw': pw, 'level': level, 'sid': sid, 'k': base64.b64encode(key).decode()})
+# 관리자 파일(woche.test.mjs에서 씀)
+sid = file_id('테스트관리자')
+blob, key = encrypt({'role': 'admin', 'name': '테스트관리자', 'students': [{'fid': i['sid'], 'id': i['name'], 'name': i['name'], 'password': i['pw'], 'level': i['level']} for i in info], 'decoys': []}, 'Verwa12345Ltung67xYz', sid)
+with open(os.path.join(out_dir, sid + '.bin'), 'wb') as f:
+    f.write(blob)
+info.append({'name': '테스트관리자', 'pw': 'Verwa12345Ltung67xYz', 'level': '', 'sid': sid, 'k': base64.b64encode(key).decode(), 'admin': True})
 with open(info_path, 'w', encoding='utf-8') as f:
     json.dump(info, f, ensure_ascii=False, indent=1)
 print('ok', [(i['name'], i['sid']) for i in info])

@@ -19,6 +19,10 @@
                    그 밖의 모든 학습 앱이 쓰는 학습 저장(SODA-LERNPORTAL/sync.js). 앱이 localStorage에 둔 값을 키마다 그대로 저장합니다.
                    같은 키는 나중에 고친 쪽(t, 기기 시계와 서버 시계의 차이(now)를 맞춘 시각)이 남고, 받아들이지 않은 값은 서버 값을 rej로 돌려줍니다.
                    표 kv(값)와 kvrev(학생별 번호)를 씁니다. VOKALAB의 rec·head와는 따로입니다.
+   - POST /woche   {sid, k, von, at:{학생 파일 id:[kv 번호, VOKALAB 번호]}} → {ok, now, tok, rows:[[학생 파일 id, 0 | 1, 키, 값, 번호], …], more, cur, rev, alt}
+                   more가 참이면 sid · k 대신 {tok, cur}를 넣어 이어 받습니다.
+                   관리자 화면의 학생 목록이 학생마다 「최근 7일 학습」 게이지를 그릴 때 씁니다. 읽기만 합니다(아래 「관리자 화면의 학생 목록」).
+                   sid의 파일이 k로 열리고 그 파일이 관리자 파일(role이 admin)일 때만 답합니다. 학생의 저장 토큰으로는 쓸 수 없습니다.
 
    학생 확인 방법은 말하기 서버와 같습니다. 포탈 로그인 키로 그 학생의 암호화 파일이 실제로 열려야 토큰을 줍니다.
    키는 저장하지 않습니다. 토큰에는 학생 파일 id만 들어 있고 13시간 동안 씁니다.
@@ -53,9 +57,10 @@ export default {
       if (request.method !== 'POST') return json({ error: 'method' }, 405, cors);
       if (origin && !allowed) return json({ error: 'origin' }, 403, cors);
       if (!env.DB) return json({ error: 'nodb', message: 'D1 바인딩(DB)이 없습니다.' }, 500, cors);
-      if (path !== '/token' && path !== '/sync' && path !== '/kv') return json({ error: 'notfound' }, 404, cors);
+      if (path !== '/token' && path !== '/sync' && path !== '/kv' && path !== '/woche') return json({ error: 'notfound' }, 404, cors);
       const body = await readBody(request);
       if (path === '/kv') return await kv(body, env, cors);
+      if (path === '/woche') return await woche(body, env, cors);
       return path === '/token' ? await token(body, env, cors) : await sync(body, env, cors);
     } catch (e) {
       const status = (e && e.status) || 500;
@@ -99,7 +104,7 @@ async function readBody(request) {
 
 async function health(env) {
   if (!env.DB) return { ok: false, service: 'soda-sync', db: 'missing' };
-  try { await schema(env); return { ok: true, service: 'soda-sync', db: 'ok', kv: true }; } // kv: 학습 저장(/kv)이 있는 코드
+  try { await schema(env); return { ok: true, service: 'soda-sync', db: 'ok', kv: true, woche: true }; } // kv: 학습 저장(/kv)이, woche: 관리자 화면의 학생 목록(/woche)이 있는 코드
   catch (e) { return { ok: false, service: 'soda-sync', db: 'error' }; }
 }
 
@@ -136,21 +141,22 @@ async function signKey(env) {
   hmacKey = await crypto.subtle.importKey('raw', enc.encode(raw), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
   return hmacKey;
 }
-async function makeToken(sid, env) {
-  const exp = Date.now() + TOKEN_TTL, p = 'v1.' + sid + '.' + exp.toString(36);
+/* 토큰의 종류(kind): 'v1' 학생의 저장 토큰, 'a1' 관리자 토큰(/woche에서만 씀). 종류도 함께 서명하므로 서로 바꿔 쓸 수 없습니다 */
+async function makeToken(sid, env, kind = 'v1', ttl = TOKEN_TTL) {
+  const exp = Date.now() + ttl, p = kind + '.' + sid + '.' + exp.toString(36);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await signKey(env), enc.encode(p)));
   return { tok: p + '.' + b64u(sig), exp };
 }
-async function tokenSid(tok, env) {
-  const m = /^v1\.([0-9a-f]{20})\.([0-9a-z]{1,12})\.([A-Za-z0-9_-]{43})$/.exec(String(tok || ''));
-  if (!m || !(parseInt(m[2], 36) > Date.now())) return null;
+async function tokenSid(tok, env, kind = 'v1') {
+  const m = /^(v1|a1)\.([0-9a-f]{20})\.([0-9a-z]{1,12})\.([A-Za-z0-9_-]{43})$/.exec(String(tok || ''));
+  if (!m || m[1] !== kind || !(parseInt(m[3], 36) > Date.now())) return null;
   let ok = false;
-  try { ok = await crypto.subtle.verify('HMAC', await signKey(env), b64uDec(m[3]), enc.encode('v1.' + m[1] + '.' + m[2])); } catch (e) { ok = false; }
-  return ok ? m[1] : null;
+  try { ok = await crypto.subtle.verify('HMAC', await signKey(env), b64uDec(m[4]), enc.encode(m[1] + '.' + m[2] + '.' + m[3])); } catch (e) { ok = false; }
+  return ok ? m[2] : null;
 }
 
-/* 학습 포탈 학생 파일이 이 키로 열리는지 확인합니다. 'ok' | 'key'(맞지 않음) | 'nofile' | 'fetch' */
-async function portalOpens(sid, k, env) {
+/* 학습 포탈 학생 파일이 이 키로 열리는지 확인합니다. 'ok' | 'key'(맞지 않음) | 'nofile' | 'fetch'. admin이 참이면 관리자 파일일 때만 'ok'이고, 아니면 'noadmin' */
+async function portalOpens(sid, k, env, admin) {
   let res;
   try { res = await fetch((env.PORTAL_DATA || PORTAL_DATA) + sid + '.bin?v=' + Date.now().toString(36)); }
   catch (e) { return 'fetch'; }
@@ -160,7 +166,8 @@ async function portalOpens(sid, k, env) {
   if (b.length < 29) return 'key';
   try {
     const key = await crypto.subtle.importKey('raw', b64Dec(k), { name: 'AES-GCM' }, false, ['decrypt']);
-    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28), additionalData: enc.encode(sid) }, key, b.slice(28));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28), additionalData: enc.encode(sid) }, key, b.slice(28));
+    if (admin && (JSON.parse(dec.decode(pt)) || {}).role !== 'admin') return 'noadmin';
     return 'ok';
   } catch (e) { return 'key'; }
 }
@@ -316,5 +323,79 @@ async function kv(b, env, cors) {
     if (rej.length) out.rej = rej;
   }
   if (skip.length) out.skip = skip;
+  return json(out, 200, cors);
+}
+
+/* ---------- 관리자 화면의 학생 목록: 최근 7일 학습(/woche, SODA-LERNPORTAL/admin.js의 loadWeek) ----------
+   - 학생이 로그인하면 첫 화면에서 보는 게이지를 관리자 화면도 같은 값으로 그릴 수 있게, 공부한 때가 들어 있는 기록만 그대로 돌려줍니다. 셈은 화면이 합니다(index.html의 wgScan · wgCalc).
+     0 kv   soda-act · soda-kurs-act(날짜별 학습 시각), 챕터 과제의 …_log, GRAMMATIK 과제 uebung-lektion-…, 모의고사 결과, soda-zone(한국이 아닌 곳에서 쓰는 기기의 시간대)
+     1 rec  VOKALAB의 주차별 학습 기록(…-wN-log)
+   - at에 적힌 학생마다 적힌 번호 뒤에 바뀐 것만, 그리고 von(보통 9일 전) 뒤에 고친 것만 줍니다(soda-zone은 언제 고쳤든 줌). 지운 기록은 값이 null입니다(번호를 0으로 보낸 학생은 빼고).
+   - 첫 답에만 rev(학생마다 지금 번호. 다 받은 뒤 다음 요청의 at으로 씀)와 alt(von 전에 고친 기록이 있는 학생. 처음 쓰는 학생인지 가릴 때 씀)가 있습니다.
+   - 줄 것의 목록(키와 길이)을 먼저 고르고 이번 답에 담을 것의 값만 읽으므로, 나누어 받아도 값을 거듭 읽지 않습니다. 쿼리는 요청마다 6개 이하입니다. */
+const WOCHE_TTL = 20 * 60000, WOCHE_SIDS = 400;
+const WOCHE_KV = "(kv.k GLOB 'soda-act:[0-9]*' OR kv.k GLOB 'soda-kurs-act:[0-9]*' OR kv.k GLOB '*_log' OR kv.k GLOB 'uebung-lektion-*' OR kv.k GLOB 'sodaGZ*.result' OR kv.k GLOB 'sodaTelc*.result')";
+const WOCHE_REC = "rec.app = 'vokalab' AND rec.k GLOB 'voka-*-w[0-9]*-log'";
+async function woche(b, env, cors) {
+  let tok = '';
+  if (b.tok) {
+    if (!(await tokenSid(b.tok, env, 'a1'))) return json({ error: 'token' }, 401, cors);
+    tok = b.tok;
+  } else {
+    const sid = String(b.sid || ''), k = String(b.k || '');
+    if (!/^[0-9a-f]{20}$/.test(sid) || !/^[A-Za-z0-9+/]{43}=$/.test(k)) return json({ error: 'input' }, 400, cors);
+    const r = await portalOpens(sid, k, env, true);
+    if (r === 'noadmin') return json({ error: 'admin' }, 403, cors);
+    if (r === 'nofile') return json({ error: 'nofile' }, 404, cors);
+    if (r === 'key') return json({ error: 'key' }, 401, cors);
+    if (r !== 'ok') return json({ error: 'portal' }, 502, cors);
+    tok = (await makeToken(sid, env, 'a1', WOCHE_TTL)).tok;
+  }
+  const now = Date.now(), von = Math.round(Number(b.von)), at = {}, src = b.at && typeof b.at === 'object' ? b.at : {}, sids = Object.keys(src);
+  if (!Number.isSafeInteger(von) || !sids.length || sids.length > WOCHE_SIDS) return json({ error: 'input' }, 400, cors);
+  for (const s of sids) {
+    if (!/^[0-9a-f]{20}$/.test(s) || !Array.isArray(src[s])) return json({ error: 'input' }, 400, cors);
+    at[s] = [0, 1].map(i => { const n = Number(src[s][i]); return Number.isSafeInteger(n) && n > 0 ? n : 0; });
+  }
+  const cur = Array.isArray(b.cur) && b.cur.length === 4 ? [Number(b.cur[0]) || 0, String(b.cur[1]), Number(b.cur[2]) || 0, String(b.cur[3])] : null;
+  await schema(env);
+  const DB = env.DB, J = JSON.stringify(at);
+  /* 이어 받을 때는 벌써 다 준 학생을 다시 찾지 않습니다. 줄의 순서는 (0 kv · 1 rec), 학생 파일 id, 번호, 키입니다 */
+  const rest = w => !cur || w > cur[0] ? J : w < cur[0] ? '{}' : JSON.stringify(Object.fromEntries(Object.entries(at).filter(([s]) => s >= cur[1])));
+  /* rec은 서버가 받은 때(up)로 고릅니다. VOKALAB의 t는 기기 시계라, 시계가 틀린 기기의 기록이 빠질 수 있습니다 */
+  const S = [
+    DB.prepare("SELECT 0 AS w, kv.sid AS s, kv.k AS k, kv.rev AS r, kv.sz AS n FROM json_each(?1) AS j CROSS JOIN kv ON kv.sid = j.key AND kv.rev > json_extract(j.value, '$[0]') " +
+      "WHERE (kv.k = 'soda-zone' OR (kv.t >= ?2 AND " + WOCHE_KV + ")) AND (kv.v IS NOT NULL OR json_extract(j.value, '$[0]') > 0) ORDER BY s, r, k").bind(rest(0), von),
+    DB.prepare("SELECT 1 AS w, rec.sid AS s, rec.k AS k, rec.r AS r, length(rec.v) AS n FROM json_each(?1) AS j CROSS JOIN rec ON rec.sid = j.key AND rec.r > json_extract(j.value, '$[1]') " +
+      "WHERE rec.up >= ?2 AND " + WOCHE_REC + " AND (rec.v IS NOT NULL OR json_extract(j.value, '$[1]') > 0) ORDER BY s, r, k").bind(rest(1), von)
+  ];
+  if (!cur) {
+    S.push(DB.prepare("SELECT j.key AS s, COALESCE((SELECT rev FROM kvrev WHERE sid = j.key), 0) AS a, COALESCE((SELECT rev FROM head WHERE sid = j.key AND app = 'vokalab'), 0) AS b FROM json_each(?1) AS j").bind(J));
+    S.push(DB.prepare('SELECT j.key AS s FROM json_each(?1) AS j WHERE EXISTS (SELECT 1 FROM kv WHERE kv.sid = j.key AND kv.v IS NOT NULL AND kv.t < ?2 AND ' + WOCHE_KV + ') ' +
+      'OR EXISTS (SELECT 1 FROM rec WHERE rec.sid = j.key AND rec.v IS NOT NULL AND rec.up < ?2 AND ' + WOCHE_REC + ')').bind(J, von));
+  }
+  const R = await DB.batch(S);
+  const after = x => !cur || x.w > cur[0] || (x.w === cur[0] && (x.s > cur[1] || (x.s === cur[1] && (x.r > cur[2] || (x.r === cur[2] && x.k > cur[3])))));
+  const list = (R[0].results || []).concat(R[1].results || []).filter(after), part = [], rows = [];
+  let chars = 0;
+  for (const x of list) {
+    if (part.length && (part.length >= PAGE_ROWS || chars + (x.n || 0) > PAGE_CHARS)) break;
+    part.push(x); chars += x.n || 0;
+  }
+  if (part.length) {
+    const want = w => JSON.stringify(part.filter(x => x.w === w).map(x => [x.s, x.k]));
+    const V = await DB.batch([
+      DB.prepare("SELECT 0 AS w, kv.sid AS s, kv.k AS k, kv.v AS v, kv.rev AS r FROM json_each(?1) AS j CROSS JOIN kv ON kv.sid = json_extract(j.value, '$[0]') AND kv.k = json_extract(j.value, '$[1]')").bind(want(0)),
+      DB.prepare("SELECT 1 AS w, rec.sid AS s, rec.k AS k, rec.v AS v, rec.r AS r FROM json_each(?1) AS j CROSS JOIN rec ON rec.sid = json_extract(j.value, '$[0]') AND rec.app = 'vokalab' AND rec.k = json_extract(j.value, '$[1]')").bind(want(1))
+    ]);
+    for (const q of V) for (const x of q.results || []) rows.push([x.s, x.w, x.k, x.v, x.r]);
+  }
+  const out = { ok: true, now, tok, rows, more: part.length < list.length };
+  if (out.more) { const l = part[part.length - 1]; out.cur = [l.w, l.s, l.r, l.k]; }
+  if (!cur) {
+    out.rev = {};
+    for (const x of R[2].results || []) out.rev[x.s] = [x.a, x.b];
+    out.alt = (R[3].results || []).map(x => x.s);
+  }
   return json(out, 200, cors);
 }
