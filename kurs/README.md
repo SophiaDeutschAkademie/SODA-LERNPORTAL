@@ -203,6 +203,7 @@ python3 tools/notiz/notiz.py unpack ../SODA-B1 03 b1-03-nz.json --passwords 비�
 
 - 답 `key`, 풀이 기록 `key_log`(처음 고른 답, 바꾼 기록, 시각), 화면 상태와 제출 기록 `key_ui`, 이름 `name`, Arbeitsblatt `soda-ans|…` · `soda-me|…` · `*_ab_v1_*`. 포탈에 로그인한 학생의 값은 `sync.js`가 서버에 올립니다. 선생님용 Arbeitsblatt의 답 칸은 `soda-lehrer-ans|…`에 저장하고 서버에 올리지 않습니다.
 - B2 17은 2026-12-24에 새 과 „Die zweite Meinung“(건강 · 의료, `zweitmeinung_…`)으로 바꾸었습니다. 그 전의 B2 17(박물관 도난 사건, B1 17과 같은 이야기)은 `museum_b2_…`에 저장했고, 푼 학생이 없어 옮기지 않습니다. 새 과에 `museum_…`을 다시 쓰지 않습니다(B1 17이 씁니다).
+- 풀이 기록 `key_log`의 시각(`f` 처음, `l` 마지막)은 학습 포탈 첫 화면의 학습 게이지도 읽습니다(`../index.html`의 `wgRead`). 이름이나 모양을 바꾸면 그쪽도 고칩니다.
 - 틀린 문항 `soda-kurs-w:<과정-챕터>`: 처음에 틀린 문법 · 어휘 문항(고르기 · 빈칸)을 문제 · 정답 · 해설과 함께 적습니다(`uebungen.js`의 `keepWrong`). SODA-Lehrwerk의 「오늘 복습」이 읽어 1일 · 3일 · 7일 뒤에 다시 냅니다(그 저장소의 `wiederholung/app.js` `A.ku`, `assets/lern/core.js` `scan`). 지난 과 복습에서 틀린 문항은 원래 과의 값에 적습니다. 푼 지 14일이 지난 문항은 새로 넣지 않습니다(예전 챕터를 열었을 때 한꺼번에 쌓이지 않게).
 - 제출하기는 Google Apps Script로 보내고 답이 `ok`일 때만 「제출되었습니다」를 보입니다. 확인하지 못했으면 그렇게 알리고 같은 답안을 다시 보낼 수 있게 합니다.
 

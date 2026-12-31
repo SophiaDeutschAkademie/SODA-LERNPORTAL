@@ -190,6 +190,50 @@ iframe#rf,iframe#rfz,iframe#vf,iframe#gf,iframe#xf,iframe#trf{display:block;widt
 .gmore[open]>summary svg{transform:rotate(180deg)}
 .gmore .golist{margin:4px 0 0}
 /* 첫 화면의 격언 */
+/* 첫 화면의 「최근 7일 학습」 게이지. --g 게이지 색과 --gt 그 바탕은 학습 상태마다 다르고, --w0 내 수업 · --w1 단어 학습 · --w2 LEHRWERK는 학습 진행하기의 배너와 같은 계열입니다 */
+.wg{--g:var(--acc);--gt:var(--accbg);--w0:#3560A8;--w1:#179A86;--w2:#8F7AD0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 24px 22px;margin:0 0 14px;display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-areas:"hd hd" "ga tx" "wk wk";column-gap:28px;align-items:center}
+.wg.hi{--g:#2F7D5B;--gt:#DBE9E2}.wg.mi{--g:#C4752A;--gt:#F5E6D7}.wg.lo{--g:#B5504A;--gt:#F4E0DD}
+.wgh{grid-area:hd;position:relative;margin:0 0 12px}
+.wgh h2{font-size:14px;font-weight:700;line-height:1.5;color:var(--ink);margin:0;padding-right:96px}
+.wgh summary{position:absolute;right:-6px;top:-5px;display:flex;align-items:center;gap:3px;padding:5px 6px;border-radius:8px;font-size:12.5px;line-height:1.7;color:var(--mute);cursor:pointer;list-style:none}
+.wgh summary::-webkit-details-marker{display:none}.wgh summary svg{width:14px;height:14px;transition:transform .15s}.wgh details[open] summary svg{transform:rotate(180deg)}
+.wgh summary:hover{color:var(--ink)}.wgh summary:focus-visible{outline:2px solid var(--acc)}
+.wgh p{margin:8px 0 4px;padding:11px 14px;border-radius:10px;background:var(--bg);font-size:13px;line-height:1.7;color:var(--mute);text-align:justify}
+.wgg{grid-area:ga;position:relative}
+.wgg svg{display:block;width:100%;height:auto;overflow:visible}
+.wgg .bg,.wgg .fg{fill:none;stroke:var(--gt);stroke-width:17;stroke-linecap:round}
+.wgg .fg{stroke:var(--g);animation:wgarc .9s cubic-bezier(.22,.8,.3,1)}
+@keyframes wgarc{from{stroke-dasharray:var(--f,0) 200}}
+.wgg .v{position:absolute;left:0;right:0;bottom:0;text-align:center;line-height:1}
+.wgg .v b{display:block;font-size:42px;font-weight:700;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.wgg .v b small{font-size:.48em;font-weight:600;margin-left:1px;letter-spacing:0}
+.wgg .v span{display:block;font-size:12px;color:var(--mute);margin-top:7px}
+.wgt{grid-area:tx;min-width:0}
+.wgt .st{font-size:22px;font-weight:700;line-height:1.35;margin:0;color:var(--ink)}
+.wgt .nx{font-size:14.5px;line-height:1.6;color:var(--mute);margin:4px 0 0;text-wrap:pretty}
+.wgf{display:flex;flex-wrap:wrap;gap:10px 34px;margin:14px 0 0}
+.wgf div{min-width:0}.wgf dt{font-size:12.5px;line-height:1.5;color:var(--mute)}
+.wgf dd{margin:0;font-size:14px;line-height:1.4;color:var(--mute);white-space:nowrap}.wgf dd b{font-size:19px;font-weight:700;color:var(--ink)}
+.wgw{grid-area:wk;min-width:0;margin-top:20px}
+.wgb{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));list-style:none;margin:0;padding:0 0 0 44px}
+.wgb .ln{position:absolute;left:0;right:0;border-top:1px dashed #b9b4aa;pointer-events:none}
+.wgb .ln span{position:absolute;left:0;top:-9px;padding-right:6px;background:var(--card);font-size:11.5px;line-height:18px;color:var(--mute)}
+.wgb li{text-align:center;min-width:0}
+.wgb .bx{position:relative;display:flex;flex-direction:column-reverse;gap:2px;width:min(34px,62%);height:84px;margin:0 auto;border-bottom:2px solid var(--line);outline:none}
+.wgb .bx i{display:block;flex:none;min-height:2px;background:var(--w0)}.wgb .bx i.a1{background:var(--w1)}.wgb .bx i.a2{background:var(--w2)}
+.wgb .bx i:last-of-type{border-radius:4px 4px 0 0}
+.wgb .bx::after{content:attr(data-t);position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12px;line-height:1.4;padding:4px 8px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:2}
+.wgb .bx:hover::after,.wgb .bx:focus::after{opacity:1}
+.wgb .dn{display:block;font-size:12.5px;line-height:1.4;color:var(--mute);margin-top:6px}.wgb .td .dn{color:var(--ink);font-weight:700}
+.wgl{display:flex;gap:6px 34px;list-style:none;margin:12px 0 0;padding:0 0 0 44px;font-size:13px;line-height:1.5;color:var(--mute)}
+.wgl i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--w0);margin-right:7px}.wgl i.a1{background:var(--w1)}.wgl i.a2{background:var(--w2)}.wgl b{display:block;margin-left:17px;font-size:14px;font-weight:700;color:var(--ink);white-space:nowrap}
+@media (max-width:600px){.wg{grid-template-columns:124px minmax(0,1fr);column-gap:16px;padding:14px 16px 16px}.wgh{margin-bottom:8px}.wgh h2{font-size:13.5px}.wgh p{font-size:12.5px;padding:10px 12px}.wgg .v b{font-size:29px}.wgg .v span{font-size:11px;margin-top:4px}.wgt .st{font-size:17px}.wgt .nx{font-size:13px;line-height:1.5;min-height:3em;margin-top:1px}
+ .wgf{display:block;margin-top:5px}.wgf div{display:flex;align-items:baseline;gap:6px}.wgf dt{font-size:12.5px}.wgf dd{font-size:12.5px;line-height:1.6}.wgf dd b{font-size:14.5px}
+ .wgw{margin-top:16px}.wgb{padding-left:40px}.wgb .bx{height:52px}.wgb .dn{font-size:12px}.wgl{padding:0;gap:4px;margin-top:10px;font-size:12px;justify-content:space-between}.wgl i{margin-right:5px}.wgl b{margin-left:15px;font-size:12.5px}}
+@media (max-width:340px){.wg{grid-template-columns:100px minmax(0,1fr);column-gap:12px}.wgg .v b{font-size:24px}.wgg .v span{font-size:10px}.wgf div{flex-wrap:wrap;column-gap:6px;row-gap:0}.wgf dd{white-space:normal}.wgf dd b{white-space:nowrap}}
+@media (min-width:1024px){.wg{grid-template-columns:232px minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:"hd hd hd" "ga tx wk";column-gap:40px;padding:22px 28px 26px}.wgh h2{font-size:15px}.wgw{margin-top:0}.wgt .st{font-size:25px}.wgt .nx{font-size:15px}.wgg .v b{font-size:48px}.wgb .bx{height:104px}}
+@media (min-width:1024px) and (max-width:1179px){.wgl{padding-left:0;gap:6px 14px}}
+@media (prefers-reduced-motion:reduce){.wgg .fg{animation:none}.wgh summary svg{transition:none}}
 .quote{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:0 0 14px}
 .quote .ey{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--mute);margin:0 0 10px}
 .quote .de{margin:0;font-size:19px;font-weight:600;line-height:1.6;color:var(--ink);word-break:normal;overflow-wrap:break-word}
@@ -1179,9 +1223,132 @@ function quoteHtml(){
 var IC_REC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L19 8"/></svg>';
 var IC_GO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.4 5.2 8.2 4.5 5.5 4.5H3v13h2.5c2.7 0 4.9.7 6.5 2 1.6-1.3 3.8-2 6.5-2H21v-13h-2.5c-2.7 0-4.9.7-6.5 2z"/><path d="M12 6.5v13"/></svg>';
 var IC_AR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+/* ===== 첫 화면의 「최근 7일 학습」 게이지 =====
+   학습 앱들이 이 사이트의 localStorage에 남긴 학습 시각을 5분 칸으로 모아, 최근 7일(오늘 포함)에 학습한 날과 시간을 목표와 견줍니다.
+     게이지(%) = (학습한 날 ÷ 목표 날수 + 학습 시간 ÷ 목표 시간) ÷ 2, 둘 다 100%까지만 셉니다.
+     목표는 하루 1시간씩 일주일에 5일입니다(WG의 min · tage). 하루 10분(tag) 이상이면 학습한 날로 셉니다. 첫 기록이 7일 안에 있는 학생은 지난 날수만큼 목표를 줄입니다.
+     85% 이상 「아주 잘하고 있습니다」, 70% 이상 「잘하고 있습니다」, 40% 이상 「조금 더 학습하십시오」, 그 아래 「학습이 부족합니다」(WG의 gut)
+   읽는 값
+     soda-act:<YYYY-MM>       LEHRWERK와 VOKALAB에서 공부한 칸(SODA-Lehrwerk의 assets/lern/track.js가 적음)
+     soda-kurs-act:<YYYY-MM>  수업 자료에서 공부한 칸(sync.js가 적음, 2026-12-31에 더함)
+     그 전의 수업 자료는 앱이 따로 남긴 시각으로 셉니다: 챕터 과제의 …_log(문항마다 처음 · 마지막으로 푼 시각), GRAMMATIK 과제의 __s(푼 시간대), 모의고사 결과의 finished · used.
+     VOKALAB 시간은 저장 서버의 VOKALAB 기록(achieve-rec.js의 voka.days, 성취 평가와 함께 씀)과 견주어 날마다 많은 쪽을 씁니다. VOKALAB 페이지는 sync.js를 부르지 않아
+     다른 기기의 soda-act가 늦게 올라오기 때문입니다. 그 기록의 날짜는 한국 시각이라, 한국 시각을 쓰는 기기에서만 견줍니다.
+   다른 기기에서 공부한 기록은 sync.js가 받아 옵니다. 그래서 'soda-sync' 알림이 올 때마다 다시 셉니다.
+   값은 지켜보지 않는 읽기(SodaSync._get)로만 읽습니다. 그냥 읽으면 다른 기기에서 값이 바뀔 때마다 이 화면이 새로 불러와집니다. */
+var WG={tage:5,min:60,tag:10,gut:[85,70,40]}, wgLast='', wgV=0;
+function wgGet(k){
+ var Y=window.SodaSync, o=null;
+ try{o=JSON.parse((Y&&typeof Y._get==='function'?Y._get(k):localStorage.getItem(k))||'null');}catch(e){}
+ return o&&typeof o==='object'?o:{};
+}
+function wgRead(now,voka){
+ var T=new Date(now), days=[], at={}, first='', keys=[], g={days:days,a:[0,0,0],sum:0,tage:0}, i, d, n=7;
+ function two(x){return ('0'+x).slice(-2);}
+ function key(x){return x.getFullYear()+'-'+two(x.getMonth()+1)+'-'+two(x.getDate());}
+ for(i=6;i>=0;i--){d=new Date(T.getFullYear(),T.getMonth(),T.getDate()-i); at[key(d)]=days.length; days.push({d:d,s:{},m:[0,0,0],t:0});}
+ var today=key(T);
+ /* a: 0 내 수업, 1 단어 학습, 2 LEHRWERK. 같은 5분 칸에 두 가지를 했으면 앞의 것 하나로 셉니다 */
+ function put(day,slot,a){
+  if(day>today||!(slot>=0&&slot<288)) return;
+  if(!first||day<first) first=day;
+  var x=days[at[day]]; if(x&&!(x.s[slot]<=a)) x.s[slot]=a;
+ }
+ function ms(t,a){var x=new Date(t); if(!isNaN(x)) put(key(x),Math.floor((x.getHours()*60+x.getMinutes())/5),a);}
+ function span(b,e,a){if(b>0&&e>=b&&e-b<43200000) for(var t=Math.floor(b/300000)*300000;t<=e;t+=300000) ms(t,a);}
+ function act(k,area){
+  var mon=k.slice(-7), D=wgGet(k).d||{};
+  Object.keys(D).forEach(function(dd){var x=D[dd]||{}; Object.keys(x).forEach(function(id){if(Array.isArray(x[id])) x[id].forEach(function(s){put(mon+'-'+dd,s,area(id));});});});
+ }
+ try{for(i=0;i<localStorage.length;i++) keys.push(localStorage.key(i)||'');}catch(e){}
+ keys.forEach(function(k){
+  var o, m, e;
+  if(/^soda-act:\d{4}-\d{2}$/.test(k)) act(k,function(id){return id==='vokalab'||id==='woerter'?1:2;});
+  else if(/^soda-kurs-act:\d{4}-\d{2}$/.test(k)) act(k,function(){return 0;});
+  else if(/_log$/.test(k)){
+   o=wgGet(k);
+   Object.keys(o).forEach(function(p){var q=o[p]; if(q&&typeof q==='object') Object.keys(q).forEach(function(no){var x=q[no]||{}; [x.f,x.l].forEach(function(t){if(typeof t==='string') ms(Date.parse(t),0);});});});
+  }
+  else if(/^uebung-lektion-/.test(k)){
+   o=wgGet(k).__s; if(Array.isArray(o)) o.forEach(function(x){if(x) span(+x.s,+x.e,0);});
+  }
+  else if(/^soda(GZ|Telc)\w+\.v\d+\.mt\d+\.\w+\.result$/.test(k)){
+   o=wgGet(k); m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(o.finished||'');
+   if(m){e=+new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]); span(e-(+o.used||0)*1000,e,0);}
+  }
+ });
+ if(T.getTimezoneOffset()!==-540) voka=null;
+ if(voka) Object.keys(voka).forEach(function(d){var k=new Date(d*86400000).toISOString().slice(0,10); if(voka[d][1]>=5&&k<=today&&(!first||k<first)) first=k;});
+ days.forEach(function(x){
+  Object.keys(x.s).forEach(function(s){x.m[x.s[s]]+=5;});
+  var v=voka&&voka[Date.UTC(x.d.getFullYear(),x.d.getMonth(),x.d.getDate())/86400000]; if(v) x.m[1]=Math.max(x.m[1],Math.round(v[1]/5)*5);
+  x.t=x.m[0]+x.m[1]+x.m[2];
+  if(x.t>=WG.tag) g.tage++;
+  g.sum+=x.t; x.m.forEach(function(v,j){g.a[j]+=v;});
+ });
+ if(first){d=first.split('-'); n=Math.max(1,Math.min(7,Math.round((new Date(T.getFullYear(),T.getMonth(),T.getDate())-new Date(+d[0],d[1]-1,+d[2]))/86400000)+1));}
+ g.n=n; g.zt=Math.max(1,Math.round(WG.tage*n/7)); g.zm=Math.round(WG.tage*WG.min*n/35)*5;
+ g.v=Math.round(50*Math.min(1,g.tage/g.zt)+50*Math.min(1,g.sum/g.zm));
+ return g;
+}
+function wgMin(m){var h=Math.floor(m/60),r=m%60; return h?h+'시간'+(r?' '+r+'분':''):r+'분';}
+/* [모양, 상태, 다음에 할 일] */
+function wgSay(g){
+ var dt=Math.max(0,g.zt-g.tage), dm=Math.max(0,g.zm-g.sum), nx=!dt&&!dm?'목표를 모두 채웠습니다. 지금처럼 꾸준히 학습하십시오.'
+  :!dt?'학습 시간을 '+wgMin(dm)+' 더 늘리면 목표를 채웁니다.'
+  :!dm?'학습하는 날을 '+dt+'일 더 늘리면 목표를 채웁니다.'
+  :'목표까지 학습한 날 '+dt+'일, 학습 시간 '+wgMin(dm)+'이 남았습니다.';
+ if(g.n<7) nx='학습 앱을 쓴 지 '+g.n+'일째입니다. '+nx;
+ return g.v>=WG.gut[0]?['hi','아주 잘하고 있습니다',nx]:g.v>=WG.gut[1]?['hi','잘하고 있습니다',nx]:g.v>=WG.gut[2]?['mi','조금 더 학습하십시오',nx]:['lo','학습이 부족합니다',nx];
+}
+/* 기록을 아직 모르는 동안(불러오는 중, 불러오지 못함)에도 같은 자리에 같은 칸을 「–」로 그려 둡니다. 숫자가 들어올 때 아래의 버튼이 움직이지 않습니다 */
+function wgHtml(){
+ var Y=window.SodaSync, x=Y&&Y.status?Y.status():null, w=achWho(), r=w&&achR.sid===w.sid&&achR.rec, g=wgRead(Date.now(),r&&r.voka?r.voka.days:null), lv=me().level, kurs=!!MINE[lv]||/^ZERTIFIKAT /.test(lv);
+ var load=!!(x&&x.on&&!x.at&&!x.err&&!x.auth), off=!!(x&&x.on&&!x.at&&!load), leer=load||(off&&!g.sum), v=leer?0:g.sum?g.v:0, max=60;
+ var W=['일','월','화','수','목','금','토'], A=[kurs?'내 수업':'수업 자료','단어 학습','LEHRWERK'];
+ var s=load?['','불러오고 있습니다','저장 서버에서 학습 기록을 받아 오고 있습니다.']
+  :leer?['','불러오지 못했습니다','저장 서버에 연결되면 학습 기록을 다시 보여 드립니다.']
+  :g.sum?wgSay(g):['','학습 기록이 없습니다','「학습 진행하기」를 눌러 오늘 학습을 시작하십시오.'];
+ function val(t){return leer?'–':t;}
+ function parts(m){return m.map(function(y,j){return y?A[j]+' '+wgMin(y):'';}).filter(Boolean).join(', ');}
+ if(!leer) g.days.forEach(function(d){if(d.t>max) max=d.t;});
+ return '<section class="wg'+(s[0]?' '+s[0]:'')+'" id="wg" aria-labelledby="wgh"><div class="wgh"><h2 id="wgh">최근 7일 학습</h2><details><summary>계산 방법'+IC_CHEV+'</summary><p>'
+  +'목표는 하루 1시간씩 일주일에 '+WG.tage+'일'+(!leer&&g.n<7?'이고, 학습 앱을 쓴 지 '+g.n+'일째라 '+g.zt+'일, '+wgMin(g.zm)+'으로 줄여 계산했습니다. ':'입니다. ')
+  +'목표 달성률은 학습한 날과 학습 시간이 각각 목표에 얼마나 가까운지를 평균한 값입니다. 학습 앱에서 공부한 시간만 세고, 하루 '+WG.tag+'분 이상 공부한 날을 학습한 날로 셉니다.'
+  +(off&&!leer?' 저장 서버에 연결하지 못해 이 기기에 있는 기록만 셌습니다.':'')+'</p></details></div>'
+  +'<div class="wgg" role="img" aria-label="목표 달성률 '+(leer?'계산 전':v+'퍼센트')+'"><svg viewBox="0 0 200 109" aria-hidden="true"><path class="bg" pathLength="100" d="M12 98A88 88 0 0 1 188 98"/>'
+  +(v?'<path class="fg" pathLength="100" d="M12 98A88 88 0 0 1 188 98" style="--f:@;stroke-dasharray:'+v+' 200"/>':'')+'</svg>'
+  +'<div class="v" aria-hidden="true"><b>'+val(v+'<small>%</small>')+'</b><span>목표 달성률</span></div></div>'
+  +'<div class="wgt"><p class="st" role="status">'+s[1]+'</p><p class="nx">'+s[2]+'</p>'
+  +'<dl class="wgf"><div><dt>학습한 날</dt><dd><b>'+val(g.tage+'일')+'</b> / '+g.zt+'일</dd></div><div><dt>학습 시간</dt><dd><b>'+val(wgMin(g.sum))+'</b> / '+wgMin(g.zm)+'</dd></div></dl></div>'
+  +'<div class="wgw"><ul class="wgb" ontouchstart=""><li class="ln" aria-hidden="true" style="bottom:calc(24px + (100% - 24px) * '+(60/max).toFixed(3)+')"><span>1시간</span></li>'
+  +g.days.map(function(d,i){
+    var t=leer?0:d.t, w=W[d.d.getDay()], t2=t?wgMin(t):leer?'불러오기 전':'기록 없음';
+    return '<li'+(i===6?' class="td"':'')+'><span class="bx" tabindex="-1" role="img" aria-label="'+(d.d.getMonth()+1)+'월 '+d.d.getDate()+'일 '+w+'요일 '+t2+(t?' ('+parts(d.m)+')':'')+'" data-t="'+t2+'">'
+     +(t?d.m.map(function(y,j){return y?'<i class="a'+j+'" style="height:'+(y/max*100).toFixed(1)+'%"></i>':'';}).join(''):'')+'</span><span class="dn">'+(i===6?'오늘':w)+'</span></li>';
+   }).join('')+'</ul>'
+  +'<ul class="wgl">'+A.map(function(n,j){return j||kurs||g.a[0]?'<li><i class="a'+j+'"></i>'+n+' <b>'+val(wgMin(g.a[j]))+'</b></li>':'';}).join('')+'</ul></div></section>';
+}
+/* 게이지에서 오류가 나도 첫 화면의 나머지는 그대로 나오게 합니다 */
+function wgTry(){try{return wgHtml();}catch(e){return '';}}
+/* 그릴 내용. 게이지는 바로 앞에 보이던 값(wgV)에서 지금 값까지 움직입니다 */
+function wgDraw(h){var m=/stroke-dasharray:(\d+) /.exec(h), t=h.replace('--f:@','--f:'+wgV); wgLast=h; wgV=m?+m[1]:0; return t;}
+/* 기록이 새로 들어오면(로그인 직후, 다른 기기에서 공부한 뒤, 학습 앱에서 돌아온 뒤) 다시 그립니다. 달라진 것이 없으면 그대로 둡니다 */
+function wgRefresh(){
+ var el=$('#wg'), h; if(!el) return;
+ h=wgTry(); if(!h||h===wgLast) return;
+ var op=el.querySelector('details').open; el.outerHTML=wgDraw(h); if(op) $('#wg details').open=true;
+}
+/* 첫 화면이 보이면 저장 서버의 VOKALAB 기록을 불러옵니다(achStart: 10분 안에 불러온 것이 있으면 그대로 씀). 다 불러오면 achStart가 wgRefresh를 부릅니다 */
+function wgLoad(){try{achStart();}catch(e){}}
+window.addEventListener('soda-sync',wgRefresh);
+window.addEventListener('pageshow',wgRefresh);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&$('#wg')){wgLoad();wgRefresh();}});
 function viewHub(){
  $('#top').hidden=false; window.onresize=null;
+ wgV=0; wgLoad();
  app.innerHTML=headHtml()
+  +wgDraw(wgTry())
   +'<div class="hub">'
   +'<button type="button" class="hubbtn" id="hgo"><span class="ic">'+IC_GO+'</span><span class="tx"><b>학습 진행하기</b><span class="ds">교재, 과제, 단어장으로 이동합니다</span></span></button>'
   +'<button type="button" class="hubbtn" id="hrec"><span class="ic">'+IC_REC+'</span><span class="tx"><b>나의 학습 기록 보기</b><span class="ds">과제 첨삭 · VOKA · 시험 준비 · 성취 평가</span></span></button>'
@@ -1373,6 +1540,7 @@ function setMain(t){
  if(t==='ha') renderLevel(curLevel); else if(t==='voka') renderVoka(); else if(t==='res') renderResults(); else if(t==='tr') renderTraining(); else if(t==='ach') renderAchieve(); else renderGrammatik();
 }
 /* 성취 평가에 쓰는 학습 앱 기록(achieve-rec.js: VOKALAB, 훈련, 모의고사, 학습 시각). 학생 화면을 열면 불러오기 시작하고, 다 불러오면 예상을 새로 그립니다.
+   로그인 뒤 첫 화면도 학습 게이지의 VOKALAB 시간 때문에 함께 부릅니다(wgLoad).
    관리자가 연 학생 화면은 그 학생 파일의 키(prevKey, admin.js가 넘김)로 저장 서버에서 읽어, 학생이 보는 것과 같은 예상이 나옵니다.
    한 번 불러온 것은 이 화면을 닫을 때까지 두고(achM) 10분이 지나면 다시 불러옵니다. st: load 불러오는 중, fail 실패, part 이 기기의 기록만 */
 var achR={sid:'',rec:null,st:''}, achM={}, prevKey=null;
@@ -1387,7 +1555,7 @@ function achStart(){
  if(m&&((m.p&&m.k===w.k)||(m.at&&Date.now()-m.at<600000))){achR=m;return;}
  r=achR=achM[w.sid]={sid:w.sid,k:w.k,rec:m?m.rec:null,st:'load',at:0,p:true};
  if(!r.rec){try{r.rec=R.quick(w);}catch(e){}}
- function done(rec,st){r.p=false;r.at=st?0:Date.now();if(rec)r.rec=rec;r.st=st;if(achR===r) achDraw();}
+ function done(rec,st){r.p=false;r.at=st?0:Date.now();if(rec)r.rec=rec;r.st=st;if(achR===r){achDraw();wgRefresh();}}
  R.load(w).then(function(rec){done(rec,rec.part?'part':'');},function(){done(null,'fail');});
 }
 function achBind(open){
