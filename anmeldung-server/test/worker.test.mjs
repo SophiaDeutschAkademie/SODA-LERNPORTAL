@@ -120,6 +120,14 @@ await t('개인정보 지우기: 여러 건 한꺼번에, 다른 신청은 그�
   const r = await post('/admin/anon', { tok, ids: S.map(x => x.id) }); assert.equal(r.j.rows.length, 80); assert.ok(r.j.rows.every(x => x.name === '' && x.anon > 0));
   assert.equal((await sql(`SELECT name FROM app WHERE id = '${other.id}'`))[0].name, other.name);
 });
+await t('개인정보 지우기: 이름으로 세던 수(np · nx)를 남기고, 지웠다가 되돌려도 그대로', async () => {
+  const S = (await post('/admin/list', { tok })).j.rows.filter(x => /^많음1-5/.test(x.name)).slice(0, 4), num = { [S[0].id]: [2, 1], [S[1].id]: [1, 0], [S[2].id]: [1, 99], [S[3].id]: 'x' };
+  const by = Object.fromEntries((await post('/admin/anon', { tok, ids: S.map(x => x.id), num })).j.rows.map(x => [x.id, x]));
+  assert.deepEqual([by[S[0].id].d.np, by[S[0].id].d.nx], [2, 1]); assert.deepEqual([by[S[1].id].d.np, by[S[1].id].d.nx], [1, 0]); assert.equal(by[S[2].id].d.np, undefined); assert.equal(by[S[3].id].d.np, undefined);
+  const again = (await post('/admin/anon', { tok, ids: [S[0].id] })).j.rows[0]; assert.deepEqual([again.d.np, again.d.nx], [2, 1]);
+  await post('/admin/del', { tok, ids: [S[0].id] }); const back = (await post('/admin/add', { tok, rows: [again] })).j.rows[0]; assert.deepEqual([back.d.np, back.d.nx], [2, 1]); assert.equal(back.name, '');
+  const f = (await post('/admin/add', { tok, rows: [{ typ: 'wieder', at: Date.now(), mon: '2026-11', src: 'hand', name: '이름있음', d: { np: 5, nx: 5 } }] })).j.rows[0]; assert.equal(f.d.np, undefined);
+});
 await t('요청 하나가 쓰는 쿼리가 D1 무료 요금제 제한(50개) 안', async () => { const c = await (await fetch(API + '/__ctl')).json(); assert.ok(c.ctl.max <= 50, String(c.ctl.max)); console.log('      가장 많이 쓴 요청: ' + c.ctl.max + '개'); });
 await t('메일 서버가 없어도 신청은 저장됨', async () => {
   await fetch(API + '/__ctl?mail=no'); assert.equal((await post('/apply', wieder({}, { name: '메일없음' }))).st, 200); await fetch(API + '/__ctl?mail=ok');
