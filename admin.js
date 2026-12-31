@@ -1443,21 +1443,24 @@ function warm(s){ /* 이름에 마우스를 올리면 목록을 확인하고 파
  function ready(sha){return getFile(s.fid,sha,true).then(function(f){return keyFor(s.fid,s.password,new Uint8Array(f.buf).slice(0,16));}).catch(function(){});}
  ready(h.sha); dirList().then(function(l){var n=fileIn(l,s.fid); if(n&&n.sha!==h.sha) ready(n.sha);},function(){});
 }
+/* 방금 연 학생 파일의 키. 학생 화면의 성취 평가가 이 키로 그 학생의 학습 앱 기록을 저장 서버에서 읽습니다(achieve-rec.js) */
+async function viewKey(s){var k=keys[s.fid]; try{return k?{sid:s.fid,k:b64(await k.p)}:null;}catch(e){return null;}}
 /* 이 기기에 받아 둔 학생은 바로 엽니다. 파일 목록은 그 뒤에 확인하고, 그사이 새로 올라온 내용이 있으면 열어 둔 화면을 새 내용으로 바꿉니다 */
 async function viewStudent(s){
  if(working||!s.password) return;
- var me=S, h=fileIn(dirCache.l,s.fid), n, b, c;
+ var me=S, h=fileIn(dirCache.l,s.fid), n, b, c, k;
  busy(true); var wt=setTimeout(function(){if(S===me) say('학생 화면을 불러오고 있습니다.');},400); /* 바로 열리면 알리지 않습니다 */
  try{
   if(h&&(Date.now()-dirCache.t<15000||!(await isHere(h.sha)))) h=null; /* 방금 확인한 목록이 있거나 받아야 하는 파일이면 목록부터 맞춥니다(openStudent) */
   b=h?await openAt(s,h.sha):await openStudent(s);
   clearTimeout(wt); if(S!==me) return;
-  saveLocal(me); say(''); busy(false); H().preview(b);
+  k=await viewKey(s); if(S!==me) return;
+  saveLocal(me); say(''); busy(false); H().preview(b,null,k);
  }catch(e){clearTimeout(wt); if(S===me){say(msgOf(e),true); busy(false);} return;}
  if(!h) return;
  try{
   n=fileIn(await dirList(),s.fid);
-  if(n&&n.sha!==h.sha){c=await openAt(s,n.sha); if(S===me){H().preview(c,b); renderSoon();}} /* 벌써 관리자 화면으로 돌아왔으면 표만 고칩니다 */
+  if(n&&n.sha!==h.sha){c=await openAt(s,n.sha); k=await viewKey(s); if(S===me){H().preview(c,b,k); renderSoon();}} /* 벌써 관리자 화면으로 돌아왔으면 표만 고칩니다 */
  }catch(e){}
 }
 async function changeLevel(s,lv){

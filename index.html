@@ -368,7 +368,8 @@ details.dlcard{padding:0;overflow:hidden}
 </div></header>
 <main class="wrap" id="app"></main>
 
-<script src="achieve.js?v=8"></script>
+<script src="achieve-rec.js?v=1"></script>
+<script src="achieve.js?v=9"></script>
 <script src="download.js?v=2"></script>
 <script>
 (function(){
@@ -1332,8 +1333,8 @@ function viewReport(){
  var d=session.data; $('#top').hidden=false;
  curLevel=startLevel(d);
  var hasHa=(d.exams||[]).concat(d.reports||[]).some(function(x){return !isZ(lvOf(x,d));}), hasPrep=(d.results||[]).length>0||(d.exams||[]).concat(d.reports||[]).some(function(x){return isZ(lvOf(x,d));}), hasVoka=(d.voka||[]).length>0, hasGr=Array.isArray(d.grammatik), hasTr=(d.training||[]).length>0, tab=hasHa?'ha':hasVoka?'voka':hasGr?'gr':hasPrep?'res':hasTr?'tr':'ha', ncol=4+(hasGr?1:0)+(hasTr?1:0), ACH=window.HAAchieve, banner='';
- /* 레벨 도달 예상(성취 평가): 과제 기록으로 계산해 이름 아래에 보여 줍니다. 계산에 실패해도 다른 화면은 그대로 열립니다 */
- if(ACH){ACH.reset(); try{banner=ACH.topHtml(d)||'';}catch(e){banner='';}}
+ /* 레벨 도달 예상(성취 평가): 학생 파일과 학습 앱 기록으로 계산해 이름 아래에 보여 줍니다. 계산에 실패해도 다른 화면은 그대로 열립니다 */
+ if(ACH){ACH.reset(); achStart(); try{banner=ACH.topHtml(d,achR.rec,achR.st)||'';}catch(e){banner='';}}
  var h='<div class="vhead"><div class="row"><div><div class="who">'+esc(d.name)+'</div><div class="lv">현재 레벨 '+esc(d.level)+'</div></div><div class="hb">'+(adminKeep?'<button class="btn" id="bk">관리자 화면으로</button>':'<button class="btn" id="hm">처음 화면</button>')+ntBtn()+'<button class="btn" id="out">로그아웃</button></div></div></div>'+banner;
  var DL=window.HADownload; try{h+=(DL&&DL.panelHtml(d))||'';}catch(e){}
  h+='<div class="mtabs" id="mt" role="tablist" aria-label="리포트 종류" style="grid-template-columns:repeat('+(ncol>4?3:ncol)+',1fr)">'
@@ -1353,7 +1354,7 @@ function viewReport(){
  $('#out').addEventListener('click',leave);
  if($('#bk')) $('#bk').addEventListener('click',backToAdmin);
  if($('#hm')) $('#hm').addEventListener('click',function(){route('hub');});
- if($('#ach-go')) $('#ach-go').addEventListener('click',function(){setMain('ach');$('#mt').scrollIntoView({behavior:'smooth',block:'start'});});
+ achBind();
  $('#lvs').addEventListener('click',function(e){
   var b=e.target.closest('.lvbtn'); if(!b||b.dataset.l===curLevel) return;
   renderLevel(b.dataset.l);
@@ -1371,11 +1372,43 @@ function setMain(t){
  window.onresize=null;
  if(t==='ha') renderLevel(curLevel); else if(t==='voka') renderVoka(); else if(t==='res') renderResults(); else if(t==='tr') renderTraining(); else if(t==='ach') renderAchieve(); else renderGrammatik();
 }
+/* 성취 평가에 쓰는 학습 앱 기록(achieve-rec.js: VOKALAB, 훈련, 모의고사, 학습 시각). 학생 화면을 열면 불러오기 시작하고, 다 불러오면 예상을 새로 그립니다.
+   관리자가 연 학생 화면은 그 학생 파일의 키(prevKey, admin.js가 넘김)로 저장 서버에서 읽어, 학생이 보는 것과 같은 예상이 나옵니다.
+   한 번 불러온 것은 이 화면을 닫을 때까지 두고(achM) 10분이 지나면 다시 불러옵니다. st: load 불러오는 중, fail 실패, part 이 기기의 기록만 */
+var achR={sid:'',rec:null,st:''}, achM={}, prevKey=null;
+function achWho(){
+ if(adminKeep) return prevKey;
+ return isStudent()&&session.sid&&session.kb?{sid:session.sid,k:b64e(session.kb),self:true}:null;
+}
+function achStart(){
+ var R=window.HAAchRec, w=achWho(), m, r;
+ if(!R||!w){achR={sid:'',rec:null,st:adminKeep?'fail':''};return;}
+ m=achM[w.sid];
+ if(m&&((m.p&&m.k===w.k)||(m.at&&Date.now()-m.at<600000))){achR=m;return;}
+ r=achR=achM[w.sid]={sid:w.sid,k:w.k,rec:m?m.rec:null,st:'load',at:0,p:true};
+ if(!r.rec){try{r.rec=R.quick(w);}catch(e){}}
+ function done(rec,st){r.p=false;r.at=st?0:Date.now();if(rec)r.rec=rec;r.st=st;if(achR===r) achDraw();}
+ R.load(w).then(function(rec){done(rec,rec.part?'part':'');},function(){done(null,'fail');});
+}
+function achBind(open){
+ var b=$('#ach-go'); if(window.HAAchieve) window.HAAchieve.bindTop(open); if(b) b.addEventListener('click',function(){setMain('ach');$('#mt').scrollIntoView({behavior:'smooth',block:'start'});});
+}
+/* 기록을 다 불러온 뒤: 예상 칸을 새로 그리고, 성취 평가 탭이 열려 있으면(학생이 값을 바꾸는 중이 아니면) 그것도 새로 그립니다 */
+function achDraw(){
+ var ACH=window.HAAchieve, el=$('#ach-top'), w=achWho(), h, q;
+ if(!ACH||!session||!session.data||!w||w.sid!==achR.sid) return;
+ if(el){
+  q=el.querySelector('.ach-src'); q=!!(q&&q.open);
+  try{h=ACH.topHtml(session.data,achR.rec,achR.st);}catch(e){h='';}
+  if(h){el.outerHTML=h; achBind(q);}
+ }
+ if($('#pane-ach')&&!$('#pane-ach').hidden&&!ACH.touched()) renderAchieve();
+}
 /* 성취 평가 탭: 학생이 값을 바꿔 가며 레벨 도달 시점을 직접 계산합니다(achieve.js) */
 function renderAchieve(){
  var pane=$('#pane-ach'), ACH=window.HAAchieve;
  if(!ACH){pane.innerHTML='<div class="empty">성취 평가를 불러오지 못했습니다. 화면을 새로 고친 뒤 다시 여십시오.</div>';return;}
- try{ACH.render(pane,session.data);}catch(e){pane.innerHTML='<div class="empty">성취 평가를 계산하지 못했습니다.</div>';}
+ try{ACH.render(pane,session.data,achR.rec);}catch(e){pane.innerHTML='<div class="empty">성취 평가를 계산하지 못했습니다.</div>';}
 }
 /* GRAMMATIK 실력 향상도 그래프: 리포트를 등록할 때 넣은 회차별 정답률(rate)로 그립니다 */
 function grAvg(a){return a.length?a.reduce(function(p,c){return p+c;},0)/a.length:0;}
@@ -1956,22 +1989,23 @@ function showReport(reps,i,fid,nid){
  }
 }
 /* 리포트 PDF 내려받기(download.js)가 화면과 같은 기준으로 리포트를 모으도록 목록 함수를 넘깁니다 */
-window.HAData={levelsOf:levelsOf,itemsFor:itemsFor,vokaLevels:vokaLevels,vokaOf:vokaOf,resKinds:resKinds,resOf:resOf,trKinds:trKinds,trOf:trOf};
+window.HAData={levelsOf:levelsOf,itemsFor:itemsFor,vokaLevels:vokaLevels,vokaOf:vokaOf,resKinds:resKinds,resOf:resOf,trKinds:trKinds,trOf:trOf,trRate:trParse};
 function backToAdmin(){
  if(!adminKeep||!session) return;
  objUrls.forEach(function(u){URL.revokeObjectURL(u);}); objUrls=[];
  hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null; window.onresize=null;
- session.data=adminKeep; adminKeep=null;
+ session.data=adminKeep; adminKeep=null; prevKey=null;
  window.HAAdmin.open({keep:true}); window.scrollTo(0,0);
 }
-function previewStudent(data,was){
+/* key: {sid 학생 파일 id, k 그 파일을 여는 키}. 성취 평가가 그 학생의 학습 앱 기록을 읽는 데 씁니다 */
+function previewStudent(data,was,key){
  if(was){ /* 관리자가 열어 둔 학생 화면(was)을 그사이 새로 올라온 내용으로 바꿉니다. 보던 탭과 위치는 그대로 둡니다 */
   if(!adminKeep||!session||session.data!==was) return;
   var t=$('#mt .mtab[aria-selected="true"]'), k=t?t.dataset.t:'', y=window.scrollY;
-  session.data=data; viewReport(); if(k&&$('#mt .mtab[data-t="'+k+'"]')) setMain(k); window.scrollTo(0,y); return;
+  session.data=data; if(key) prevKey=key; viewReport(); if(k&&$('#mt .mtab[data-t="'+k+'"]')) setMain(k); window.scrollTo(0,y); return;
  }
  if(!session||!session.data||session.data.role!=='admin'||adminKeep) return;
- adminKeep=session.data; session.data=data; hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null; app.className='wrap';
+ adminKeep=session.data; session.data=data; prevKey=key||null; hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null; app.className='wrap';
  viewReport();
 }
 /* 로그아웃: 아직 서버에 올리지 않은 학습 기록을 먼저 올립니다(최대 3초) */
@@ -1983,7 +2017,7 @@ function leave(){
 function leaveTo(clear,note){ /* clear=false: 다른 탭에서 선생님 통과 로그인을 남긴 경우. 그 값은 지우지 않고 이 탭만 로그인 화면으로 돌립니다. note: 로그인 화면 위에 보일 안내 */
  ntClose(true);
  if(window.HAAdmin) window.HAAdmin.close();
- adminKeep=null; session=null; hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null;
+ adminKeep=null; session=null; prevKey=null; achR={sid:'',rec:null,st:''}; achM={}; hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null;
  objUrls.forEach(function(u){URL.revokeObjectURL(u);}); objUrls=[];
  window.onresize=null;
  if(clear) clearSess(); setUrl('');
@@ -2070,6 +2104,6 @@ else if(restore()) route(hashView()||'hub',true); else{if(location.hash) setUrl(
  mount(); new MutationObserver(mount).observe(document.getElementById('app'),{childList:true});
 })();
 </script>
-<script src="admin.js?v=23"></script>
+<script src="admin.js?v=24"></script>
 </body>
 </html>
