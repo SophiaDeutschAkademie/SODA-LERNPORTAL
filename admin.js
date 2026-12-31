@@ -724,7 +724,7 @@ async function savePwFiles(fl){
 }
 /* 시간표 집계(stundenplan.js): 학생이 보낸 SP 제출 코드를 모아 반을 편성하는 화면입니다. 자료는 저장 서버(soda-sync)에 관리자 파일 id로 저장해
    어느 기기에서나 관리자로 로그인하면 같은 자료가 보입니다. 파일은 처음 누를 때 받습니다. stundenplan.js를 고치면 SPV를 올립니다 */
-var SPV='2';
+var SPV='3';
 function openStundenplan(o){ /* o: 수강 신청 화면에서 보낼 때 {codes: 넣을 코드, bk: 돌아가는 버튼의 글, back} */
  if(!A||!S) return;
  if(working){lsay('저장이 끝난 뒤 다시 누르십시오.');return;}
@@ -744,7 +744,7 @@ function loadScreen(key,src,b,name,go){
 }
 /* 수강 신청(anmeldung.js): 학원 홈페이지로 들어온 신청서와 Microsoft Forms에서 옮겨 온 신청서를 보고 관리하고 통계를 봅니다. 자료는 수강 신청 서버(soda-anmeldung)에 있습니다.
    아직 처리하지 않은 새 신청 수를 버튼에 보입니다. anmeldung.js를 고치면 ANV를 올립니다 */
-var ANV='4';
+var ANV='5';
 function openAnmeldung(o){
  if(!A||!S) return;
  if(working){lsay('저장이 끝난 뒤 다시 누르십시오.');return;}
