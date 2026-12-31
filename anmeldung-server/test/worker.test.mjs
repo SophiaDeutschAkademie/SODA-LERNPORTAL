@@ -54,6 +54,12 @@ await t('빠진 칸이 있으면 저장하지 않음', async () => {
   for (const m of ['2020-01', mon(-1), mon(5), '2027-13', '']) assert.equal((await post('/apply', neu({ mon: m }))).j.field, 'mon');
   assert.equal((await sql('SELECT COUNT(*) AS n FROM app'))[0].n, 2);
 });
+await t('해당하는 사람에게만 묻는 칸(나라 · 전공 · 학습 기간 · 유럽어 · 예상 기간)이 없어도 받음', async () => {
+  const leer = Object.fromEntries(['land', 'fach', 'dauer', 'weg', 'buch', 'europ', 'plan', 'zert', 'zertT'].map(k => [k, undefined]));
+  const r = await post('/apply', neu({}, { ...leer, level: '처음' })); assert.equal(r.st, 200, JSON.stringify(r.j));
+  const d = JSON.parse((await sql('SELECT d FROM app ORDER BY rowid DESC LIMIT 1'))[0].d); assert.equal(d.level, '처음'); for (const k of Object.keys(leer)) assert.equal(d[k], undefined, k);
+  await sql('DELETE FROM app WHERE rowid = (SELECT MAX(rowid) FROM app)');
+});
 await t('재등록: 계속 수강이면 과정과 방식이 있어야 하고, 휴학 · 종료는 이름만으로 됨', async () => {
   assert.equal((await post('/apply', wieder({}, { kurs: [] }))).j.field, 'kurs');
   assert.equal((await post('/apply', wieder({}, { modus: '' }))).j.field, 'modus');

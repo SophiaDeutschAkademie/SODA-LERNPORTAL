@@ -43,10 +43,10 @@ const PAGE = 200; // 목록 한 쪽의 줄 수
 const s = (max, min = 0) => ({ max, min }), a = (n, min = 0) => ({ n, min });
 const SPEC = {
   neu: {
-    tel: s(40, 7), kakao: s(60, 1), land: s(40, 1), fach: s(100, 1),
-    level: s(40, 1), dauer: s(40), weg: a(12), wegT: s(200), buch: s(500), europ: s(20, 1),
+    tel: s(40, 7), kakao: s(60, 1), land: s(40), fach: s(100),
+    level: s(40, 1), dauer: s(40), weg: a(12), wegT: s(200), buch: s(500), europ: s(20),
     zweck: a(12, 1), zweckT: s(200), ziel: s(40, 1), zert: a(12), zertT: s(300),
-    kurs: a(16, 1), modus: s(40, 1), plan: s(40, 1), std: s(40, 1),
+    kurs: a(16, 1), modus: s(40, 1), plan: s(40), std: s(40, 1),
     quelle: s(60, 1), quelleT: s(200), slots: s(46), note: s(1000)
   },
   wieder: { weiter: s(20, 1), kurs: a(16), level: s(40), modus: s(40), slots: s(46), note: s(1000), tel: s(40), kakao: s(60) }
