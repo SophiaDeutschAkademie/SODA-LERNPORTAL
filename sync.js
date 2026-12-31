@@ -13,7 +13,7 @@
  *   음성 설정, 페이지 위치), 챕터에서 말하기 연습으로 잠깐 넘기는 열쇠(soda-kurs:auf), 열린 모의고사 말하기(soda-sprechen:zert), 저장 시험용 값, VOKALAB 기록(voka-*, VOKALAB이 따로 저장 서버의 /sync로 주고받음),
  *   Lehrwerk 목차 공지의 읽음 표시(soda-lehrwerk:notice). 목록은 아래 SKIP_EXACT, SKIP_PRE.
  * - 학생 확인은 저장 토큰(포탈이 로그인할 때 받아 두는 localStorage 'soda-portal:sync')으로 합니다. 없거나 끝났으면 포탈 로그인 키로 새로 받습니다.
- * - 같은 값을 두 기기에서 고치면 나중에 고친 쪽이 남습니다. 페이지를 열거나 다시 볼 때 서버에 더 새 값이 있으면,
+ * - 같은 값을 두 기기에서 고치면 나중에 고친 쪽이 남습니다(날짜별 학습 시각 soda-act · soda-kurs-act만은 두 쪽의 칸을 합칩니다). 페이지를 열거나 다시 볼 때 서버에 더 새 값이 있으면,
  *   그 페이지가 읽은 값이 바뀐 경우에만 페이지를 한 번 새로 불러와 보여 줍니다(「다른 기기에서 저장한 내용을 불러왔습니다」).
  *   지금 이 페이지에서 고치고 있는 값은 이 페이지 쪽이 남습니다.
  * - 한 기기를 여러 학생이 쓰면, 다른 학생이 로그인할 때 앞 학생의 내용을 이 기기에서 치우고(서버에 못 올린 내용은 이 기기에 따로 보관)
@@ -23,6 +23,8 @@
  *   회원 서버(soda-members Worker의 /kv)와 같은 방식으로 주고받습니다. 포탈 로그인이 있으면 포탈이 먼저입니다.
  *   회원 로그인 토큰은 로그인할 때 받은 것을 그대로 쓰고(새로 받는 길이 없음), 끝났으면 다시 로그인하도록 알립니다.
  *   이 기기의 주인은 회원이면 'm-'+회원 uid로 적어, 학생과 회원이 한 기기를 번갈아 써도 서로의 내용이 섞이지 않습니다.
+ * - 수업 자료(SODA A2 · B1 · B2 · C1, SODA GRAMMATIK, Zwischen den Zeilen, Goethe · telc 모의고사)에서 공부한 시각을 5분 칸으로 적습니다
+ *   (soda-kurs-act:<YYYY-MM>, 아래 「수업 자료의 학습 시각」). 포탈 첫 화면의 「최근 7일 학습」 게이지가 읽습니다.
  */
 (function () {
   'use strict';
@@ -123,6 +125,7 @@
   var reads = {}, wroteAt = {}, lastLocal = {}, pendingT = {}, extT = {}, touched = {}, frozen = {}, allFrozen = false, applying = 0;
   var yieldUntil = 0, pulledOnce = false, unloading = false, lastAct = now(), lastKey = 0, hiddenAt = 0, beaconAt = 0;
   var reloadPending = false, reloadByHook = false, frames = 0, startedFor = '', ownerAtStart = '';
+  var zeit = null; /* 수업 자료의 학습 시각(아래): 창 하나의 누르기 · 쓰기 · 넘기기를 봅니다 */
   function noteRead(k) { k = String(k); if (syncable(k)) reads[k] = 1; }
   function wrote(k, v) {
     var t = now();
@@ -176,6 +179,7 @@
     try { Object.defineProperty(SPw, '__sodaSync', { value: API, configurable: true }); } catch (e) { SPw.__sodaSync = API; }
     if (win !== W) {
       frames++;
+      if (zeit) zeit(win); /* 챕터 본문 안에서 누르고 쓰는 것도 공부한 것으로 봅니다 */
       if (reloadByHook) { reloadByHook = false; reloadPending = false; frozen = {}; }
     }
     return true;
@@ -324,6 +328,30 @@
     return M === JSON.stringify(B) ? b : M === JSON.stringify(A) ? a : M;
   }
 
+  /* 날짜별 학습 시각(soda-act:<YYYY-MM>은 SODA-Lehrwerk의 assets/lern/track.js, soda-kurs-act:<YYYY-MM>은 아래 「수업 자료의 학습 시각」이 적음):
+     두 기기가 같은 달의 값에 저마다 공부한 칸을 더하므로, 나중에 고친 쪽만 남기면 다른 기기에서 공부한 시간이 사라집니다. 그래서 이 값만은 언제나 칸을 합칩니다.
+     a: 이 기기의 값, b: 서버의 값. 돌려주는 값 { v: 합친 값, up: 서버에 없던 칸 수(있으면 다시 올림), neu: 이 기기에 없던 칸 수 } */
+  var SLOTS = /^soda-(?:kurs-)?act:\d{4}-\d{2}$/;
+  function unite(a, b) {
+    var A, B, up = 0, neu = 0;
+    function slots(o, fn) {
+      Object.keys(o).forEach(function (dd) { if (isObj(o[dd])) Object.keys(o[dd]).forEach(function (id) { if (Array.isArray(o[dd][id])) fn(dd, id, o[dd][id]); }); });
+    }
+    try { A = JSON.parse(a); } catch (e) { A = null; }
+    try { B = JSON.parse(b); } catch (e) { B = null; }
+    if (!isObj(A) || !isObj(A.d)) return { v: b, up: 0, neu: 1 };
+    if (!isObj(B)) B = { v: 1 };
+    if (!isObj(B.d)) B.d = {};
+    slots(B.d, function (dd, id, l) { var y = isObj(A.d[dd]) && Array.isArray(A.d[dd][id]) ? A.d[dd][id] : []; l.forEach(function (x) { if (y.indexOf(x) < 0) neu++; }); });
+    slots(A.d, function (dd, id, l) {
+      if (!isObj(B.d[dd])) B.d[dd] = {};
+      var y = Array.isArray(B.d[dd][id]) ? B.d[dd][id] : (B.d[dd][id] = []);
+      l.forEach(function (x) { if (y.indexOf(x) < 0) { y.push(x); up++; } });
+      y.sort(function (p, q) { return p - q; });
+    });
+    return { v: !up ? b : !neu ? a : JSON.stringify(B), up: up, neu: neu };
+  }
+
   /* 서버에서 받은 값 넣기. phase1: 페이지를 열거나 다시 볼 때 처음 받는 값(이 페이지가 그 사이 스스로 쓴 값보다 서버 값이 먼저) */
   function apply(res, S) {
     var off = (res.now || now()) - now(), h = jget(KH) || {}, d = jget(KD) || {}, changed = [], list = (res.items || []).concat(res.rej || []);
@@ -336,6 +364,14 @@
       curH = cur === null ? 0 : hash(cur);
       loc = d[k];
       if (curH === hv) { if (hv) h[k] = hv; else delete h[k]; if (loc) delete d[k]; continue; }
+      if (cur !== null && it.v !== null && SLOTS.test(k)) { /* 학습 시각: 두 쪽의 칸을 합치고, 서버에 없던 칸이 있으면 합친 값을 올립니다 */
+        m = unite(cur, it.v);
+        if (m.v !== cur && !writeLS(k, m.v)) continue;
+        h[k] = hv;
+        if (m.up) d[k] = [t, hash(m.v)]; else delete d[k];
+        if (m.neu && reads[k]) changed.push(k);
+        continue;
+      }
       /* 맞춰 둔 값과 지금 값이 다르면, 아직 확인하지 않은 이 기기의 변경입니다(다른 탭에서 방금 고친 값 등) */
       if (!loc && curH !== (has(h, k) ? h[k] : 0)) loc = [changedAt(k, t), curH];
       /* 기록해 둔 변경 뒤에 또 바뀐 값(다른 탭에서 계속 고치는 중)도 지금 고친 것으로 봅니다 */
@@ -757,6 +793,65 @@
   try {
     if (W.sessionStorage.getItem('soda-sync:toast')) { W.sessionStorage.removeItem('soda-sync:toast'); toast('다른 기기에서 저장한 내용을 불러왔습니다.'); }
   } catch (e) {}
+
+  /* ───── 수업 자료의 학습 시각 ─────
+     포탈 첫 화면의 「최근 7일 학습」 게이지(index.html의 wgRead)가 읽습니다. SODA-Lehrwerk의 앱은 그 저장소의 assets/lern/track.js가 soda-act:<YYYY-MM>에 따로 적습니다.
+       soda-kurs-act:<YYYY-MM>  { v: 1, d: { <날짜 DD>: { <자료 id>: [공부한 5분 칸 번호 0–287] } } }   (soda-act와 같은 꼴)
+     - 화면이 보이고, 최근 5분 안에 누르기 · 쓰기 · 넘기기가 있었거나 소리 · 영상을 재생 중일 때만 적습니다. 페이지를 열어만 둔 시간은 세지 않고, 무엇을 풀었는지도 적지 않습니다.
+     - 이 기기의 주인이 학습 포탈 학생일 때만 적습니다(Lehrwerk 회원, 선생님 통과 로그인, 로그인한 적이 없는 기기는 적지 않음).
+     - 지켜보지 않는 읽기(nGet)로 읽고, 쓸 때마다 바로 앞에서 다시 읽어 더합니다. 그래서 다른 기기가 이 값을 고쳐도 학습 페이지를 새로 불러오지 않습니다. */
+  (function () {
+    var IDS = { 'SODA-A2': 'a2', 'SODA-B1': 'b1', 'SODA-B2': 'b2', 'SODA-C1': 'c1', 'SODA-GRAMMATIK-KURS': 'gr', 'ZdZ': 'zdz', 'SODA-Goethe': 'gz', 'SODA-TELC': 'telc' };
+    var seg = location.pathname.split('/')[1] || '', id = has(IDS, seg) ? IDS[seg] : '';
+    if (!id) return;
+    var PRE = 'soda-kurs-act:', IDLE = 5 * 60000, KEEP = 12; /* 열두 달이 지난 달은 지움(track.js와 같게) */
+    var act = 0, opened = now();
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    function student() {
+      var s = jget(SKEY), o = st().owner;
+      return !(s && s.t) && typeof o === 'string' && !!o && o.lastIndexOf('m-', 0) !== 0;
+    }
+    function touch(e) {
+      if (e.type === 'scroll' && !act) return; /* 페이지를 열 때 저절로 움직인 것은 세지 않습니다 */
+      var first = !act;
+      act = now();
+      if (first) setTimeout(mark, Math.max(0, YIELD_MS + 1000 - (act - opened))); /* 연 직후에 쓴 값은 서버 값에 양보하므로 그 뒤에 적습니다 */
+    }
+    function mark() {
+      try {
+        if (D.hidden || !act) return;
+        if (now() - act > IDLE) { if (!playing()) return; act = now(); }
+        var t = new Date(), slot = Math.floor((t.getHours() * 60 + t.getMinutes()) / 5), dd = two(t.getDate());
+        var k = PRE + t.getFullYear() + '-' + two(t.getMonth() + 1), o, day, a;
+        if (!student()) return;
+        o = jget(k); if (!isObj(o)) o = {};
+        if (!isObj(o.d)) o.d = {};
+        day = isObj(o.d[dd]) ? o.d[dd] : (o.d[dd] = {});
+        a = Array.isArray(day[id]) ? day[id] : (day[id] = []);
+        if (a.indexOf(slot) >= 0) return; /* 이미 적은 칸 */
+        a.push(slot); a.sort(function (x, y) { return x - y; });
+        o.v = 1;
+        LS.setItem(k, JSON.stringify(o));
+      } catch (e) {}
+    }
+    function prune() {
+      try {
+        var t = new Date(), lim = t.getFullYear() * 12 + t.getMonth() - KEEP;
+        allKeys().forEach(function (k) {
+          var m = k.lastIndexOf(PRE, 0) === 0 && /^(\d{4})-(\d{2})$/.exec(k.slice(PRE.length));
+          if (m && (+m[1]) * 12 + (+m[2]) - 1 < lim) LS.removeItem(k);
+        });
+      } catch (e) {}
+    }
+    zeit = function (win) {
+      ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'].forEach(function (ev) {
+        try { win.addEventListener(ev, touch, { capture: true, passive: true }); } catch (e) {}
+      });
+    };
+    zeit(W);
+    setTimeout(prune, YIELD_MS + 1000);
+    setInterval(mark, TICK_MS);
+  })();
 
   /* ───── 포탈에서 쓰는 기능 ───── */
   function status() {
