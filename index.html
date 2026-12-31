@@ -153,7 +153,6 @@ iframe#rf,iframe#rfz,iframe#vf,iframe#gf,iframe#xf,iframe#trf{display:block;widt
 .golist .gar{display:flex;color:var(--acc)}
 .golist .gar svg{width:20px;height:20px}
 .golist .off{border-style:dashed;background:transparent;color:var(--mute)}
-.golist .tag{display:inline-block;margin-left:8px;border-radius:999px;background:var(--accbg);color:#2E3A55;font-size:11.5px;font-weight:700;line-height:1.6;padding:0 8px;vertical-align:2px;letter-spacing:0}
 .golist li.big{grid-column:1/-1}
 .golist li.big a{min-height:96px;padding:18px 20px}
 .golist li.big b{font-size:21px}
@@ -162,13 +161,28 @@ iframe#rf,iframe#rfz,iframe#vf,iframe#gf,iframe#xf,iframe#trf{display:block;widt
 .golist li.big .ds{color:rgba(255,255,255,.78)}
 .golist li.big .gar{color:#fff}
 .golist li.big .ds{font-size:14.5px}
+.golist li.my a{min-height:116px;padding:22px 20px}
+.golist li.my b{font-size:26px}
+/* 내 수업 · 단어 학습 · 추가 학습 묶음, 접어 둔 다른 수업 자료 */
+.gsec{margin-top:22px}
+.gsec h3{margin:0 0 8px}
+.gsec .golist{margin-top:0}
+.gnote{margin:-4px 0 10px;font-size:14.5px;line-height:1.6;text-align:justify}
+.gmore{margin-top:4px}
+.gmore:not([open]){margin-bottom:-12px}
+.gmore>summary{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 4px 0 0;border-radius:8px;color:var(--acc);font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.gmore>summary::-webkit-details-marker{display:none}
+.gmore>summary:focus-visible{outline:2px solid var(--acc);outline-offset:0}
+.gmore>summary svg{width:18px;height:18px;flex:none;transition:transform .15s}
+.gmore[open]>summary svg{transform:rotate(180deg)}
+.gmore .golist{margin:4px 0 0}
 /* 첫 화면의 격언 */
 .quote{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:0 0 14px}
 .quote .ey{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--mute);margin:0 0 10px}
 .quote .de{margin:0;font-size:19px;font-weight:600;line-height:1.6;color:var(--ink);word-break:normal;overflow-wrap:break-word}
 .quote .ko{margin:8px 0 0;font-size:15px;line-height:1.65;color:var(--mute)}
 .quote .src{margin:12px 0 0;font-size:12.5px;color:var(--mute)}
-@media (max-width:600px){.quote{padding:16px 18px}.quote .de{font-size:16.5px}.quote .ko{font-size:13.5px}.golist li.big a{min-height:84px;padding:15px 16px}.golist li.big b{font-size:19px}.golist li.big .ds{font-size:13px}}
+@media (max-width:600px){.quote{padding:16px 18px}.quote .de{font-size:16.5px}.quote .ko{font-size:13.5px}.golist li.big a{min-height:84px;padding:15px 16px}.golist li.big b{font-size:19px}.golist li.big .ds{font-size:13px}.golist li.my a{min-height:104px;padding:18px 16px}.golist li.my b{font-size:23px}.gnote{font-size:13.5px}}
 .lg-note{width:100%;max-width:380px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:13.5px;line-height:1.6}
 /* 로그인 화면의 「홈 화면에 추가」 버튼과 안내 창 */
 .a2hs-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:380px;margin:14px 0 0;padding:11px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--acc);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
@@ -304,6 +318,10 @@ details.dlcard{padding:0;overflow:hidden}
  .levels{gap:10px}
  .hubbtn{padding:28px 26px}.hubbtn b{font-size:22px}.hubbtn .ds{font-size:15px}
  .golist{grid-template-columns:repeat(2,1fr);gap:12px}
+ .golist.two{grid-template-columns:2fr 1fr}
+ .golist.two li,.golist.pair li{grid-column:auto}
+ .golist.two a,.golist.pair a{height:100%}
+ .gsec{margin-top:26px}
  iframe#rf,iframe#rfz,iframe#vf,iframe#gf,iframe#xf,iframe#trf{min-height:560px}
  .nt-box{max-width:780px}
 }
@@ -1162,36 +1180,71 @@ function viewHub(){
  $('#hgo').addEventListener('click',function(){route('learn');});
  window.scrollTo(0,0);
 }
-/* 학습 진행하기: 학습 앱 목록. 누르면 새 창(새 탭)에서 열립니다. 주소는 같은 사이트(github.io) 안의 경로입니다. probe가 있는 항목은 그 주소가 실제로 열릴 때만 연결합니다 */
+/* 학습 진행하기: 위에서부터 내 수업 → 단어 학습(VOKALAB) → 추가 학습(LEHRWERK) 순서입니다. 누르면 새 창(새 탭)에서 열립니다.
+   LEARN은 학습 앱 목록입니다(관리자 화면의 수업 바로가기도 이 목록을 이 순서로 씁니다). 주소는 같은 사이트(github.io) 안의 경로입니다. probe가 있는 항목은 그 주소가 실제로 열릴 때만 연결합니다 */
 var LEARN=[
  {k:'lw',t:'LEHRWERK',d:'문법 · 읽기 · 듣기 · 쓰기 · 말하기 훈련 · 모의고사',u:'/SODA-Lehrwerk/#inhalt',big:1},
  {k:'vk',t:'VOKALAB',d:'독일어 단어장 A1–C1',u:'/SODA-Lehrwerk/vokalab/',big:1},
- {k:'gr',t:'SODA GRAMMATIK',d:'문법 16 Lektion · 연습문제 · 복습 · 과제',u:'/SODA-GRAMMATIK-KURS/#toc',lv:'GRAMMATIK'},
+ {k:'gr',t:'SODA GRAMMATIK',d:'문법 16 Lektion · 연습문제 · 복습 · 과제',u:'/SODA-GRAMMATIK-KURS/#toc'},
  {k:'zdz',t:'Zwischen den Zeilen',d:'독해 텍스트 · 빈칸 채우기 · 문법',u:'/ZdZ/inhalt.html'},
- {k:'a2',t:'SODA A2',d:'A2 과정 챕터와 과제',u:'/SODA-A2/#list',lv:'A2'},
- {k:'b1',t:'SODA B1',d:'B1 과정 챕터와 과제',u:'/SODA-B1/#list',lv:'B1'},
- {k:'b2',t:'SODA B2',d:'B2 과정 챕터와 과제',u:'/SODA-B2/#list',lv:'B2'},
- {k:'c1',t:'SODA C1',d:'C1 과정 챕터와 과제',u:'/SODA-C1/#list',lv:'C1',probe:'/SODA-C1/'}
+ {k:'a2',t:'SODA A2',d:'A2 과정 챕터와 과제',u:'/SODA-A2/#list'},
+ {k:'b1',t:'SODA B1',d:'B1 과정 챕터와 과제',u:'/SODA-B1/#list'},
+ {k:'b2',t:'SODA B2',d:'B2 과정 챕터와 과제',u:'/SODA-B2/#list'},
+ {k:'c1',t:'SODA C1',d:'C1 과정 챕터와 과제',u:'/SODA-C1/#list',probe:'/SODA-C1/'}
 ], probed={};
-function learnItem(x,lv){
- return '<a href="'+esc(x.u)+'" target="_blank" rel="noopener"><span><b>'+esc(x.t)+(x.lv&&x.lv===lv?'<span class="tag">내 레벨</span>':'')+'</b><span class="ds">'+esc(x.d)+'</span></span><span class="gar">'+IC_AR+'</span></a>';
+/* 레벨 · 반마다 「내 수업」에 나오는 자료(LEARN의 k). 첫 번째가 큰 버튼입니다. 정규 과정(A2 · B1 · B2 · C1)은 독해 수업에서 쓰는 Zwischen den Zeilen이 함께 나옵니다.
+   자격증 대비반(ZERTIFIKAT)은 아래 zertItems가 정합니다. 어느 쪽에도 없는 반(SNU)과 반을 정하지 않은 학생에게는 「내 수업」 대신 수업 목록이 나옵니다 */
+var MINE={GRAMMATIK:['gr'],A2:['a2','zdz'],B1:['b1','zdz'],B2:['b2','zdz'],C1:['c1','zdz']};
+/* 자격증 대비반의 내 수업: 그 레벨의 모의고사. 시험 종류(exam)가 telc이면 telc, GZ이면 Goethe, 고르지 않았으면 둘 다이고, C1 HS는 telc뿐입니다(말하기 서버가 모의고사 말하기를 여는 규칙과 같음).
+   저장된 로그인으로 들어와 학생 파일을 아직 읽지 않았으면, 로그인할 때 말하기 서버가 알려 준 열린 모의고사(spZert)에서 봅니다. 그것도 없으면 둘 다 보여 줍니다 */
+function zertItems(lv){
+ var m=/^ZERTIFIKAT (A2|B1|B2|C1 HS)$/.exec(lv), L=m&&m[1], d=session&&session.data, x='', z=[];
+ function it(n,u){return {k:'mt-'+u.split('/')[1],t:n+' Modelltest',d:'모의고사 · 쓰기와 말하기 시험 가이드',u:'/'+u+'/#mode'};}
+ if(!m) return [];
+ if(L==='C1 HS') return [it('telc C1 HS','SODA-TELC/telc-c1-hs')];
+ if(d) x=d.exam||'';
+ else{
+  try{z=JSON.parse(localStorage.getItem('soda-sprechen:zert')||'[]');}catch(e){}
+  if(!Array.isArray(z)) z=[];
+  var t=z.indexOf('telc-'+L)>=0, g=z.indexOf('Goethe-'+L)>=0; if(t!==g) x=t?'telc':'GZ';
+ }
+ var a=[];
+ if(x!=='telc') a.push(it('Goethe '+L,'SODA-Goethe/goethe-'+L.toLowerCase()));
+ if(x!=='GZ') a.push(it('telc '+L,'SODA-TELC/telc-'+L.toLowerCase()));
+ return a;
+}
+function learnBy(k){return LEARN.filter(function(x){return x.k===k;})[0];}
+function learnItem(x){
+ return '<a href="'+esc(x.u)+'" target="_blank" rel="noopener"><span><b>'+esc(x.t)+'</b><span class="ds">'+esc(x.d)+'</span></span><span class="gar">'+IC_AR+'</span></a>';
+}
+/* my: 내 수업의 큰 버튼. 내 수업은 probe를 기다리지 않고 바로 연결합니다 */
+function learnLi(x,my){
+ var c=my?'big my':x.big?'big':'';
+ return '<li id="go-'+x.k+'"'+(c?' class="'+c+'"':'')+'>'+((x.probe&&!my&&probed[x.k]!==true)?'<div class="off"><span><b>'+esc(x.t)+'</b><span class="ds">준비 중입니다</span></span></div>':learnItem(x))+'</li>';
 }
 function viewLearn(){
  $('#top').hidden=false; window.onresize=null;
- var lv=me().level;
- var h=headHtml(true)
-  +'<section class="card"><h2>학습 진행하기</h2><p class="sub" style="margin:0">학습할 자료를 고르십시오.</p><ul class="golist">';
- LEARN.forEach(function(x){
-  h+='<li id="go-'+x.k+'"'+(x.big?' class="big"':'')+'>'+((x.probe&&probed[x.k]!==true)?'<div class="off"><span><b>'+esc(x.t)+'</b><span class="ds">준비 중입니다</span></span></div>':learnItem(x,lv))+'</li>';
- });
- app.innerHTML=h+'</ul>'+spLine()+'</section>';
+ var lv=me().level, zt=zertItems(lv), mine=zt.length?zt:(MINE[lv]||[]).map(learnBy), known=!!lv&&lv!=='-';
+ var rest=LEARN.filter(function(x){return !x.big&&mine.indexOf(x)<0;});
+ function sec(id,t,h){return '<section class="gsec" aria-labelledby="gs-'+id+'"><h3 id="gs-'+id+'">'+t+'</h3>'+h+'</section>';}
+ function list(a,c){return '<ul class="golist'+(c?' '+c:'')+'">'+a.join('')+'</ul>';}
+ /* 다른 수업 자료는 접어 둡니다. 반을 정하지 않은 학생에게는 펼쳐 보여 줍니다 */
+ function more(t,open){return '<details class="gmore"'+(open?' open':'')+'><summary>'+t+IC_CHEV+'</summary>'+list(rest.map(function(x){return learnLi(x);}))+'</details>';}
+ app.innerHTML=headHtml(true)
+  +'<section class="card"><h2>학습 진행하기</h2><p class="sub" style="margin:0">위에서부터 차례로 학습하십시오.</p>'
+  +(mine.length
+   ?sec('my','내 수업',list(mine.map(function(x,i){return learnLi(x,i===0||zt.length>0);}),mine.length<2?'':zt.length?'pair':'two')+more('다른 수업 자료 보기',false))
+   :sec('my','수업 자료',more('수업 자료 모두 보기',!known)))
+  +sec('vk','단어 학습',list([learnLi(learnBy('vk'))]))
+  +sec('lw','추가 학습','<p class="gnote">수업과 단어 학습을 마친 뒤 LEHRWERK에서 다양한 독일어 학습을 추가로 하십시오.</p>'+list([learnLi(learnBy('lw'))]))
+  +spLine()+'</section>';
  $('#out').addEventListener('click',leave);
  $('#hm').addEventListener('click',function(){route('hub');});
- LEARN.forEach(function(x){
+ rest.forEach(function(x){
   if(!x.probe||probed[x.k]!=null) return;
   fetch(x.probe,{method:'HEAD',cache:'no-store'}).then(function(r){
    probed[x.k]=r.ok;
-   var li=$('#go-'+x.k); if(r.ok&&li) li.innerHTML=learnItem(x,me().level);
+   var li=$('#go-'+x.k); if(r.ok&&li) li.innerHTML=learnItem(x);
   }).catch(function(){});
  });
  window.scrollTo(0,0);
