@@ -21,7 +21,7 @@
    - POST /admin/set    {tok, ids, set:{st?, memo?, mon?, name?, d?}}  상태 · 메모 · 내용 고치기
    - POST /admin/add    {tok, rows}  엑셀 가져오기 · 직접 추가 · 지운 신청 되돌리기. 같은 ref(가져온 응답)는 다시 넣지 않습니다
    - POST /admin/del    {tok, ids}  지우기
-   - POST /admin/anon   {tok, ids}  보관 기간이 지난 신청에서 이름 · 연락처 · 적은 글을 지우고 통계에 쓰는 값만 남깁니다
+   - POST /admin/anon   {tok, ids, num: {id: [np, nx]}}  보관 기간이 지난 신청에서 이름 · 연락처 · 적은 글을 지우고 통계에 쓰는 값만 남깁니다(num은 아래 nums)
 
    저장하는 것(표 app): 신청자가 적은 내용, 신청 시각, 상태와 메모. IP 주소는 저장하지 않습니다
    (한꺼번에 여러 번 보내는 것을 막으려고 IP를 서명 키로 바꾼 값과 횟수만 한 시간 동안 lim 표에 둡니다). */
@@ -49,7 +49,9 @@ const SPEC = {
   wieder: { weiter: s(20, 1), kurs: a(16), level: s(40), modus: s(40), slots: s(46), note: s(1000), tel: s(40), kakao: s(60) }
 };
 /* 통계에 쓰는 칸. 개인정보를 지울 때 이 칸만 남깁니다 */
-const KEEP = ['land', 'level', 'dauer', 'weg', 'europ', 'zweck', 'ziel', 'zert', 'kurs', 'modus', 'plan', 'std', 'quelle', 'weiter'];
+const KEEP = ['land', 'level', 'dauer', 'weg', 'europ', 'zweck', 'ziel', 'zert', 'kurs', 'modus', 'plan', 'std', 'quelle', 'weiter', 'np', 'nx'];
+/* 이름이 없어지면 셀 수 없는 수 두 개를 화면이 미리 세어 보냅니다. np: 그 신청의 사람 수(둘이 함께 적었으면 2), nx: 그 가운데 다음 달에도 계속 수강한다고 답한 사람 수 */
+const nums = (d, v) => { if (Array.isArray(v) && v.length === 2 && v.every(n => Number.isInteger(n) && n >= 0 && n <= 9)) { d.np = v[0]; d.nx = v[1]; } return d; };
 /* 상태: '' 미분류(옮겨 온 신청), new 새 신청, talk 상담 중, wait 대기, done 등록, no 등록 안 함, cancel 등록 후 취소 */
 const STS = ['', 'new', 'talk', 'wait', 'done', 'no', 'cancel'];
 
@@ -293,6 +295,7 @@ async function add(b, env) {
     const d = fields(typ, x.d, false);
     /* 가져온 응답 가운데 맞는 칸이 없는 질문과 답(q) */
     if (x.d && Array.isArray(x.d.q)) d.q = x.d.q.filter(p => Array.isArray(p)).slice(0, 60).map(p => [clean(p[0], 400), clean(p[1], 4000, true)]);
+    if (x.anon && x.d) nums(d, [x.d.np, x.d.nx]); // 개인정보를 지운 신청을 지웠다가 되돌릴 때
     const id = /^[0-9a-f]{16}$/.test(String(x.id || '')) ? x.id : hex(rand(8));
     ids.push(id);
     return { id, typ, at, mon: x.mon, src: ['web', 'forms', 'hand'].includes(x.src) ? x.src : 'hand', ref: x.ref ? clean(x.ref, 200) : null, name, d: JSON.stringify(d), st: STS.includes(x.st) ? x.st : '', memo: clean(x.memo, 3000, true), anon: Math.round(Number(x.anon)) || 0 };
@@ -312,8 +315,8 @@ async function del(b, env) {
   return { ok: true, rev: await revOf(DB), ids };
 }
 async function anon(b, env) {
-  const DB = env.DB, ids = idsOf(b.ids, 300), now = Date.now(), rows = await rowsBy(DB, ids), keep = {};
-  rows.forEach(x => { const d = {}, o = dOf(x); KEEP.forEach(k => { if (o[k] !== undefined) d[k] = o[k]; }); keep[x.id] = JSON.stringify(d); });
+  const DB = env.DB, ids = idsOf(b.ids, 300), now = Date.now(), rows = await rowsBy(DB, ids), keep = {}, num = b.num && typeof b.num === 'object' ? b.num : {};
+  rows.forEach(x => { const d = {}, o = dOf(x); KEEP.forEach(k => { if (o[k] !== undefined) d[k] = o[k]; }); keep[x.id] = JSON.stringify(nums(d, num[x.id])); });
   if (rows.length) await DB.batch([
     DB.prepare("UPDATE app SET name = '', memo = '', d = (SELECT value FROM json_each(?1) WHERE key = app.id), anon = ?2, up = ?2 WHERE id IN (SELECT key FROM json_each(?1))").bind(JSON.stringify(keep), now),
     bump(DB)

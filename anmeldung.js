@@ -39,7 +39,7 @@ function hm(m){return pad(Math.floor(m/60))+':'+pad(m%60);}
 function nk(s){return String(s==null?'':s).normalize('NFC').replace(/\s+/g,'').toLowerCase();}       /* 이름 견주기: 띄어쓰기를 없앰 */
 /* 한 신청에 두 사람을 함께 적은 이름(부부 등)은 사람마다 나눕니다. '김하나, 이두리' → ['김하나', '이두리'] */
 function nks(s){var t=String(s==null?'':s).normalize('NFC').trim(), l=t.split(/\s*[,，·\/&]\s*|\s+/).filter(Boolean); return l.length>1&&l.every(function(x){return /^[가-힣]{2,4}[a-z0-9]?$/i.test(x)&&(x.length>2||l.length===2&&/[,，·\/&]/.test(t));})?l.map(nk):[nk(t)].filter(Boolean);}
-function heads(l){return l.reduce(function(n,r){return n+Math.max(1,nks(r.name).length);},0);}
+function heads(l){return l.reduce(function(n,r){return n+(r.anon?r.d.np||1:Math.max(1,nks(r.name).length));},0);}
 function digits(s){return String(s||'').replace(/\D/g,'').replace(/^82/,'0');}
 function kst(t){return new Date(t+KST);}
 function ymOf(t,add){var d=kst(t);return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+(add||0),1)).toISOString().slice(0,7);}
@@ -390,9 +390,20 @@ async function drop(ids){
  if(!old.length) return;
  toast(old.length===1?(old[0].name||'신청')+' 신청을 지웠습니다.':old.length+'건을 지웠습니다.',async function(){for(var i=0;i<old.length;i+=50) await change('/admin/add',{rows:old.slice(i,i+50)}); toast('되돌렸습니다.');});
 }
-async function strip(ids){
- for(var i=0;i<ids.length;i+=200) if(!(await change('/admin/anon',{ids:ids.slice(i,i+200)}))) return;
- toast(ids.length+'건에서 개인정보를 지웠습니다. 통계에는 그대로 셉니다.');
+/* 달마다 「계속 수강」으로 답한 학생의 이름 */
+function staysOf(){var o={}; list('wieder').forEach(function(r){if(!REP[r.id]&&r.d.weiter==='계속 수강') nks(r.name).forEach(function(n){(o[r.mon]=o[r.mon]||{})[n]=1;});}); return o;}
+/* 개인정보를 지웁니다. 이름으로 세는 통계(사람 수, 다음 달에도 계속 수강한 비율)가 달라지지 않게 신청마다 수 두 개를 세어 함께 보냅니다(서버의 nums).
+   같은 사람이 다시 내서 통계에 세지 않는 신청은 남길 것이 없어 통째로 지웁니다 */
+async function strip(L){
+ var on=staysOf(), num={}, two=L.filter(function(r){return REP[r.id];}).map(function(r){return r.id;}), ids=[], i, p, part;
+ L.forEach(function(r){
+  if(REP[r.id]) return; var P=nks(r.name), m=on[r.mon]||{}, x=on[monAdd(r.mon,1)]||{}; ids.push(r.id);
+  if(r.typ==='neu') P=r.st==='done'?P.filter(function(n){return !m[n];}):[]; /* 그달 재등록 신청서에도 이름이 있으면 그쪽에서 셉니다 */
+  num[r.id]=[r.typ==='neu'?P.length:Math.max(1,P.length),r.typ==='neu'||r.d.weiter==='계속 수강'?P.filter(function(n){return x[n];}).length:0];
+ });
+ for(i=0;i<ids.length;i+=200){part=ids.slice(i,i+200); p={}; part.forEach(function(k){p[k]=num[k];}); if(!(await change('/admin/anon',{ids:part,num:p}))) return;}
+ if(two.length&&!(await change('/admin/del',{ids:two}))) return;
+ toast(L.length+'건에서 개인정보를 지웠습니다. 통계에는 그대로 셉니다.');
 }
 var mt=0, mId='';
 function memoLater(t){clearTimeout(mt); mId=t.dataset.memo; mt=setTimeout(function(){memoSave(t);},900);}
@@ -501,7 +512,7 @@ function drawNeu(){
   +'<div class="anm-fr"><input type="search" id="anm-q" placeholder="이름, 전화번호, 카카오톡 아이디, 메모 찾기" aria-label="신청 찾기" value="'+esc(V.q)+'"><label>시작할 달 <select data-f="mon"><option>전체</option>'+opt(Object.keys(ms).sort().reverse().map(function(m){return [m,monKo(m)];}),V.mon)+'</select></label>'
   +'<label>과정 <select data-f="kurs"><option>전체</option>'+opt(KURS.concat(OLDK).filter(function(k){return ks[k];}).concat(Object.keys(ks).filter(function(k){return KURS.concat(OLDK).indexOf(k)<0;}).sort()),V.kurs)+'</select></label></div>'
   +(kn.length?'<p class="anm-n">미분류 '+x.length+'건 가운데 '+kn.length+'건은 재등록 신청서나 학습 포탈 명단에 같은 이름이 있습니다. <button type="button" class="btn sm" data-a="regall">'+kn.length+'건을 「등록」으로 바꾸기</button></p>':'')+'</section>';
- $('#anm-b').innerHTML=h+'<section class="card anm-l" id="anm-l"></section>'+oldHtml('neu'); drawRows();
+ $('#anm-b').innerHTML=h+'<section class="card anm-l" id="anm-l"></section>'+oldHtml(); drawRows();
 }
 function drawRows(){
  var el=$('#anm-l'), L=neuList(), all=list('neu').length; if(!el) return;
@@ -521,13 +532,16 @@ function drawWieder(){
   +(pl.length||nw.length?'<div class="anm-rw">'+(pl.length?'<button type="button" class="btn sm" data-a="planall">'+pl.length+'명의 가능 시간을 시간표 집계로 보내기</button>':'')+(nw.length?'<button type="button" class="btn sm" data-a="seen">'+nw.length+'건을 모두 「확인함」으로 바꾸기</button>':'')+'</div>':'')+'</section>';
  if(miss.length) h+='<section class="card anm-ms"><h2>'+monKo(V.wm)+' 재등록에 아직 답하지 않은 학생 '+miss.length+'명</h2><p>'+miss.map(function(s){return '<span>'+esc(s.name)+(s.level?' <small>'+esc(lvKo(s.level))+'</small>':'')+'</span>';}).join('')+'</p><p class="note">학습 포탈 학생 명단에서 휴강 중인 학생과 '+monKo(V.wm)+'에 답한 학생을 뺀 것입니다. 신청서에 적은 이름이 명단과 다르면 답했어도 여기에 나옵니다.</p><button type="button" class="btn sm" data-a="miss">이름 복사</button></section>';
  h+='<section class="card anm-l" id="anm-l">'+(S.length?'<div class="anm-r w hd" aria-hidden="true"><span>이름 · 답한 날</span><span>답</span><span>과정</span><span>방식</span><span>가능 시간</span><span>전할 말 · 메모</span><span>상태</span><span></span></div>'+S.map(rowHtml).join('')+'<div class="anm-ft"><span>'+S.length+'건</span><button type="button" class="btn sm" data-a="csv">CSV 내려받기</button></div>':'<div class="anm-e">'+(L.length?'이 조건에 맞는 재등록 신청이 없습니다.':monKo(V.wm)+' 재등록 신청이 아직 없습니다.')+'</div>')+'</section>';
- V.miss=miss; $('#anm-b').innerHTML=h+oldHtml('wieder');
+ V.miss=miss; $('#anm-b').innerHTML=h+oldHtml();
 }
 function lvKo(l){return ({GRAMMATIK:'문법',SNU:'서울대'})[l]||String(l||'').replace('ZERTIFIKAT','자격증').replace(' HS','');}
-function oldHtml(typ){
- var L=list(typ).filter(expired); if(!L.length) return '';
- return '<section class="card anm-old"><h2>보관 기간이 지난 신청 '+L.length+'건</h2><p>개인정보 처리방침에 적은 보관 기간(등록하지 않으면 신청일부터, 등록하면 수강이 끝난 날부터 6개월)이 지났습니다. 「개인정보만 지우기」는 이름, 연락처, 적은 글, 메모를 지우고 과정과 경로처럼 통계에 쓰는 답만 남깁니다.</p>'
-  +(V.old?'<p class="ls">'+L.map(function(r){return '<span>'+esc(r.name)+' <small>'+dayKo(r.at)+(r.st?' · '+stKo(r):'')+'</small></span>';}).join('')+'</p>':'')
+/* 처음 신청과 재등록을 함께 다룹니다. 한쪽만 지우면 이름으로 견줄 수 없어 통계가 달라집니다 */
+function oldList(){return list('neu').concat(list('wieder')).filter(expired);}
+function oldN(L){var n=L.filter(function(r){return r.typ==='neu';}).length, w=L.length-n; return L.length+'건'+(n&&w?'(처음 신청 '+n+'건, 재등록 '+w+'건)':'');}
+function oldHtml(){
+ var L=oldList(); if(!L.length) return '';
+ return '<section class="card anm-old"><h2>보관 기간이 지난 신청 '+oldN(L)+'</h2><p>개인정보 처리방침에 적은 보관 기간(등록하지 않으면 신청일부터, 등록하면 수강이 끝난 날부터 6개월)이 지났습니다. 「개인정보만 지우기」는 이름, 연락처, 적은 글, 가능 시간, 메모를 지우고 과정과 경로처럼 통계에 쓰는 답만 남깁니다.</p>'
+  +(V.old?'<p class="ls">'+L.map(function(r){return '<span>'+esc(r.name)+' <small>'+(r.typ==='neu'?dayKo(r.at)+(r.st?' · '+stKo(r):''):monKo(r.mon)+' 재등록')+'</small></span>';}).join('')+'</p>':'')
   +'<div class="anm-ac"><button type="button" class="btn sm" data-a="old">'+(V.old?'명단 닫기':'명단 보기')+'</button><button type="button" class="btn sm" data-a="strip">개인정보만 지우기</button><button type="button" class="btn sm dng" data-a="dropold">신청 지우기</button></div></section>';
 }
 
@@ -621,14 +635,17 @@ function drawStat(){
    +catFig(N,'quelle','학원을 알게 된 경로','',true)+catFig(N,'kurs','희망 과정',two,true)+catFig(N,'zweck','공부하는 목적',two)+catFig(N,'level','지금 레벨','')+catFig(N,'ziel','목표 레벨','')+catFig(N,'zert','준비하는 자격증','')+catFig(N,'modus','수강 방식','')+catFig(N,'land','사는 나라','')+catFig(N,'std','하루 평균 공부 시간','')+catFig(N,'plan','예상 수강 기간','')+catFig(N,'dauer','지금까지 공부한 기간','')+'</div>';
  }
  if(Wd.length){
-  ms=monthsBetween(wm[0],last); var ser=[['계속 수강',BLUE],['일시 휴학',AMB],['종료',GRY]].map(function(s){return [s[0],s[1],ms.map(function(m){return heads(Wd.filter(function(r){return r.mon===m&&r.d.weiter===s[0];}));})];}), stays={};
-  Wd.forEach(function(r){if(r.d.weiter==='계속 수강') nks(r.name).forEach(function(n){(stays[r.mon]=stays[r.mon]||{})[n]=1;});});
+  ms=monthsBetween(wm[0],last); var ser=[['계속 수강',BLUE],['일시 휴학',AMB],['종료',GRY]].map(function(s){return [s[0],s[1],ms.map(function(m){return heads(Wd.filter(function(r){return r.mon===m&&r.d.weiter===s[0];}));})];}), stays=staysOf();
   h+='<h2 class="anm-h">재등록</h2><div class="anm-cg">'+fig('달마다 받은 재등록 답','수강할 달로 셉니다.',cols(ms,ser,'명')+legend(ser),tbl(['달','계속 수강','일시 휴학','종료','계속 비율'],ms.map(function(m,i){var t=ser[0][2][i]+ser[1][2][i]+ser[2][2][i];return [m.slice(0,4)+'년 '+(+m.slice(5))+'월',ser[0][2][i],ser[1][2][i],ser[2][2][i],pct(ser[0][2][i],t)];})),true);
   var kp=wm.map(function(m,i){ /* 그달 수강생(계속 수강이라고 답했거나 그달에 새로 등록한 학생) 가운데 다음 달에도 계속 수강한다고 답한 학생 */
-   var n=wm[i+1], base={}, all, stay; if(!n||n!==monAdd(m,1)) return null;
-   Object.keys(stays[m]||{}).forEach(function(x){base[x]=1;}); A.forEach(function(r){if(r.st==='done'&&r.mon===m) nks(r.name).forEach(function(x){base[x]=1;});});
-   all=Object.keys(base); stay=all.filter(function(x){return (stays[n]||{})[x];}).length;
-   return all.length?{m:m,k:monKo(m).replace(/^\d+년 /,'')+' → '+monKo(n).replace(/^\d+년 /,''),all:all.length,stay:stay,n:stay/all.length*100,v:pct(stay,all.length),done:0}:null;
+   var n=wm[i+1], base={}, all=0, stay=0; if(!n||n!==monAdd(m,1)) return null;
+   Object.keys(stays[m]||{}).forEach(function(x){base[x]=1;});
+   A.concat(Wd).forEach(function(r){
+    if(r.mon!==m||!(r.typ==='neu'?r.st==='done':r.d.weiter==='계속 수강')) return;
+    if(r.anon){all+=r.d.np||0; stay+=r.d.nx||0;} else nks(r.name).forEach(function(x){base[x]=1;}); /* 개인정보를 지운 신청은 지울 때 세어 둔 수로 */
+   });
+   base=Object.keys(base); all+=base.length; stay+=base.filter(function(x){return (stays[n]||{})[x];}).length;
+   return all?{m:m,k:monKo(m).replace(/^\d+년 /,'')+' → '+monKo(n).replace(/^\d+년 /,''),all:all,stay:stay,n:stay/all*100,v:pct(stay,all),done:0}:null;
   }).filter(Boolean);
   var kt=['다음 달에도 계속 수강한 비율','그달 수강생 가운데 다음 달에도 계속 수강한다고 답한 비율입니다. 이름으로 견주며, 아직 답하지 않은 학생은 계속 수강하지 않는 것으로 셉니다.'], kb=tbl(['달','수강생','다음 달 계속','비율'],kp.map(function(x){return [x.m.slice(0,4)+'년 '+x.k,x.all,x.stay,x.v];}));
   if(kp.length>12){ms=monthsBetween(kp[0].m,kp[kp.length-1].m); var km={}; kp.forEach(function(x){km[x.m]=x;}); h+=fig(kt[0],kt[1],cols(ms,[['비율',BLUE,ms.map(function(m){return km[m]?Math.round(km[m].n):0;})]],'%',ms.map(function(m){var x=km[m];return m.slice(0,4)+'년 '+(x?x.k+' · '+x.v+'\n수강생 '+x.all+'명 가운데 '+x.stay+'명':(+m.slice(5))+'월\n견줄 답이 없습니다');})),kb,true);}
@@ -672,9 +689,9 @@ function onClick(e){
  if(a==='miss'){copy((V.miss||[]).map(function(s){return s.name;}).join(', '),b);return;}
  if(a==='old'){V.old=!V.old;draw();return;}
  if(a==='strip'||a==='dropold'){
-  L=list(V.tab).filter(expired).map(function(q){return q.id;}); if(!L.length) return;
-  if(a==='strip'){if(window.confirm('보관 기간이 지난 신청 '+L.length+'건에서 이름, 연락처, 적은 글, 메모를 지웁니다. 되돌릴 수 없습니다. 계속하시겠습니까?')) strip(L);}
-  else if(window.confirm('보관 기간이 지난 신청 '+L.length+'건을 지웁니다. 통계에서도 빠집니다. 계속하시겠습니까?')) drop(L);
+  L=oldList(); if(!L.length) return; x=L.filter(function(q){return q.typ==='neu'&&!q.st&&known(q);}).length;
+  if(a==='strip'){if(window.confirm('보관 기간이 지난 신청 '+oldN(L)+'에서 이름, 연락처, 적은 글, 가능 시간, 메모를 지웁니다. 되돌릴 수 없습니다. 계속하시겠습니까?'+(x?'\n\n이 가운데 미분류 '+x+'건은 재등록 신청서나 학습 포탈 명단에 같은 이름이 있습니다. 이름을 지우면 등록했는지 더는 알 수 없으니, 등록률을 보시려면 취소를 누르고 「처음 신청」 위쪽의 「등록」으로 바꾸기를 먼저 누르십시오.':''))) strip(L);}
+  else if(window.confirm('보관 기간이 지난 신청 '+oldN(L)+'을 지웁니다. 통계에서도 빠집니다. 계속하시겠습니까?')) drop(L.map(function(q){return q.id;}));
   return;
  }
  if(a==='add'){V.imp=null; V.add={typ:V.tab==='wieder'?'wieder':'neu',name:'',mon:V.tab==='wieder'&&V.wm?V.wm:ymOf(Date.now(),1),d:{}}; draw(); x=$('.anm-fm [name=name]'); if(x) x.focus(); return;}
