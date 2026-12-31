@@ -33,7 +33,7 @@ var LEVEL=['처음','A1','A2','B1','B2','C1','C2','모르겠음'], MODUS=['온�
 var ORDER={level:LEVEL,ziel:['A1','A2','B1','B2','C1','C2'],dauer:['처음','1–3개월','3–6개월','6–9개월','9–12개월','12–15개월','15–18개월','18–21개월','21–24개월','24개월 이상'],
  std:['1시간 미만','1–2시간','2–3시간','3–4시간','5시간 이상'],plan:['1개월','2개월','3개월','4개월','5개월','6개월 이상','최종 목표까지','모르겠음'],modus:MODUS};
 /* 화면에 보이는 순서와 이름. 목록의 펼친 내용, CSV, 고치기에 함께 씁니다 */
-var LABEL={tel:'휴대전화',kakao:'카카오톡 아이디',land:'사는 나라',fach:'전공',level:'지금 레벨',dauer:'공부한 기간',weg:'공부한 방법',wegT:'그 밖의 방법',buch:'공부한 교재',europ:'다른 유럽 언어 1년 이상',
+var LABEL={tel:'휴대전화',kakao:'카카오톡 아이디',land:'사는 나라',fach:'전공',level:'지금 레벨',dauer:'공부한 기간',weg:'공부한 방법',wegT:'그 밖의 방법',buch:'공부한 방법과 교재',europ:'다른 유럽 언어 1년 이상',
  zweck:'공부하는 목적',zweckT:'그 밖의 목적',ziel:'목표 레벨',zert:'준비하는 자격증',zertT:'자격증 레벨과 취득 시기',weiter:'계속 수강 여부',kurs:'희망 과정',modus:'수강 방식',plan:'예상 수강 기간',std:'하루 평균 공부 시간',quelle:'학원을 알게 된 경로',quelleT:'그 밖의 경로',note:'전할 말'};
 var SHOW={neu:['tel','kakao','land','fach','kurs','modus','level','dauer','weg','wegT','buch','europ','zweck','zweckT','ziel','zert','zertT','plan','std','quelle','quelleT','note'],
  wieder:['weiter','kurs','level','modus','tel','kakao','note']};
@@ -478,7 +478,7 @@ function moreHtml(r){
  if(kn) h+='<p class="anm-n">'+esc(kn)+' <button type="button" class="btn sm" data-a="reg">「등록」으로 바꾸기</button></p>';
  if(!r.anon&&(d.tel||d.kakao)) h+='<div class="anm-ct">'+(d.tel?'<div><span>휴대전화 <b>'+esc(d.tel)+'</b></span><button type="button" class="btn sm" data-a="cp" data-t="'+esc(d.tel)+'">복사</button>'+(tel?'<a class="btn sm ph" href="tel:'+esc(/^\+/.test(d.tel.trim())?'+'+d.tel.replace(/\D/g,''):tel)+'">전화</a><a class="btn sm ph" href="sms:'+esc(tel)+'">문자</a>':'')+'</div>':'')
   +(d.kakao?'<div><span>카카오톡 <b>'+esc(d.kakao)+'</b></span><button type="button" class="btn sm" data-a="cp" data-t="'+esc(d.kakao)+'">복사</button></div>':'')+'</div>';
- h+='<dl>'+row(r.typ==='neu'?'시작할 달':'수강할 달',monKo(r.mon))+SHOW[r.typ].filter(function(k){return k!=='tel'&&k!=='kakao';}).map(function(k){var v=d[k];return row(k==='kurs'&&r.typ==='wieder'?'수강 과정':LABEL[k],Array.isArray(v)?(k==='kurs'?kursKo(r):v.join(', ')):v);}).join('')
+ h+='<dl>'+row(r.typ==='neu'?'시작할 달':'수강할 달',monKo(r.mon))+SHOW[r.typ].filter(function(k){return k!=='tel'&&k!=='kakao';}).map(function(k){var v=d[k];return row(k==='kurs'&&r.typ==='wieder'?'수강 과정':k==='buch'&&d.weg?'공부한 교재':LABEL[k],Array.isArray(v)?(k==='kurs'?kursKo(r):v.join(', ')):v);}).join('')
   +(d.q||[]).map(function(x){return row(x[0],x[1]);}).join('')+row('신청 시각',timeKo(r.at)+(r.src==='forms'?' · Microsoft Forms':r.src==='web'?' · 홈페이지':' · 직접 추가'))+'</dl>';
  if(d.slots) h+='<h3>수강 가능 시간 <small>일주일에 '+hoursKo(cells(d.slots))+'</small></h3>'+gridHtml(d.slots)+'<p class="anm-st">'+esc(slotText(d.slots))+'</p>'+(r.pl===1?'<p class="anm-n">시간표 집계에 자동으로 올렸습니다.</p>':'');
  if(!r.anon){
@@ -699,7 +699,7 @@ function drawStat(){
  if(N.length){
   var two='여러 개를 고를 수 있는 질문이라 합계가 신청 수보다 많습니다.';
   h+='<h2 class="anm-h">'+(yr?yr+'년 ':'')+'처음 신청</h2><div class="anm-cg">'+fig('시작할 달마다의 신청','신청한 날이 아니라 수강을 시작할 달로 셉니다.',cols(ms,[['등록',BLUE,yes],['그 밖',ETC,etc]],'건')+legend([['등록',BLUE],['그 밖',ETC]]),tbl(['달','신청','등록','등록 비율'],ms.map(function(m,i){return [monKo(m),cnt[i],yes[i],pct(yes[i],cnt[i])];})),true)
-   +catFig(N,'quelle','학원을 알게 된 경로','',true)+catFig(N,'kurs','희망 과정',two,true)+catFig(N,'zweck','공부하는 목적',two)+catFig(N,'level','지금 레벨','')+catFig(N,'ziel','목표 레벨','')+catFig(N,'zert','준비하는 자격증','')+catFig(N,'modus','수강 방식','')+catFig(N,'land','사는 나라','')+catFig(N,'std','하루 평균 공부 시간','')+catFig(N,'plan','예상 수강 기간','')+catFig(N,'dauer','지금까지 공부한 기간','')+'</div>';
+   +catFig(N,'quelle','학원을 알게 된 경로','',true)+catFig(N,'kurs','희망 과정',two,true)+catFig(N,'zweck','공부하는 목적',two)+catFig(N,'level','지금 레벨','')+catFig(N,'ziel','목표 레벨','')+catFig(N,'zert','준비하는 자격증','')+catFig(N,'modus','수강 방식','')+catFig(N,'land','사는 나라','')+catFig(N,'std','하루 평균 공부 시간','')+catFig(N,'plan','예상 수강 기간','2026년까지 쓴 신청서에만 있는 질문입니다.')+catFig(N,'dauer','지금까지 공부한 기간','')+'</div>';
  }
  if(Wd.length){
   ms=monthsBetween(wm[0],last); var ser=[['계속 수강',BLUE],['일시 휴학',AMB],['종료',GRY]].map(function(s){return [s[0],s[1],ms.map(function(m){return heads(Wd.filter(function(r){return r.mon===m&&r.d.weiter===s[0];}));})];});
