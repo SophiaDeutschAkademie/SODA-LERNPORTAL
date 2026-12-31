@@ -9,7 +9,8 @@
    - 그 밖의 설정은 필요 없습니다. 토큰 서명 키는 첫 요청 때 무작위로 만들어 D1(sys 표)에 보관합니다.
    - 홈페이지에서 낸 가능 시간을 학습 포탈 「시간표 집계」에 바로 올립니다(아래 「시간표 집계에 올리기」).
      시간표 집계의 자료가 있는 학습 저장 서버(soda-sync)의 D1을 SYNC라는 이름으로 바인딩합니다. 없으면 올리지 않습니다.
-   - 새 신청 알림 메일은 SODA Modelltest 제출 받기(Google Apps Script)의 lehrwerk 형식으로 보냅니다.
+   - 새 신청 알림 메일은 SODA Modelltest 제출 받기(Google Apps Script)로 보냅니다. 배포된 스크립트가 lehrwerk 형식을 모르는 예전 버전이어도 메일이 오게,
+     Lehrwerk의 학습 앱처럼 예전 형식의 칸(kind · exam · mt · module)도 함께 넣습니다.
      Worker 변수 MAIL_URL을 넣으면 그 주소를 쓰고, off로 두면 메일을 보내지 않습니다. 메일에는 신청자의 정보를 넣지 않습니다.
 
    요청 (본문은 JSON)
@@ -243,7 +244,7 @@ async function notice(env, typ, now) {
   const to = env.MAIL_URL === undefined ? MAIL_URL : String(env.MAIL_URL || '').trim();
   if (!to || to === 'off') return false;
   try {
-    const at = new Date(now + KST).toISOString().slice(0, 16).replace('T', ' '), what = typ === 'neu' ? '처음 신청' : '재등록';
+    const sec = new Date(now + KST).toISOString().slice(0, 19).replace('T', ' '), at = sec.slice(0, 16), what = typ === 'neu' ? '처음 신청' : '재등록';
     const n = await env.DB.prepare('INSERT INTO lim (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT (k) DO UPDATE SET n = n + 1 RETURNING n').bind('m:' + at.slice(0, 10), now + DAY).first('n');
     if (n > MAIL_DAY) return false;
     const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM app WHERE st = 'new'").first('n');
@@ -251,10 +252,11 @@ async function notice(env, typ, now) {
       '신청 내용은 학습 포탈 관리자 화면의 「수강 신청」에서 볼 수 있습니다.', PORTAL_PAGE].join('\n');
     const r = await fetch(to, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({ v: 1, app: 'lehrwerk', appName: '홈페이지 수강 신청', name: what, finished: at + ' ' + hex(rand(2)), body, count: '1', page: PORTAL_PAGE })
+      body: JSON.stringify({ v: 1, kind: 'modelltest', app: 'lehrwerk', appName: '홈페이지 수강 신청', exam: '홈페이지 수강 신청', mt: '알림', module: '새 신청', name: what, finished: sec, used: '-', byTime: false, body, speaking: null, count: '1', page: PORTAL_PAGE })
     });
-    const j = await r.json().catch(() => null);
-    return !!(j && j.ok);
+    const j = await r.json().catch(() => null), ok = !!(j && j.ok);
+    if (!ok) console.log('mail', r.status, (j && j.message) || '답을 읽지 못함');
+    return ok;
   } catch (e) { console.log('mail', (e && e.message) || e); return false; }
 }
 

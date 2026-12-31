@@ -39,6 +39,8 @@ await t('처음 신청 저장: 적은 내용 그대로, 상태는 새 신청', a
 await t('알림 메일에 이름과 연락처가 없음', async () => {
   const { mails } = await (await fetch(API + '/__ctl')).json(); assert.equal(mails.length, 1);
   assert.equal(mails[0].app, 'lehrwerk'); assert.equal(mails[0].v, 1); assert.ok(mails[0].body.includes('처음 신청'));
+  /* 제출 받기 스크립트의 예전 버전(2026-11-05 전)도 받는 칸. 하나라도 비면 메일이 만들어지지 않습니다 */
+  assert.equal(mails[0].kind, 'modelltest'); for (const k of ['name', 'exam', 'mt', 'module', 'body', 'finished']) assert.ok(typeof mails[0][k] === 'string' && mails[0][k], k); assert.ok(mails[0].mt.length <= 6 && mails[0].module.length <= 20);
   assert.ok(!/홍길동|1234|hong/.test(JSON.stringify(mails[0])));
 });
 await t('같은 key로 다시 보내면 한 번만 저장', async () => {
