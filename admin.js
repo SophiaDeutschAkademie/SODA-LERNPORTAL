@@ -387,6 +387,13 @@ var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:12
 +'.cls .sh{display:none}.cls a:hover{background:rgba(255,255,255,.24)}.cls a:focus-visible{outline:2px solid #fff;outline-offset:2px}.cls .off{background:none;border:1px dashed rgba(255,255,255,.36);color:rgba(255,255,255,.62);font-weight:500}'
 +'.clg{display:flex;align-items:center;gap:10px}.clg>span{font-size:13px;line-height:1.3;color:rgba(255,255,255,.8);white-space:nowrap}'
 +'@media(max-width:700px){.vhead.adm{padding:14px}.adm .row{gap:8px}.adm .who small{display:none}.vhead.adm .hb{gap:5px}.vhead.adm .hb .btn{padding:6px 9px;font-size:12.5px}.cls{gap:6px;margin-top:10px;padding-top:10px}.cls>ul{width:100%}.cls>ul li{flex:1 1 auto}.clg{width:100%;gap:8px}.clg>span{flex:none;width:52px;white-space:normal;font-size:12px}.clg ul{flex:1;display:grid;grid-template-columns:repeat(5,1fr)}.cls a,.cls .off{height:38px;min-width:0;padding:0 2px;font-size:12.5px}.cls .fu{display:none}.cls .sh{display:inline}}'
+/* 지난 접속: 컴퓨터에서는 이름과 버튼 사이, 핸드폰에서는 그 아래 한 줄. 누르면 접속 기록 창이 열립니다 */
++'.alast{flex:1;min-width:0;display:flex;align-items:center;gap:7px;margin:0 6px;padding:5px 8px;border:0;border-radius:8px;background:none;color:rgba(255,255,255,.86);font:inherit;font-size:13px;line-height:1.5;text-align:left;cursor:pointer}.alast[hidden]{display:none}.alast:disabled{cursor:default}.alast:enabled:hover{background:rgba(255,255,255,.12)}.alast:focus-visible{outline:2px solid #fff;outline-offset:1px}'
++'.alast .k{flex:none;opacity:.72}.alast .v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.alast i{font-style:normal}.alast em{flex:none;padding:0 8px;border-radius:999px;background:#fff;color:var(--bad);font-size:12px;font-style:normal;font-weight:700}.alast svg{flex:none;width:14px;height:14px;opacity:.72;transform:rotate(-90deg)}'
++'@media(max-width:900px){.alast{order:3;flex:1 0 100%;margin:0;padding:5px 0}}@media(max-width:700px){.alast{flex-wrap:wrap;gap:0 7px}.alast .v{white-space:normal}.alast .w{display:none}}'
++'.alog{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14px;line-height:1.5}.alog li{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;padding:9px 14px}.alog li+li{border-top:1px solid #efece5}.alog b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.alog i{font-style:normal;color:var(--mute)}.alog span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px}.nt-an.al{margin:14px 0 0}'
++'.alog em{padding:0 8px;border-radius:999px;background:var(--accbg);color:var(--acc);font-size:12px;font-style:normal;font-weight:600;white-space:nowrap}.alog em.nw{background:#fbe6e3;color:var(--bad)}'
++'@media(max-width:560px){.alog li{grid-template-columns:94px minmax(0,1fr);gap:0 10px;padding:9px 12px}.alog i{grid-column:2;font-size:13px}}'
 /* 학생 현황: 제목 줄, 보기 칸(수를 보여 주면서 누르면 그 학생만 추림) */
 +'.card.reg{padding:18px 20px 14px}.rgh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.rgh h2{margin:0;font-size:18px}.rgb{display:flex;gap:6px}.ald{flex:1;margin:0;font-size:13px;line-height:1.5;color:var(--mute)}.ald.err{color:var(--bad)}'
 +'.thr{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);white-space:nowrap}.thr input{width:50px;border:1.5px solid var(--line);border-radius:8px;padding:3px 4px 3px 8px;font:inherit;font-size:13.5px;line-height:1.5;color:var(--ink);background:#fff}'
@@ -956,6 +963,7 @@ function open(o){
   +'</section>';
  h+='<p class="foot">관리자 화면입니다. 다 본 뒤에는 로그아웃을 누르십시오.</p><div class="toast" id="atmsg" role="status" title="누르면 닫습니다"></div>';
  app.innerHTML=h;
+ $('.adm .who').insertAdjacentHTML('afterend','<button type="button" class="alast" id="alast" aria-haspopup="dialog"></button>'); $('#alast').addEventListener('click',openLog); renderLast();
  $('#out').addEventListener('click',H().leave);
  $('#stpb').addEventListener('click',function(){openStundenplan();});
  $('#anmb').addEventListener('click',function(){openAnmeldung();});
@@ -1041,19 +1049,60 @@ function counts(){
    말하기는 말하기 연습(SODA Sprechen)을 시작한 시각입니다. 말하기 계정은 학생 파일의 말하기 계정, 없으면 포탈 아이디와 같은 계정입니다. */
 function presOf(j,at){ /* 서버 응답(또는 저장본)을 PR로. 말하기 계정에 적힌 이름으로도 찾을 수 있게 byName을 만듭니다 */
  var byName={}; Object.keys(j.sp||{}).forEach(function(k){var nm=spKey(j.sp[k].name); if(nm&&!byName[nm]) byName[nm]=j.sp[k];});
- return {state:'ok',seen:j.seen||{},sp:j.sp||{},byName:byName,at:at};
+ return {state:'ok',seen:j.seen||{},sp:j.sp||{},byName:byName,at:at,adm:j.adm||null};
 }
 async function loadPresence(){
  var me=S, p;
  if(!me||!me.kb){PR={state:'off',seen:{},sp:{},at:0};return;}
  if(PR.state!=='ok') PR.state='load'; /* 이미 보이는 값은 새 값이 올 때까지 그대로 둡니다 */
  try{
-  var r=await fetch(H().spApi+'/portal/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:me.sid,k:H().b64e(me.kb)})});
+  var r=await fetch(H().spApi+'/portal/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({sid:me.sid,k:H().b64e(me.kb)},await devInfo()))});
   if(!r.ok){var ej=await r.json().catch(function(){return null;}); p={state:(r.status===404&&ej&&ej.error==='not_found')?'old':'err',why:r.status+(ej&&ej.message?' · '+ej.message:''),seen:{},sp:{},at:0};}
   else p=presOf(await r.json(),Date.now());
  }catch(e){p={state:'err',why:'연결 실패'+(e&&e.message?' · '+e.message:''),seen:{},sp:{},at:0};}
  if(S!==me) return;
- PR=p; saveLocal(me); renderTable();
+ PR=p; saveLocal(me); renderTable(); renderLast();
+}
+/* ===== 관리자 접속 기록 =====
+   관리자 화면을 열거나 「새로 불러오기」를 누르면 말하기 서버(/portal/status)가 시각 · 기기 · 지역을 남기고 최근 기록(PR.adm)을 함께 돌려줍니다.
+   처음 보는 기기이면 서버가 선생님께 메일을 보냅니다. 머리글에는 이번 접속 바로 앞의 접속 한 줄을, 누르면 최근 기록 전체를 보여 줍니다.
+   - 기기는 이 브라우저에 만들어 둔 무작위 값(localStorage ha-admin-dev)으로 구별합니다. 이름이 ha-admin으로 시작하는 값은 학습 저장(sync.js)이
+     서버에 올리지 않으므로, 이 브라우저에서 학생이 로그인해도 학생 기록에 섞이지 않습니다.
+   - PR.adm: {id 이번 접속의 줄, devs 기기 수, rows:[{id, at 처음, last 마지막, n 연 횟수, d 기기, p 지역, neu 그 기기의 첫 접속, me 이 기기}]}. 서버가 예전 코드이거나 남기지 못했으면 null */
+var DKEY='ha-admin-dev', WD=['일','월','화','수','목','금','토'];
+function devId(){
+ var v='';
+ try{
+  v=localStorage.getItem(DKEY)||'';
+  if(!/^[0-9a-f]{32}$/.test(v)){v=Array.prototype.map.call(randBytes(16),function(x){return ('0'+x.toString(16)).slice(-2);}).join(''); localStorage.setItem(DKEY,v);}
+ }catch(e){v='';}
+ return v;
+}
+async function devInfo(){ /* 기종 이름은 안드로이드 브라우저만 알려 줍니다(예: SM-S928N) */
+ var o={dev:devId(),touch:navigator.maxTouchPoints||0,model:''}, u=navigator.userAgentData;
+ try{if(u&&u.getHighEntropyValues) o.model=String((await u.getHighEntropyValues(['model'])).model||'').slice(0,40);}catch(e){}
+ return o;
+}
+function accWhen(ms){var n=daysAgo(dayOf(ms)); return (n===0?'오늘 ':n===1?'어제 ':fmtS(dayOf(ms))+' ')+hm(ms);}
+function renderLast(){
+ var b=$('#alast'), a=PR.adm, r; if(!b) return;
+ b.hidden=!a&&PR.state!=='load'&&!PR.old; b.disabled=!a; /* 받는 동안 자리를 잡아 두고, 받지 못하면 감춥니다 */
+ if(!a){b.innerHTML='<span class="k">지난 접속</span><span class="v">확인하고 있습니다</span>'; return;}
+ r=a.rows.filter(function(x){return x.id!==a.id;})[0];
+ function w(t){var i=t.lastIndexOf(' · '); return i<0?esc(t):esc(t.slice(0,i))+'<i class="w">'+esc(t.slice(i))+'</i>';} /* 핸드폰에서는 브라우저와 통신사를 뺍니다 */
+ b.innerHTML='<span class="k">지난 접속</span><span class="v">'+(r?accWhen(r.last)+' · '+w(r.d)+' · '+w(r.p):'없음')+'</span>'+(r&&r.neu&&!r.me?'<em>처음 보는 기기</em>':'')+DN;
+}
+function openLog(){
+ if(!PR.adm||!NT()) return;
+ NT().show({title:'관리자 접속 기록',wide:true,mode:'log',render:function(bd){
+  var a=PR.adm, day='', h='<p class="note nt-an">관리자 화면을 연 기록입니다. 최근 180일 동안 쓴 기기는 <b>'+a.devs+'대</b>입니다. 지역은 인터넷 회선으로 짐작한 곳이라 실제 위치와 다를 수 있고, 처음 보는 기기에서 열리면 메일로도 알립니다.'+(a.rows.some(function(r){return / #\d/.test(r.d);})?' # 뒤의 숫자는 이름이 같은 기기를 구별하는 번호입니다.':'')+'</p>';
+  a.rows.forEach(function(r){
+   var d=dayOf(r.last), k=ymd(d), t0=hm(r.at), t1=hm(r.last), one=ymd(dayOf(r.at))===k;
+   if(k!==day){h+=(day?'</ul>':'')+'<h3 class="nt-lh">'+(d.getFullYear()===new Date().getFullYear()?'':d.getFullYear()+'년 ')+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일</h3><ul class="alog">'; day=k;}
+   h+='<li><b>'+(one&&t0!==t1?t0+'–'+t1:t1)+'</b><span>'+esc(r.d)+(r.id===a.id?'<em>지금</em>':r.me?'<em>이 기기</em>':'')+(r.neu?'<em class="nw">처음 보는 기기</em>':'')+'</span><i>'+esc(r.p)+'</i></li>';
+  });
+  bd.innerHTML=h+(day?'</ul>':'')+'<p class="note nt-an al">모르는 기기가 있으면 다른 사람이 관리 비밀번호를 알고 있는 것이므로 관리 비밀번호를 바꿔야 합니다. 시크릿 창을 쓰거나 인터넷 사용 기록을 지우면 쓰시던 기기도 처음 보는 기기로 나옵니다.</p>';
+ }});
 }
 function spKey(v){return String(v==null?'':v).normalize('NFC').trim().toLowerCase();}
 function exLabel(ex,teil){
