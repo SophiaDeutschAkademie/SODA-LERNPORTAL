@@ -682,7 +682,7 @@ function onTeacherLinks(e){
 function onLinks(e){
  var a=e.target.closest('a[data-k]'); if(!a) return;
  var k=a.dataset.k;
- if(k==='gr'){e.preventDefault();openGrammatik(a.href);return;}
+ if(k==='gr'||k==='nk'){e.preventDefault();openGrammatik(a.href);return;} /* 학습 포탈 로그인을 확인하는 앱: 선생님 통과 로그인을 남기고 엽니다 */
  if(CH[k]){var pw=chOf(CH[k]);if(Object.keys(pw).length){e.preventDefault();openWithPw(a.href,pw);}}
 }
 
@@ -1153,7 +1153,7 @@ function weekCell(s){
 function weekFacts(g,br){
  var m=H().week.min;
  return ['학습한 날 '+g.tage+'일 / '+g.zt+'일'+br+'학습 시간 '+m(g.sum)+' / '+m(g.zm)+(g.n<7?br+'학습 앱을 쓴 지 '+g.n+'일째라 목표를 줄여 계산':''),
-  ['수업 자료','단어 학습','LEHRWERK'].map(function(n,i){return g.a[i]?n+' '+m(g.a[i]):'';}).filter(Boolean).join(', ')];
+  ['수업 자료','단어 학습','LEHRWERK','눈치코치'].map(function(n,i){return g.a[i]?n+' '+m(g.a[i]):'';}).filter(Boolean).join(', ')];
 }
 function weekHelp(){
  var W=H().week, z=W&&W.ziel; if(!W) return '';
