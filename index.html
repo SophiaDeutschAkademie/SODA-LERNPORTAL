@@ -587,7 +587,7 @@ function readSess(){
 var storeErr='';
 function writeSess(s){try{localStorage.setItem(SKEY,JSON.stringify(s));storeErr='';}catch(e){storeErr=(e&&e.name)||'error';}}
 /* 로그인과, 그 로그인으로 받아 둔 것(저장 토큰, SODA GRAMMATIK 서버의 출입증)을 함께 지웁니다 */
-function dropKeys(){localStorage.removeItem(SKEY);localStorage.removeItem(TKEY);localStorage.removeItem('soda-portal:gk');}
+function dropKeys(){localStorage.removeItem(SKEY);localStorage.removeItem(TKEY);localStorage.removeItem('soda-portal:gk');localStorage.removeItem(EKEY);}
 /* 로그아웃 · 관리자 로그인: 자동 로그인도 함께 끕니다. 로그인한 지 12시간이 지난 것뿐이면(readSess) 자동 로그인은 그대로 둡니다 */
 function clearSess(){autoOff(); try{dropKeys();}catch(e){}}
 /* ===== 자동 로그인 =====
@@ -650,6 +650,20 @@ function teacherSess(t,force,zk){ /* zk: Zwischen den Zeilen 선생님용 자료
  return true;
 }
 function spOf(d){var p=d&&d.sprechen; return (p&&p.id&&p.pw)?{id:String(p.id),pw:String(p.pw)}:null;}
+/* ===== 개인 수업 자료 =====
+   1:1 수업 학생에게 만든 자료입니다. 선생님이 관리자 화면에서 올리면(admin.js의 「개인 수업 자료」) 학생 파일의 einzel에 [{i 자료 id, d 설명, date 올린 날, html}]로 들어가고,
+   그 학생의 학습 진행하기에서 「내 수업」 맨 위에 「개인 수업」으로 나옵니다. 누르면 einzel/index.html이 학생 파일에서 자료를 꺼내 엽니다.
+   저장된 로그인으로 들어오면 학생 파일을 읽지 않으므로, 학생 파일을 읽었을 때 자료의 목록(id와 설명)만 이 브라우저에 따로 적어 둡니다(EKEY). 로그인의 키와 함께 적어 다른 로그인의 것을 쓰지 않습니다 */
+var EKEY='soda-portal:einzel';
+function ezOf(d){return (Array.isArray(d&&d.einzel)?d.einzel:[]).map(function(x){return {i:String(x.i||''),d:String(x.d||'')};}).reverse();} /* 새로 올린 것이 앞 */
+function ezTag(){return b64e(session.kb).slice(0,12);}
+function ezKeep(){try{localStorage.setItem(EKEY,JSON.stringify({v:1,sid:session.sid,k:ezTag(),l:ezOf(session.data)}));}catch(e){}}
+/* 지금 학생의 개인 수업 자료 목록. 아직 모르면 null */
+function ezList(){
+ if(session.data) return ezOf(session.data);
+ try{var o=JSON.parse(localStorage.getItem(EKEY)||'null'); if(o&&o.v===1&&o.sid===session.sid&&o.k===ezTag()&&Array.isArray(o.l)) return o.l;}catch(e){}
+ return null;
+}
 /* fresh=true: 방금 로그인함(유효 시각을 새로 잡음). false: 저장된 로그인으로 학생 파일을 다시 읽음(유효 시각은 그대로).
    학생 파일에 말하기 계정이 없으면, 이 브라우저에 남아 있는 같은 학생의 로그인에 연결해 둔 말하기 계정(확인을 마친 계정, 말하기 연습에서 직접 로그인한 계정)을 이어 씁니다.
    비밀번호만 다시 확인하는 로그인(학습 기록이 새로 등록된 경우)에서도 연결이 끊기지 않습니다.
@@ -662,7 +676,7 @@ function saveSess(fresh){
  var x={v:1,sid:session.sid,id:session.uid||d.name,name:d.name,level:d.level,k:b64e(session.kb),sp:sp,q:(keep&&typeof prev.q==='number')?prev.q:nextQuote(),at:keep?prev.at:now,exp:keep?prev.exp:now+STTL};
  if(!sp&&keep&&prev.spc) x.spc=prev.spc;
  if(Array.isArray(d.grammatik)) x.gr=1; /* GRAMMATIK 탭이 있는 학생: GRAMMATIK 대상 공지를 보여 주는 데 씁니다 */
- writeSess(x);
+ writeSess(x); ezKeep();
  var z=readSess(); session.exp=x.exp; session.kept=!!(z&&z.sid===x.sid&&z.k===x.k);
 }
 /* ===== 말하기 계정 확인 =====
@@ -1523,6 +1537,7 @@ var LEARN=[
  {k:'c1',t:'SODA C1',d:'C1 과정 챕터와 과제',u:'/SODA-C1/#list',probe:'/SODA-C1/'}
 ], probed={};
 /* 레벨 · 반마다 「내 수업」에 나오는 자료(LEARN의 k). 첫 번째가 큰 버튼입니다. 정규 과정(A2 · B1 · B2 · C1)은 독해 수업에서 쓰는 Zwischen den Zeilen이 함께 나옵니다.
+   선생님이 올린 개인 수업 자료가 있는 학생에게는 「개인 수업」이 맨 앞의 큰 버튼이 되고, 이 자료들은 작은 버튼이 됩니다(위의 「개인 수업 자료」).
    자격증 대비반(ZERTIFIKAT)은 아래 zertItems가 정합니다. 어느 쪽에도 없는 반(SNU)과 반을 정하지 않은 학생에게는 「내 수업」 대신 수업 목록이 나옵니다 */
 var MINE={GRAMMATIK:['gr'],A2:['a2','zdz'],B1:['b1','zdz'],B2:['b2','zdz'],C1:['c1','zdz']};
 /* 자격증 대비반의 내 수업: 그 레벨의 모의고사. 시험 종류(exam)가 telc이면 telc, GZ이면 Goethe, 고르지 않았으면 둘 다이고, C1 HS는 telc뿐입니다(말하기 서버가 모의고사 말하기를 여는 규칙과 같음).
@@ -1552,9 +1567,23 @@ function learnLi(x,my){
  var c=my==='big'?'big my':my||(x.big?'big':'');
  return '<li id="go-'+x.k+'"'+(c?' class="'+c+'"':'')+'>'+((x.probe&&!my&&probed[x.k]!==true)?'<div class="off"><span><b>'+esc(x.t)+'</b><span class="ds">준비 중입니다</span></span></div>':learnItem(x))+'</li>';
 }
+/* 개인 수업 자료의 버튼. 설명은 올린 파일에 적힌 글입니다 */
+function ezItem(x){return {k:'ez-'+x.i,t:'개인 수업',d:x.d,u:'einzel/'+(x.i?'?n='+encodeURIComponent(x.i):'')};}
+/* 목록을 모르면(이 기능 전에 한 로그인, Lehrwerk 회원 화면에서 한 로그인) 학생 파일을 한 번 읽습니다. 학생 파일이 새로 저장되어 열리지 않으면 다음에 로그인할 때 나옵니다 */
+async function ezLoad(){
+ var my=session, r, d; if(my.ezTry) return; my.ezTry=true;
+ try{
+  r=await fetch('data/'+my.sid+'.bin',{cache:'no-cache'}); if(!r.ok) return;
+  d=await decryptWithBits(await r.arrayBuffer(),my.kb,my.sid);
+ }catch(e){return;}
+ if(session!==my||my.data) return;
+ my.data=d; saveSess(false);
+ if(hashView()==='learn'&&ezOf(d).length) viewLearn();
+}
 function viewLearn(){
  $('#top').hidden=false; window.onresize=null;
- var lv=me().level, zt=zertItems(lv), mine=zt.length?zt:(MINE[lv]||[]).map(learnBy), known=!!lv&&lv!=='-';
+ var lv=me().level, zt=zertItems(lv), ez=ezList(), eigen=(ez||[]).map(ezItem), mine=eigen.concat(zt.length?zt:(MINE[lv]||[]).map(learnBy)), known=!!lv&&lv!=='-';
+ if(!ez) ezLoad();
  var rest=LEARN.filter(function(x){return !x.big&&mine.indexOf(x)<0;});
  function sec(id,t,h){return '<section class="gsec s-'+id+'" aria-labelledby="gs-'+id+'"><h3 id="gs-'+id+'">'+t+'</h3>'+h+'</section>';}
  function list(a,c){return '<ul class="golist'+(c?' '+c:'')+'">'+a.join('')+'</ul>';}
@@ -1563,7 +1592,7 @@ function viewLearn(){
  app.innerHTML=headHtml(true)
   +'<section class="card"><h2>학습 진행하기</h2><p class="sub" style="margin:0">위에서부터 차례로 학습하십시오.</p>'
   +(mine.length
-   ?sec('my','내 수업',list(mine.map(function(x,i){return learnLi(x,i===0||zt.length?'big':'neben');}),mine.length<2?'':zt.length?'pair':'two')+more('다른 수업 자료 보기',false))
+   ?sec('my','내 수업',list(mine.map(function(x,i){return learnLi(x,i===0||(zt.length&&!eigen.length)?'big':'neben');}),mine.length<2?'':eigen.length?(mine.length===2?'two':''):zt.length?'pair':'two')+more('다른 수업 자료 보기',false))
    :sec('my','수업 자료',more('수업 자료 모두 보기',!known)))
   +sec('vk','단어 학습',list([learnLi(learnBy('vk'))]))
   +sec('lw','추가 학습','<p class="gnote">수업과 단어 학습을 마친 뒤 LEHRWERK에서 다양한 독일어 학습을 추가로 하십시오.</p>'+list([learnLi(learnBy('lw'))]))
@@ -2370,7 +2399,7 @@ window.HA={app:app,$:$,esc:esc,deriveId:deriveId,decryptBundle:decryptBundle,lea
 var Q=new URLSearchParams(location.search), BACK=Q.get('next')||'', RELOGIN=Q.get('relogin')==='1';
 var VOKA_BACK=/^\/SODA-Lehrwerk\/vokalab\//i; /* VOKALAB은 누구나 쓰는 단어장이라, 로그인은 기록 자동 저장을 위한 것으로 안내합니다 */
 if(!/^\/(?!\/)[^\\]*$/.test(BACK)) BACK='';
-function backName(u,j){var n=/^\/SODA-GRAMMATIK-KURS\//i.test(u)?'SODA GRAMMATIK':/^\/SODA-Lehrwerk\/sprechen\//i.test(u)?'말하기 연습':/^\/SODA-Lehrwerk\/vokalab\//i.test(u)?'VOKALAB':'';return (n||'이 학습 자료')+(j==='topic'?(n?'은':'는'):'');}
+function backName(u,j){var n=/^\/SODA-GRAMMATIK-KURS\//i.test(u)?'SODA GRAMMATIK':/^\/SODA-Lehrwerk\/sprechen\//i.test(u)?'말하기 연습':/^\/SODA-Lehrwerk\/vokalab\//i.test(u)?'VOKALAB':/^\/[^\/]+\/einzel\//i.test(u)?'개인 수업':'';return (n||'이 학습 자료')+(j==='topic'?(n?'은':'는'):'');}
 if(BACK){
  try{history.replaceState(null,'',location.pathname);}catch(e){}
  if(!RELOGIN&&restore()) location.replace(BACK);
@@ -2443,6 +2472,6 @@ else{if(location.hash) setUrl(''); viewLogin();}
  mount(); new MutationObserver(mount).observe(document.getElementById('app'),{childList:true});
 })();
 </script>
-<script src="admin.js?v=32"></script>
+<script src="admin.js?v=33"></script>
 </body>
 </html>

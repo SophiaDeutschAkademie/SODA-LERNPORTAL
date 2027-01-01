@@ -465,7 +465,10 @@ var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:12
 +'.nt-fb{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}'
 +'.nt-tools{display:flex;gap:6px;justify-content:flex-end;margin:0 16px 14px}'
 +'.nt-lh{margin:16px 2px 8px;font-size:13.5px;color:var(--mute);font-weight:600}'
-+'#namsg:empty{display:none}#namsg{margin:6px 2px 4px}';
++'#namsg:empty{display:none}#namsg{margin:6px 2px 4px}'
+/* 개인 수업 자료 창 */
++'.ezl{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--line);border-radius:12px;background:#fff}.ezl li{display:flex;align-items:center;gap:12px;padding:12px 14px}.ezl li+li{border-top:1px solid #efece5}.ezl span{flex:1;min-width:0}.ezl b{display:block;font-size:14.5px;line-height:1.5}.ezl i{font-style:normal;font-size:12.5px;color:var(--mute)}.ezl .btn{flex:none}'
++'.ezm{margin:10px 2px 0;font-size:14px;line-height:1.6;color:var(--acc);font-weight:600}.ezm.err{color:var(--bad)}.nt-form .note{margin:2px 0 0;font-size:13px}';
 function injectStyle(){
  if(styled) return;
  var s=document.createElement('style'); s.textContent=CSS; document.head.appendChild(s); styled=true;
@@ -944,7 +947,7 @@ function open(o){
   +weekHelp()
   +'<li>날짜는 마지막 제출일이고 옆의 수는 지금까지의 개수입니다. 시험 준비와 TRAINING은 등록일입니다.</li>'
   +'<li>「휴강중」을 누르면 표 맨 아래 「휴강 중」으로 옮기고 VOKA 경과 알림에서 뺍니다. 「휴강 중」은 접혀 있고 누르면 펼쳐집니다. 「휴강중」을 한 번 더 누르면 해제합니다.</li>'
-  +'<li>레벨·반 변경, 시험 종류, 비밀번호, 학생 삭제는 줄 끝의 「관리」를 누르면 열립니다.</li>'
+  +'<li>레벨·반 변경, 시험 종류, 비밀번호, 개인 수업 자료 올리기, 학생 삭제는 줄 끝의 「관리」를 누르면 열립니다.</li>'
   +'<li>마지막 로그인은 학생이 학습 포탈에 로그인하거나, 저장된 로그인으로 포탈을 열거나, 열어 둔 포탈 화면으로 돌아온 시각입니다(같은 기기에서는 30분에 한 번 기록). SODA A2·B1·B2처럼 포탈 로그인 없이도 열리는 앱을 바로 연 것은 들어가지 않습니다.</li>'
   +'<li>마지막 말하기는 문법 과제, SODA A2·B1·B2 챕터, 모의고사의 말하기 연습을 모두 포함합니다.</li></ul></details></section>';
  function item(id,title,body,side){return '<details class="fold acd" id="'+id+'"><summary>'+title+(side||'')+DN+'</summary><div>'+body+'</div></details>';}
@@ -1256,6 +1259,7 @@ function panelHtml(s,m,name,lvl,ex,p,hs){
  h+='<label>레벨·반 <select class="lvs">'+opts.map(function(l){return '<option'+(l===(lvl||'-')?' selected':'')+'>'+esc(l)+'</option>';}).join('')+'</select></label>';
  if(isZ(lvl)) h+='<label>시험 종류 <select class="lvs exs"><option value="">미정</option>'+EXAMS.map(function(q){return '<option'+(q===ex?' selected':'')+'>'+q+'</option>';}).join('')+'</select></label>';
  if(s.password) h+='<span class="pwv"><button type="button" class="btn sm" data-a="pw">비밀번호 '+(shown[s.fid]?'숨기기':'보기')+'</button>'+(shown[s.fid]?'<b class="mono">'+esc(s.password)+'</b>':'')+'</span>';
+ if(s.password) h+='<button type="button" class="btn sm" data-a="einzel" aria-haspopup="dialog">개인 수업 자료</button>';
  h+=holdBtn(s,' ph')+'<button type="button" class="btn sm dng" data-a="del">학생 삭제</button>';
  var a=[], wg=weekOf(s), wt=wg&&wg.sum?weekFacts(wg,', '):null; if(wg) a.push('최근 7일 학습 '+(wt?wg.v+'% ('+wt[0]+')':'기록 없음')); if(wt) a.push(wt[1]); if(hs) a.push('휴강 시작 '+fmtD(hs)+' ('+agoText(daysAgo(hs))+')');
  if(!p.no){a.push('마지막 로그인 '+(p.lg?fullWhen(p.lg):'없음')); a.push('마지막 말하기 '+(!p.sp?'계정 없음':!p.sp.last?'기록 없음':fullWhen(p.sp.last)+', '+exLabel(p.sp.exam,p.sp.teil)+', 총 '+p.sp.n+'회'));}
@@ -1320,6 +1324,7 @@ function onTable(e){
  if(a==='more'){openF=openF===fid?'':fid; shown={}; renderTable(); return;} /* 한 번에 한 명만 열고, 보이던 비밀번호는 다시 가립니다 */
  if(working) return;
  if(a==='pw'){shown[fid]=!shown[fid];renderTable();}
+ else if(a==='einzel') openEinzel(s);
  else if(a==='hold') toggleHold(s);
  else if(a==='del') removeStudent(s);
  else if(a==='link') linkStudent(s.id,tr.querySelector('.rp').value);
@@ -1634,6 +1639,77 @@ async function changeExam(s,ex){
   say(nm+' 학생의 시험 종류를 '+(ex||'미정')+'(으)로 바꿨습니다. 반영까지 1~2분 걸립니다.');
  }catch(e){say(msgOf(e),true);}
  finally{busy(false);renderTable();}
+}
+/* ===== 개인 수업 자료 (2027-01-01 선생님 요청) =====
+   1:1 수업 학생에게 만든 자료(HTML 파일 하나)를 그 학생에게만 보여 줍니다. 「관리 → 개인 수업 자료」에서 올리면 학생 파일의 einzel에
+     [{i 자료 id(파일 이름에서 계산), d 설명(학생의 버튼 아래에 나오는 글), date 올린 날, html}]
+   로 들어가고, 학생의 학습 진행하기에서 「내 수업」 맨 위에 「개인 수업」으로 나옵니다(index.html의 「개인 수업 자료」). 누르면 einzel/index.html이 엽니다.
+   학생 파일은 그 학생의 비밀번호로 암호화되므로 다른 학생은 볼 수 없습니다. 같은 이름의 파일을 다시 올리면 그 자료를 바꿉니다.
+   이름이나 제목에 「선생님용」이 있는 파일은 받지 않습니다(정답이 든 파일을 잘못 올리지 않게). */
+var EZ=null, EZMAX=3000000; /* EZ: 열어 둔 창 {s 학생, nm 이름, l 올린 자료 목록(null이면 읽는 중), f 고른 파일, msg · err 안내} */
+function ezName(n){return String(n||'').normalize('NFC').replace(/\.html?$/i,'').replace(/\s*\(\d+\)$/,'').trim();} /* 다시 내려받아 이름에 (1)이 붙어도 같은 자료로 봅니다 */
+function ezKb(n){return n<1000000?Math.max(1,Math.round(n/1000))+'KB':(n/1000000).toFixed(1)+'MB';}
+function ezInfo(b){return (Array.isArray(b.einzel)?b.einzel:[]).map(function(x){return {i:x.i,d:x.d,date:x.date,n:new Blob([x.html||'']).size};}).reverse();}
+function ezDraw(){
+ var z=EZ, f=z&&z.f, h, d;
+ if(!z) return;
+ if(NT().mode()!=='einzel'){if(z.msg) say(z.msg,z.err); return;} /* 창을 닫은 뒤에 끝났으면 화면 아래쪽 알림으로 */
+ h='<p class="note nt-an">올린 자료는 <b>이 학생에게만</b> 보입니다. 학생이 「학습 진행하기」를 누르면 「내 수업」 맨 위에 「개인 수업」으로 나옵니다.</p>';
+ if(!z.l) h+=z.err?'':'<div class="nt-empty" role="status">학생 파일을 읽고 있습니다.</div>';
+ else{
+  h+=z.l.length?'<ul class="ezl">'+z.l.map(function(x){d=parseD(x.date); return '<li><span><b>'+esc(x.d||'개인 수업')+'</b><i>'+(d?fmtD(d)+'에 올림 · ':'')+ezKb(x.n)+'</i></span><button type="button" class="btn sm dng" data-e="del" data-i="'+esc(x.i)+'"'+(working?' disabled':'')+'>내리기</button></li>';}).join('')+'</ul>'
+   :'<div class="nt-empty" style="margin-bottom:12px">올린 자료가 없습니다.</div>';
+  if(f) h+='<div class="nt-form"><h3>'+esc(f.name)+'</h3><p class="note">'+ezKb(f.n)+(z.l.some(function(x){return x.i===f.i;})?' · 이미 올린 같은 이름의 자료를 이 파일로 바꿉니다.':'')+'</p>'
+   +'<label class="fl" for="ezd">버튼 아래에 나올 설명</label><input type="text" id="ezd" maxlength="80" autocomplete="off" value="'+esc(f.d)+'"'+(working?' disabled':'')+'>'
+   +'<div class="nt-fb"><button type="button" class="btn main" data-e="up"'+(working?' disabled':'')+'>올리기</button><button type="button" class="btn" data-e="no"'+(working?' disabled':'')+'>취소</button></div></div>';
+  else h+='<button type="button" class="btn main nt-new" data-e="pick"'+(working?' disabled':'')+'>자료 올리기</button><input type="file" id="ezf" accept=".html,.htm" hidden>';
+ }
+ if(z.msg) h+='<p class="ezm'+(z.err?' err':'')+'" role="status">'+esc(z.msg)+'</p>';
+ z.bd.innerHTML=h;
+}
+function ezSay(z,m,err){z.msg=m||''; z.err=!!err; if(EZ===z) ezDraw();}
+async function openEinzel(s){
+ if(working||!s.password||!NT()) return;
+ var x=st[s.fid], z=EZ={s:s,nm:(x&&x.sum&&x.sum.name)||s.name,l:null,f:null,msg:'',err:false,bd:null};
+ NT().show({title:z.nm+' · 개인 수업 자료',mode:'einzel',render:function(bd){z.bd=bd; bd.onclick=onEinzel; bd.onchange=function(e){if(e.target.id==='ezf') ezPick(e.target.files[0]);}; bd.oninput=function(e){if(e.target.id==='ezd'&&z.f) z.f.d=e.target.value;}; ezDraw();}});
+ try{z.l=ezInfo(await openStudent(s)); ezSay(z);}catch(e){ezSay(z,msgOf(e),true);}
+}
+function onEinzel(e){
+ var b=e.target.closest('[data-e]'), z=EZ, a=b&&b.dataset.e; if(!b||!z||working) return;
+ if(a==='pick') $('#ezf').click();
+ else if(a==='no'){z.f=null; ezSay(z);}
+ else if(a==='up') ezUpload(z);
+ else if(a==='del'&&window.confirm(z.nm+' 학생의 「개인 수업」에서 이 자료를 내립니다.\n계속하시겠습니까?')) ezSave(z,function(l){return l.filter(function(x){return x.i!==b.dataset.i;});},'자료를 내렸습니다. 1~2분 뒤 학생 화면에서 사라집니다.');
+}
+async function ezPick(f){
+ var z=EZ, t, x, m, n; if(!f||!z) return;
+ try{
+  n=ezName(f.name);
+  if(f.size>EZMAX) throw new Error('파일이 너무 큽니다('+ezKb(f.size)+'). 학생이 로그인할 때마다 함께 받으므로 3MB까지만 올립니다.');
+  t=await f.text(); x=new DOMParser().parseFromString(t,'text/html'); m=x.querySelector('meta[name="description"]');
+  if(!/<(!doctype html|html|head|body)[\s>]/i.test(t)) throw new Error('HTML 파일이 아닙니다.');
+  if(/선생님용/.test(n+' '+x.title)) throw new Error('선생님용 파일입니다. 정답이 들어 있으므로 학생에게 올리지 않습니다.');
+  z.f={name:n,i:fnv(n),n:f.size,html:t,d:((m&&m.content)||x.title||n).trim().slice(0,80)}; ezSay(z);
+ }catch(e){z.f=null; ezSay(z,msgOf(e),true);}
+}
+function ezUpload(z){
+ var f=z.f, neu={i:f.i,d:f.d.trim(),date:ymd(new Date()),html:f.html};
+ ezSave(z,function(l){return l.filter(function(x){return x.i!==neu.i;}).concat([neu]);},'올렸습니다. 1~2분 뒤 학생의 「내 수업」에 나옵니다. 이미 로그인해 있는 학생은 로그아웃하고 다시 로그인하면 보입니다.');
+}
+/* 학생 파일의 가장 최근 내용을 받아 목록만 바꾸고 다시 올립니다. 다른 기록은 그대로입니다 */
+async function ezSave(z,neu,done){
+ var s=z.s, buf, b;
+ if(!token){ezSay(z,'GitHub 토큰이 필요합니다. 이 창을 닫고 관리자 화면 아래 「학생 관리 → GitHub 토큰」에 입력하십시오.',true); return;}
+ busy(true); ezSay(z,'저장소 상태를 확인하고 있습니다.');
+ try{
+  await dirList(true); buf=await fetchFile(s.fid);
+  try{b=await openFile(s.fid,s.password,buf);}catch(e){throw new Error('저장된 비밀번호로 학생 파일을 열지 못했습니다. 비밀번호를 다시 연결하십시오.');}
+  b.einzel=neu(Array.isArray(b.einzel)?b.einzel:[]); if(!b.einzel.length) delete b.einzel;
+  ezSay(z,'저장소에 올리고 있습니다.');
+  await ghCommit([{path:'data/'+s.fid+'.bin',bytes:await encryptBundle(withPad(b),s.password,s.fid)}],'데이터 갱신');
+  st[s.fid]={state:'ok',sum:summarize(b)}; z.l=ezInfo(b); z.f=null; z.msg=done; z.err=false;
+ }catch(e){z.msg=msgOf(e); z.err=true;}
+ finally{busy(false); renderTable(); ezSay(z,z.msg,z.err);}
 }
 /* 휴강: 관리자 파일의 명단에만 적습니다(hold 휴강 시작일, 풀면 back 복귀일). 학생 파일은 바꾸지 않으므로 학생의 로그인과 화면은 그대로입니다 */
 async function toggleHold(s){
