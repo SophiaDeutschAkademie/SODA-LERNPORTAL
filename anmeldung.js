@@ -858,7 +858,7 @@ function flush(){var t=mt&&$('[data-memo="'+mId+'"]'); return t?memoSave(t):Prom
 function hide(){flush(); shownOn=false; clearTimeout(timer); ['anm-t','anm-tip'].forEach(function(i){var t=document.getElementById(i); if(t) t.remove();});}
 function leaveTo(fn){nextFn=fn; if(!pushed){goBack();return;} var no=openNo; history.back(); setTimeout(function(){if(shownOn&&openNo===no) goBack();},600);} /* 뒤로 가기 신호가 오지 않는 브라우저를 위한 대비 */
 function goBack(){if(!shownOn) return; hide(); pushed=false; var b=C&&C.back, f=nextFn; nextFn=null; if(b) b(); if(f) f();}
-async function logout(){var b=$('#anm-out'); if(b) b.disabled=true; await Promise.race([flush(),new Promise(function(r){setTimeout(r,4000);})]); H().leave();}
+async function logout(){if(H().askOut&&!H().askOut()) return; var b=$('#anm-out'); if(b) b.disabled=true; await Promise.race([flush(),new Promise(function(r){setTimeout(r,4000);})]); (H().leaveNow||H().leave)();}
 function close(){hide(); pushed=false; C=null; R={}; rev=-1; tok=''; loaded=false; V=null; REP={}; WN={}; RO={}; ST={k:'load',at:0};} /* 관리자 로그아웃: 이 기기에 자료를 남기지 않습니다 */
 window.addEventListener('popstate',function(e){if(shownOn&&!(e.state&&e.state.anm)) goBack();});
 document.addEventListener('visibilitychange',function(){if(shownOn&&document.visibilityState!=='hidden') pull();});

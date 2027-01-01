@@ -386,6 +386,7 @@ var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:12
 +'.cls a,.cls .off{display:flex;align-items:center;justify-content:center;min-width:46px;height:36px;padding:0 13px;border-radius:9px;background:rgba(255,255,255,.12);color:#fff;font-size:13.5px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}'
 +'.cls .sh{display:none}.cls a:hover{background:rgba(255,255,255,.24)}.cls a:focus-visible{outline:2px solid #fff;outline-offset:2px}.cls .off{background:none;border:1px dashed rgba(255,255,255,.36);color:rgba(255,255,255,.62);font-weight:500}'
 +'.clg{display:flex;align-items:center;gap:10px}.clg>span{font-size:13px;line-height:1.3;color:rgba(255,255,255,.8);white-space:nowrap}'
++'@media(max-width:520px){.vhead.adm .hb.s{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%}.vhead.adm .hb.s .btn{grid-column:span 2;overflow:hidden;text-overflow:ellipsis}.vhead.adm .hb.s .btn:nth-last-child(-n+2){grid-column:span 3}}'
 +'@media(max-width:700px){.vhead.adm{padding:14px}.adm .row{gap:8px}.adm .who small{display:none}.vhead.adm .hb{gap:5px}.vhead.adm .hb .btn{padding:6px 9px;font-size:12.5px}.cls{gap:6px;margin-top:10px;padding-top:10px}.cls>ul{width:100%}.cls>ul li{flex:1 1 auto}.clg{width:100%;gap:8px}.clg>span{flex:none;width:52px;white-space:normal;font-size:12px}.clg ul{flex:1;display:grid;grid-template-columns:repeat(5,1fr)}.cls a,.cls .off{height:38px;min-width:0;padding:0 2px;font-size:12.5px}.cls .fu{display:none}.cls .sh{display:inline}}'
 /* 지난 접속: 컴퓨터에서는 이름과 버튼 사이, 핸드폰에서는 그 아래 한 줄. 누르면 접속 기록 창이 열립니다 */
 +'.alast{flex:1;min-width:0;display:flex;align-items:center;gap:7px;margin:0 6px;padding:5px 8px;border:0;border-radius:8px;background:none;color:rgba(255,255,255,.86);font:inherit;font-size:13px;line-height:1.5;text-align:left;cursor:pointer}.alast[hidden]{display:none}.alast:disabled{cursor:default}.alast:enabled:hover{background:rgba(255,255,255,.12)}.alast:focus-visible{outline:2px solid #fff;outline-offset:1px}'
@@ -580,7 +581,8 @@ function openWithPw(url,pw,w0){
  })();
 }
 
-/* SODA GRAMMATIK: 학습 포탈 로그인을 확인하므로 선생님 통과 로그인을 남긴 뒤 엽니다. 선생님용 확인 파일이 없으면 한 번 만듭니다(토큰 필요) */
+/* SODA GRAMMATIK · 눈치코치: 학습 포탈 로그인을 확인하므로 선생님 통과 로그인을 남긴 뒤 엽니다. 선생님용 확인 파일이 없으면 한 번 만듭니다(토큰 필요).
+   이 브라우저에 학생의 로그인이 있으면 바꿉니다. 그대로 두면 그 학생으로 열려, 선생님이 누른 것이 학생 기록에 섞입니다. 학생 쪽은 머리글의 「○○ 화면」으로 다시 들어갑니다 */
 async function encryptRaw(obj,key,sid){
  var iv=randBytes(12), enc=new TextEncoder();
  var k=await crypto.subtle.importKey('raw',key,'AES-GCM',false,['encrypt']);
@@ -608,14 +610,14 @@ async function makeTeacher(){
  return fresh.teacher;
 }
 async function openGrammatik(url){
- if(A.teacher&&H().teacherSess(A.teacher)){window.open(url,'_blank','noopener');return;}
+ if(A.teacher&&H().teacherSess(A.teacher,true)){window.open(url,'_blank','noopener');return;}
  if(!token){lsay('처음 한 번은 선생님용 확인 파일을 만들어야 합니다. 아래 "학생 관리"에서 GitHub 토큰을 입력한 뒤 다시 누르십시오.',true);return;}
  if(working) return;
  var w=window.open('about:blank','_blank'); /* 저장소에 올리는 동안 팝업 차단을 피하려고 탭을 먼저 엽니다 */
  busy(true);
  try{
   var t=await makeTeacher();
-  H().teacherSess(t);
+  H().teacherSess(t,true);
   lsay('');
   if(w&&!w.closed){w.opener=null;w.location.replace(url);} else window.open(url,'_blank','noopener');
  }catch(e){if(w&&!w.closed)w.close();lsay(msgOf(e),true);}
@@ -733,7 +735,7 @@ async function savePwFiles(fl){
 }
 /* 시간표 집계(stundenplan.js): 학생이 보낸 SP 제출 코드를 모아 반을 편성하는 화면입니다. 자료는 저장 서버(soda-sync)에 관리자 파일 id로 저장해
    어느 기기에서나 관리자로 로그인하면 같은 자료가 보입니다. 파일은 처음 누를 때 받습니다. stundenplan.js를 고치면 SPV를 올립니다 */
-var SPV='4';
+var SPV='5';
 function openStundenplan(o){ /* o: 수강 신청 화면에서 보낼 때 {codes: 넣을 코드, bk: 돌아가는 버튼의 글, back} */
  if(!A||!S) return;
  if(working){lsay('저장이 끝난 뒤 다시 누르십시오.');return;}
@@ -753,7 +755,7 @@ function loadScreen(key,src,b,name,go){
 }
 /* 수강 신청(anmeldung.js): 학원 홈페이지로 들어온 신청서와 Microsoft Forms에서 옮겨 온 신청서를 보고 관리하고 통계를 봅니다. 자료는 수강 신청 서버(soda-anmeldung)에 있습니다.
    아직 처리하지 않은 새 신청 수를 버튼에 보입니다. anmeldung.js를 고치면 ANV를 올립니다 */
-var ANV='8';
+var ANV='9';
 function openAnmeldung(o){
  if(!A||!S) return;
  if(working){lsay('저장이 끝난 뒤 다시 누르십시오.');return;}
@@ -938,7 +940,8 @@ function open(o){
  }
  injectStyle();
  var app=H().app; app.className='wrap wide ad'; $('#top').hidden=false;
- var h='<div class="vhead adm"><div class="row"><div class="who">관리자<small>'+esc(A.name||'')+'</small></div><div class="hb"><button type="button" class="btn go" id="anmb" title="홈페이지로 들어온 수강 신청과 재등록 신청을 보고 관리합니다">수강 신청<b id="anmn" hidden></b></button><button type="button" class="btn go" id="stpb" title="학생이 보낸 SP 코드를 모아 가능한 시간과 반 편성 후보를 봅니다">시간표 집계</button>'+(NT()&&NT().btn?NT().btn():'<button type="button" class="btn ntc" data-ntc aria-haspopup="dialog">공지사항</button>')+'<button class="btn" id="out">로그아웃</button></div></div>'+linksHtml()+'</div>';
+ var sb=H().stuBtn?H().stuBtn():'';
+ var h='<div class="vhead adm"><div class="row"><div class="who">관리자<small>'+esc(A.name||'')+'</small></div><div class="hb'+(sb?' s':'')+'"><button type="button" class="btn go" id="anmb" title="홈페이지로 들어온 수강 신청과 재등록 신청을 보고 관리합니다">수강 신청<b id="anmn" hidden></b></button><button type="button" class="btn go" id="stpb" title="학생이 보낸 SP 코드를 모아 가능한 시간과 반 편성 후보를 봅니다">시간표 집계</button>'+(NT()&&NT().btn?NT().btn():'<button type="button" class="btn ntc" data-ntc aria-haspopup="dialog">공지사항</button>')+sb+'<button class="btn" id="out">로그아웃</button></div></div>'+linksHtml()+'</div>';
  h+='<section class="card reg"><div class="rgh"><h2>학생 현황</h2><p class="ald" id="ald" role="status"></p><label class="thr">VOKA 기준 <input id="athr" type="number" min="1" max="90" value="'+thr+'" title="마지막 VOKA 제출 뒤 이 일수가 지나면 빨간색으로 표시합니다"> 일</label>'
   +'<div class="rgb"><button type="button" class="btn sm" id="aaddgo">학생 추가</button><button type="button" class="btn sm" id="arf">새로 불러오기</button></div></div>'
   +'<div class="flt" id="aflt" role="tablist" aria-label="보기"></div><div id="atb"></div><p class="note" id="anote"></p>'
@@ -971,7 +974,9 @@ function open(o){
    +'<div class="aform" style="grid-template-columns:1fr auto"><div><label for="atk">토큰</label><input id="atk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_..."></div><div style="display:flex;gap:6px"><button type="button" class="btn main" id="atks">사용</button><button type="button" class="btn" id="atkc">지우기</button></div></div>'
    +'<label class="chk" style="display:flex;align-items:center;gap:6px;margin:10px 0 4px;font-size:13.5px;color:var(--mute)"><input type="checkbox" id="atkr"> 이 브라우저에 기억합니다 (다음 로그인부터 다시 입력하지 않습니다. 여러 사람이 쓰는 컴퓨터에서는 끄십시오)</label><p class="note" id="atkn"></p>','<small id="atkst"></small>')
   +'</section>';
- h+='<p class="foot">관리자 화면입니다. 다 본 뒤에는 로그아웃을 누르십시오.</p><div class="toast" id="atmsg" role="status" title="누르면 닫습니다"></div>';
+ var ss=H().session();
+ h+=(ss&&ss.autoErr?'<p class="spst warn">자동 로그인: 이 브라우저가 로그인 정보를 저장하지 못해 켜지지 않았습니다. 사생활 보호 모드이면 끄고 다시 로그인해 주십시오.</p>':'')
+  +'<p class="foot">'+(H().admAuto&&H().admAuto()?'이 브라우저에서 관리자 자동 로그인이 켜져 있습니다. 로그아웃을 누르거나 30일 동안 열지 않으면 꺼집니다. 이 기기를 쓰는 사람은 누구나 관리자 화면을 열 수 있으므로 화면 잠금을 해 두십시오.':'관리자 화면입니다. 다 본 뒤에는 로그아웃을 누르십시오.')+'</p><div class="toast" id="atmsg" role="status" title="누르면 닫습니다"></div>';
  app.innerHTML=h;
  $('.adm .who').insertAdjacentHTML('afterend','<button type="button" class="alast" id="alast" aria-haspopup="dialog"></button>'); $('#alast').addEventListener('click',openLog); renderLast();
  $('#out').addEventListener('click',H().leave);
@@ -1787,5 +1792,6 @@ async function removeStudent(s){
  finally{busy(false);renderTable();}
 }
 
-window.HAAdmin={open:open,close:close,notices:openNotices};
+window.HAAdmin={open:open,close:close,notices:openNotices,
+ busy:function(){if(working) say('저장하고 있습니다. 끝난 뒤에 다시 누르십시오.',true); return working;}}; /* 머리글의 「○○ 화면」: 저장하는 중에는 화면을 옮기지 않습니다 */
 })();

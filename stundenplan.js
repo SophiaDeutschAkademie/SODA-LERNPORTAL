@@ -548,13 +548,14 @@ function goBack(){ /* 관리자 화면으로. 아직 올리지 않은 변경은 
  if(!shownOn) return; hide(); pushed=false; var b=C&&C.back; if(Object.keys(dirty).length) cycle(); if(b) b();
 }
 async function logout(){
+ if(H().askOut&&!H().askOut()) return;
  var b=$('#stp-out');
  if(Object.keys(dirty).length){
   if(b){b.disabled=true;b.textContent='저장 중…';}
   await Promise.race([(async function(){await cycle(); if(Object.keys(dirty).length) await cycle();})(),new Promise(function(r){setTimeout(r,5000);})]);
   if(Object.keys(dirty).length&&!window.confirm('서버에 저장하지 못한 변경이 '+Object.keys(dirty).length+'건 있습니다. 지금 로그아웃하면 사라집니다. 로그아웃하시겠습니까?')){if(b){b.disabled=false;b.textContent='로그아웃';}return;}
  }
- H().leave();
+ (H().leaveNow||H().leave)();
 }
 function close(){ /* 관리자 로그아웃: admin.js의 close()가 부릅니다. 이 기기에 자료를 남기지 않습니다 */
  if(C&&tok&&Object.keys(dirty).length){ /* 남은 변경이 있으면 마지막으로 한 번 보냅니다 */

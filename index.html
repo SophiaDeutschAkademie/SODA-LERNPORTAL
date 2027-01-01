@@ -378,6 +378,8 @@ details.dlcard{padding:0;overflow:hidden}
 .lg-wt{display:flex;align-items:center;gap:12px;margin:0;font-size:14.5px;line-height:1.6}
 .lg-wt.on::before{content:"";flex:none;width:20px;height:20px;border:2.5px solid var(--accbg);border-top-color:var(--acc);border-radius:50%;animation:lgspin .8s linear infinite}
 .lg-wait .btn.main{margin-top:14px}
+.lg-sv{display:flex;flex-direction:column;gap:8px;width:100%;max-width:380px;margin:0 0 14px}
+.lg-sv .btn{padding:12px;font-size:15px;white-space:normal}
 .lg-alt{margin:12px 0 0;padding:8px 12px;border:0;background:none;color:var(--acc);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @keyframes lgspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.lg-auto,.lg-auto .sw,.lg-auto .sw::after{transition:none}.lg-wt.on::before{animation-duration:3s}}
@@ -409,12 +411,14 @@ details.dlcard{padding:0;overflow:hidden}
  h2{font-size:16px}
  .brand{font-size:13px}.brand small{font-size:11px}
  .vhead{padding:16px}.vhead .who{font-size:19px}.vhead .lv{font-size:12.5px}
+ .vhead .hb.s{gap:5px}
  .mtab{font-size:12.5px;padding:7px 4px}
  .levels,.levels.l4{gap:6px}
  .lvbtn{padding:8px 8px}.lvbtn b{font-size:16px;margin-bottom:0}.lvbtn b.lg{font-size:12.5px}.lvbtn span{font-size:11px;line-height:1.4}
  .pgl{font-size:12px}
  .tab{font-size:13px;padding:5px 10px}
  .btn{font-size:13px;padding:8px 12px}
+ .vhead .hb.s .btn{font-size:12.5px;padding:8px 9px}
  .note{font-size:12px}
  table.tb{font-size:13px}.tb th{font-size:12px}
  .chip{font-size:12px}
@@ -591,7 +595,7 @@ var storeErr='';
 function writeSess(s){try{localStorage.setItem(SKEY,JSON.stringify(s));storeErr='';}catch(e){storeErr=(e&&e.name)||'error';}}
 /* 로그인과, 그 로그인으로 받아 둔 것(저장 토큰, SODA GRAMMATIK 서버의 출입증)을 함께 지웁니다 */
 function dropKeys(){localStorage.removeItem(SKEY);localStorage.removeItem(TKEY);localStorage.removeItem('soda-portal:gk');}
-/* 로그아웃 · 관리자 로그인: 자동 로그인도 함께 끕니다. 로그인한 지 12시간이 지난 것뿐이면(readSess) 자동 로그인은 그대로 둡니다 */
+/* 학생 로그아웃: 이 학생의 자동 로그인도 함께 끕니다. 로그인한 지 12시간이 지난 것뿐이면(readSess) 자동 로그인은 그대로 둡니다. 관리자의 자동 로그인은 건드리지 않습니다(관리자 로그아웃은 admOut) */
 function clearSess(){autoOff(); try{dropKeys();localStorage.removeItem('soda-portal:nk');}catch(e){}} /* soda-portal:nk: 눈치코치의 출입표(30일). 12시간이 지나 로그인이 끝난 것만으로는 지우지 않습니다 */
 /* ===== 자동 로그인 =====
    로그인 화면에서 「이 브라우저에서 자동 로그인」을 켜고 로그인하면 아이디와 비밀번호를 이 브라우저에 남깁니다. 로그인이 끝난 뒤(12시간) 포탈을 열거나,
@@ -600,41 +604,57 @@ function clearSess(){autoOff(); try{dropKeys();localStorage.removeItem('soda-por
    - 키가 아니라 비밀번호를 남기는 까닭: 선생님이 학생 파일을 새로 저장하면(리포트 등록 등) 파일을 여는 키가 바뀌어 비밀번호로 다시 계산해야 하고, 말하기 계정 확인(findSp)에도 비밀번호가 필요합니다.
    - localStorage AKEY: sid 학생 파일 id, id 입력한 아이디, iv · c 암호화한 비밀번호, at 켠 시각. 이 값이 있으면 켜진 것이고 지우면 꺼집니다.
      비밀번호를 푸는 키는 IndexedDB(soda-portal)에 꺼낼 수 없는 키(extractable: false)로 둡니다. 그래서 브라우저의 저장 내용을 들여다봐도 이 값에서는 비밀번호가 보이지 않습니다.
-   - 꺼지는 때: 로그아웃, 버튼을 끔, 버튼을 끈 채 로그인함, 관리자 로그인, 저장된 비밀번호로 학생 파일이 열리지 않음(비밀번호가 바뀜), 이 브라우저에 다른 학생이 로그인되어 있음(restore).
+   - 꺼지는 때: 로그아웃, 버튼을 끔, 버튼을 끈 채 로그인함, 저장된 비밀번호로 학생 파일이 열리지 않음(비밀번호가 바뀜), 이 브라우저에 다른 학생이 로그인되어 있음(restore).
      SODA-Lehrwerk의 회원 화면(konto/)에서 로그아웃할 때도 AKEY를 지웁니다.
-   - 관리자 로그인에는 쓰지 않습니다. */
-var AKEY='soda-portal:auto', autoRun=0;
-function autoRec(){try{var a=JSON.parse(localStorage.getItem(AKEY)||'null'); return a&&a.v===1&&a.sid&&a.id&&a.iv&&a.c?a:null;}catch(e){return null;}}
-function autoOff(){try{localStorage.removeItem(AKEY);}catch(e){}}
+   - 관리자는 MKEY에 따로 남깁니다(2027-01-01). 학생 하나와 관리자를 한 브라우저에서 번갈아 써도 서로의 자동 로그인을 끄지 않습니다. 아래 함수의 adm이 참이면 관리자 것입니다.
+     관리자가 로그인하거나 로그아웃해도 학생의 로그인(SKEY)과 AKEY는 그대로이고, 학생이 로그인하거나 로그아웃해도 MKEY는 그대로입니다. 로그아웃하지 않고 오가는 버튼이 두 화면의 머리글에 있습니다(admBtn · stuBtn).
+     예전에는 관리자로 로그인할 때마다 학생의 자동 로그인을 지웠고, 관리자는 버튼을 켜도 남기지 않았습니다.
+     관리자 파일은 모든 학생의 기록과 비밀번호를 여는 열쇠이므로 MTTL(30일) 동안 열지 않은 브라우저에서는 꺼집니다. at 마지막으로 관리자 화면을 연 시각, on 1이면 다음에 포탈을 열 때 관리자 화면부터(admFirst). */
+var AKEY='soda-portal:auto', MKEY='soda-portal:auto-admin', MTTL=30*86400*1000, autoRun=0;
+function autoRec(adm){
+ try{
+  var a=JSON.parse(localStorage.getItem(adm?MKEY:AKEY)||'null'); if(!(a&&a.v===1&&a.sid&&a.id&&a.iv&&a.c)) return null;
+  if(adm&&!(Date.now()-a.at<MTTL)){autoOff(1);return null;}
+  return a;
+ }catch(e){return null;}
+}
+function autoOff(adm){try{localStorage.removeItem(adm?MKEY:AKEY);}catch(e){}}
+/* on=1: 관리자 화면을 열었음(30일을 새로 셈). on=0: 학생 화면으로 옮김 */
+function admMark(on){var a=autoRec(1); if(!a||(!on&&!a.on)) return; a.on=on; if(on) a.at=Date.now(); try{localStorage.setItem(MKEY,JSON.stringify(a));}catch(e){}}
+/* 포탈을 열 때 관리자 화면부터 여는가: 마지막으로 쓴 쪽이 관리자이고, 그 뒤에 (Lehrwerk 회원 화면 등에서) 학생이 로그인하지 않았을 때 */
+function admFirst(){var a=autoRec(1), s=readSess(); return !!(a&&a.on)&&!(s&&!s.t&&s.at>a.at);}
+/* 이 브라우저에 로그인되어 있거나 자동 로그인을 켜 둔 학생의 이름(없으면 빈 값) */
+function stuName(){var s=readSess(), a; if(s&&!s.t) return String(s.name||s.id||''); a=autoRec(); return a?String(a.id):'';}
 /* 선생님 통과 로그인이 남아 있는 브라우저에서는 저절로 로그인하지 않습니다(통과 로그인을 덮어쓰지 않게) */
 function canAuto(){var s=readSess(); return !!autoRec()&&!(s&&s.t);}
 /* 비밀번호를 푸는 키를 넣거나(key) 꺼냅니다. 3초 안에 답이 없으면 실패로 봅니다 */
-function autoKey(key){
+function autoKey(key,adm){
  return new Promise(function(ok,no){
-  var q, to=setTimeout(bad,3000); function bad(){clearTimeout(to);no(new Error('idb'));}
+  var q, nm=adm?'admin':'key', to=setTimeout(bad,3000); function bad(){clearTimeout(to);no(new Error('idb'));}
   try{q=indexedDB.open('soda-portal',1);}catch(e){bad();return;}
   q.onupgradeneeded=function(){q.result.createObjectStore('auto');};
   q.onerror=q.onblocked=bad;
   q.onsuccess=function(){
    var db=q.result, t, r;
-   try{t=db.transaction('auto',key?'readwrite':'readonly'); r=key?t.objectStore('auto').put(key,'key'):t.objectStore('auto').get('key');}catch(e){db.close();bad();return;}
+   try{t=db.transaction('auto',key?'readwrite':'readonly'); r=key?t.objectStore('auto').put(key,nm):t.objectStore('auto').get(nm);}catch(e){db.close();bad();return;}
    t.oncomplete=function(){clearTimeout(to);db.close();ok(r.result);};
    t.onerror=t.onabort=function(){db.close();bad();};
   };
  });
 }
-async function autoSave(sid,id,pw){
+async function autoSave(sid,id,pw,adm){
  try{
   var te=new TextEncoder(), iv=crypto.getRandomValues(new Uint8Array(12)), key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   var c=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:te.encode(sid)},key,te.encode(pw));
-  await autoKey(key);
-  localStorage.setItem(AKEY,JSON.stringify({v:1,sid:sid,id:id,iv:b64e(iv),c:b64e(new Uint8Array(c)),at:Date.now()}));
+  await autoKey(key,adm);
+  var a={v:1,sid:sid,id:id,iv:b64e(iv),c:b64e(new Uint8Array(c)),at:Date.now()}; if(adm) a.on=1;
+  localStorage.setItem(adm?MKEY:AKEY,JSON.stringify(a));
   return true;
- }catch(e){autoOff();return false;}
+ }catch(e){autoOff(adm);return false;}
 }
 /* 저장해 둔 비밀번호. 키가 없거나 맞지 않으면 'lost'(다시 켜야 함), IndexedDB를 열지 못했으면 'idb' */
-async function autoPw(a){
- var key=await autoKey();
+async function autoPw(a,adm){
+ var key=await autoKey(null,adm);
  try{return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(a.iv),additionalData:new TextEncoder().encode(a.sid)},key,b64d(a.c)));}
  catch(e){throw new Error('lost');}
 }
@@ -860,11 +880,14 @@ async function openFile(id,pw,sid){
    opt.back 로그인한 뒤 돌아갈 다른 학습 앱, opt.next 로그인한 뒤 열 화면, opt.auto 자동 로그인을 켬(true) · 끔(false) · 그대로 둠(없음) */
 async function enter(f,id,pw,opt,say){
  var o=f.o, sid=f.sid;
- if(o.data&&o.data.role==='admin'){ /* 관리자 로그인은 브라우저에 남기지 않습니다 */
-  clearSess(); setUrl('');
-  if(opt.back&&teacherSess(o.data.teacher,true)){location.replace(opt.back);return;} /* SODA GRAMMATIK에서 로그인하러 온 관리자는 그 페이지로 돌려보냅니다 */
-  session={data:o.data,sid:sid,pw:pw,kb:o.bits,raw:f.raw}; viewReport(); return; /* raw: 관리자 화면이 명단이 그대로인지 확인할 때 다시 받지 않게 넘깁니다 */
+ if(o.data&&o.data.role==='admin'){ /* 관리자 로그인은 로그인 정보(SKEY)로 남기지 않습니다. 이 브라우저에 있는 학생의 로그인과 자동 로그인은 그대로 둡니다 */
+  var kp=true; if(opt.auto&&(autoRec(1)||askAdm())) kp=await autoSave(sid,id,spNorm(pw),1); else if(opt.auto!=null) autoOff(1); else admMark(1);
+  if(opt.back&&teacherSess(o.data.teacher,true)){setUrl('');location.replace(opt.back);return;} /* SODA GRAMMATIK에서 로그인하러 온 관리자는 그 페이지로 돌려보냅니다 */
+  if(!(await admReady())){say('관리자 화면을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 페이지를 새로 고치십시오.',true); if($('#go')) $('#go').disabled=false; return;}
+  setUrl('');
+  session={data:o.data,sid:sid,pw:pw,kb:o.bits,raw:f.raw,autoErr:!kp}; viewReport(); return; /* raw: 관리자 화면이 명단이 그대로인지 확인할 때 다시 받지 않게 넘깁니다 */
  }
+ admMark(0);
  session={data:o.data,sid:sid,pw:null,kb:o.bits,uid:id};
  /* 학습 저장(sync.js): 이 기기에 다른 학생의 로그인이 남아 있으면 그 학생의 남은 내용을 먼저 올린 뒤 이 기기의 주인을 바꿉니다 */
  var SY=window.SodaSync, prevS=readSess();
@@ -892,15 +915,23 @@ async function enter(f,id,pw,opt,say){
  route(opt.next||'hub',true);
 }
 
+/* 이 브라우저에서 관리자의 자동 로그인을 처음 켤 때 한 번 묻습니다. 스위치는 학생이 켜 둔 것 때문에 미리 켜져 있을 수 있어, 여러 사람이 쓰는 기기에 관리자가 모르고 남는 일이 없게 합니다. 취소하면 켜지 않고 로그인만 합니다 */
+function askAdm(){return window.confirm('이 브라우저에서 관리자 자동 로그인을 켭니다. 이 기기를 쓰는 사람은 누구나 관리자 화면에서 모든 학생의 기록과 비밀번호를 볼 수 있게 됩니다.\n\n선생님만 쓰는 기기이면 「확인」, 아니면 「취소」를 누르십시오.');}
+/* admin.js는 이 스크립트보다 뒤에 불러옵니다. 페이지를 열자마자 관리자로 자동 로그인하면 아직 없을 수 있어 기다립니다(최대 15초) */
+function admReady(){return new Promise(function(ok){var n=0; (function w(){if(window.HAAdmin) ok(true); else if(++n>300) ok(false); else setTimeout(w,50);})();});}
+
 /* 로그인 화면. opt.uid · opt.note · opt.next: 저장된 로그인으로 학생 파일을 열지 못해 비밀번호만 다시 확인할 때 씁니다.
-   opt.auto: 자동 로그인 버튼의 처음 상태(없으면 이 브라우저에 켜져 있는지에 따름) */
+   opt.auto: 자동 로그인 버튼의 처음 상태(없으면 이 브라우저에 켜져 있는지에 따름). opt.out: 관리자가 로그아웃함(로그인되어 있는 학생이 있으면 그 학생으로 들어가는 버튼을 보임)
+   자동 로그인을 켜 둔 계정이 있으면 누르기만 하면 되는 버튼으로 먼저 보여 줍니다 */
 var fails=0, LG_HEAD='<div class="lg-logo"><svg viewBox="0 0 1157 1332" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="0,320 686,0 686,707 0,1027" fill="#57585A"/><polygon points="235,501 921,153 921,860 235,1180" fill="#ED1B24"/><polygon points="470,655 1157,305 1157,985 470,1332" fill="#F2C811"/></svg></div><div class="lg-brand">Sophia Deutsch Akademie</div><div class="lg-title">학습 포탈</div>';
 function viewLogin(opt){
  opt=opt||{}; autoRun++;
  ntClose(true);
  session=null; hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null; window.onresize=null; $('#top').hidden=true;
+ var ra=autoRec(), rm=autoRec(1), sn=ra?ra.id:opt.out?stuName():'';
  app.innerHTML='<div class="login">'+LG_HEAD
   +(opt.note?'<p class="lg-note" role="status">'+esc(opt.note)+'</p>':'')
+  +(sn||rm?'<div class="lg-sv">'+(sn?'<button type="button" class="btn" id="ls">'+esc(sn)+' 님으로 로그인</button>':'')+(rm?'<button type="button" class="btn" id="lm">관리자로 로그인</button>':'')+'</div>':'')
   +'<form class="lg-card" id="lf" autocomplete="on">'
   +'<div class="fld"><label for="uid">아이디</label><input id="uid" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="이름"></div>'
   +'<div class="fld"><label for="pwi">비밀번호</label><div class="pwrow"><input id="pwi" name="password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="20자리"><button type="button" class="btn" id="sh">보기</button></div></div>'
@@ -908,12 +939,14 @@ function viewLogin(opt){
   +'<p class="lg-autoh" id="alh" hidden>로그아웃할 때까지 비밀번호를 다시 묻지 않습니다. 여러 사람이 쓰는 기기에서는 켜지 마십시오.</p>'
   +'<button type="submit" class="btn main" id="go">로그인</button><div class="msg" id="pm" role="status"></div></form>'
   +'<p class="lg-help">아이디는 이름입니다. 비밀번호는 선생님께 받은 20자리입니다.</p></div>';
- var uid=$('#uid'), inp=$('#pwi'), msg=$('#pm'), go=$('#go'), al=$('#al'), auto=opt.auto==null?!!autoRec():!!opt.auto;
+ var uid=$('#uid'), inp=$('#pwi'), msg=$('#pm'), go=$('#go'), al=$('#al'), auto=opt.auto==null?!!(ra||rm):!!opt.auto;
  function say(t,err){msg.className=err?'msg err':'msg';msg.textContent=t;}
  function setAuto(v){auto=v; al.setAttribute('aria-checked',String(v)); $('#alh').hidden=!v;}
  setAuto(auto);
- al.addEventListener('click',function(){setAuto(!auto); if(!auto) autoOff();}); /* 켜는 것은 로그인할 때 남기고, 끄는 것은 바로 지웁니다 */
- if(opt.uid){uid.value=opt.uid; inp.focus();} else uid.focus();
+ al.addEventListener('click',function(){setAuto(!auto); if(!auto){autoOff(); if(ra&&$('#ls')) $('#ls').remove();}}); /* 켜는 것은 로그인할 때 남기고, 끄는 것은 바로 지웁니다(관리자의 것은 관리자 화면에서 로그아웃하거나 끈 채 관리자로 로그인하면 꺼집니다) */
+ if($('#ls')) $('#ls').addEventListener('click',function(){if(ra) autoLogin({back:opt.back,next:opt.next}); else goStu();});
+ if($('#lm')) $('#lm').addEventListener('click',function(){autoLogin({adm:1,back:opt.back});});
+ if(opt.uid){uid.value=opt.uid; inp.focus();} else if(!sn&&!rm) uid.focus(); /* 저장된 계정이 있으면 키보드가 버튼을 가리지 않게 합니다 */
  $('#sh').addEventListener('click',function(){var t=inp.type==='password';inp.type=t?'text':'password';this.textContent=t?'숨기기':'보기';});
  $('#lf').addEventListener('submit',async function(e){
   e.preventDefault();
@@ -933,25 +966,25 @@ function viewLogin(opt){
   enter(f,uidv,pwv,{back:opt.back,next:opt.next,auto:auto},say);
  });
 }
-/* 저장해 둔 아이디와 비밀번호로 로그인합니다(위의 「자동 로그인」). opt.back · opt.next · opt.note는 viewLogin과 같습니다.
+/* 저장해 둔 아이디와 비밀번호로 로그인합니다(위의 「자동 로그인」). opt.adm이 참이면 관리자입니다. opt.back · opt.next · opt.note는 viewLogin과 같습니다.
    - 연결하지 못했으면 저장해 둔 값은 그대로 두고 「다시 시도」를 보입니다. 비밀번호가 바뀌었거나 저장해 둔 값을 읽을 수 없으면 끄고, 까닭을 적은 로그인 화면을 보입니다.
    - 기다리는 동안 「다른 아이디로 로그인」을 누르면 하던 로그인은 그만둡니다(autoRun). 거기서 다른 학생이 로그인하면 앞 학생의 자동 로그인은 꺼집니다 */
 async function autoLogin(opt){
- var a=autoRec(), run, pw, f; if(!a){viewLogin(opt);return;}
+ var a=autoRec(opt.adm), run, pw, f; if(!a){viewLogin(opt);return;}
  resetView(); run=++autoRun; $('#top').hidden=true;
  app.innerHTML='<div class="login">'+LG_HEAD+'<div class="lg-card lg-wait"><p class="lg-wt" id="aw" role="status"></p><button type="button" class="btn main" id="ar">다시 시도</button></div><button type="button" class="lg-alt" id="ax">다른 아이디로 로그인</button></div>';
  var st=$('#aw'), rt=$('#ar'), ax=$('#ax');
  function say(t,stop){st.className=stop?'lg-wt':'lg-wt on'; st.textContent=t; rt.hidden=!stop;}
  rt.addEventListener('click',function(){autoLogin(opt);});
- ax.addEventListener('click',function(){viewLogin({back:opt.back,next:opt.next,note:opt.note,auto:false});});
- say(a.id+' 님으로 자동 로그인하고 있습니다.'); window.scrollTo(0,0);
- try{pw=await autoPw(a); f=await openFile(a.id,pw,a.sid);}
+ ax.addEventListener('click',function(){viewLogin({back:opt.back,next:opt.next,note:opt.note,auto:!!autoRec(1)});});
+ say((opt.adm?'관리자로':a.id+' 님으로')+' 자동 로그인하고 있습니다.'); window.scrollTo(0,0);
+ try{pw=await autoPw(a,opt.adm); f=await openFile(a.id,pw,a.sid);}
  catch(e){
   if(run!==autoRun) return;
   var m=e&&e.message;
   if(m==='bad'||m==='lost'){
-   autoOff();
-   viewLogin({uid:a.id,back:opt.back,next:opt.next,auto:true,note:m==='bad'?'저장된 비밀번호가 맞지 않아 자동 로그인을 하지 못했습니다. 비밀번호가 바뀌었으면 선생님께 받은 새 비밀번호로 로그인해 주십시오.':'이 브라우저에 저장된 자동 로그인 정보를 읽지 못했습니다. 한 번 더 로그인해 주십시오.'});
+   autoOff(opt.adm);
+   viewLogin({uid:a.id,back:opt.back,next:opt.next,auto:true,note:m==='bad'?'저장된 비밀번호가 맞지 않아 자동 로그인을 하지 못했습니다. 비밀번호가 바뀌었으면 '+(opt.adm?'새 관리 비밀번호로':'선생님께 받은 새 비밀번호로')+' 로그인해 주십시오.':'이 브라우저에 저장된 자동 로그인 정보를 읽지 못했습니다. 한 번 더 로그인해 주십시오.'});
   }
   else say(m==='idb'?'이 브라우저에 저장된 자동 로그인 정보를 불러오지 못했습니다. 다시 시도하십시오.':'자동 로그인을 하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하십시오.',true);
   return;
@@ -1333,9 +1366,31 @@ function restore(){
  return true;
 }
 function me(){var d=session&&session.data, s=(session&&session.stub)||{}; return {name:(d&&d.name)||s.name||'',level:(d&&d.level)||s.level||''};}
+/* 학생 화면 ↔ 관리자 화면. 로그아웃하면 자동 로그인이 꺼지므로, 로그아웃하지 않고 오가는 버튼을 머리글에 둡니다. 관리자의 자동 로그인을 켠 브라우저(선생님 기기)에만 나옵니다.
+   학생 화면의 「관리자 화면」(admBtn), 관리자 화면의 「○○ 화면」(로그인되어 있거나 자동 로그인을 켜 둔 학생)이나 그런 학생이 없을 때의 「학생 로그인」(stuBtn) */
+function admBtn(){return isStudent()&&autoRec(1)?'<button type="button" class="btn" data-side="adm">관리자 화면</button>':'';}
+function stuBtn(){
+ if(!autoRec(1)) return '';
+ var n=esc(stuName());
+ return n?'<button type="button" class="btn" data-side="stu" title="이 브라우저에 로그인한 '+n+' 님의 화면을 엽니다">'+n+' 화면</button>'
+  :'<button type="button" class="btn" data-side="new" title="관리자의 자동 로그인은 그대로 두고 학생 아이디로 로그인합니다">학생 로그인</button>';
+}
+function goStu(){admMark(0); resetView(); if(restore()) route('hub',true); else autoLogin({next:'hub'});}
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-side]'), k=b&&b.getAttribute('data-side'); if(!b) return;
+ if(k==='adm'){autoLogin({adm:1});return;}
+ if(window.HAAdmin&&HAAdmin.busy&&HAAdmin.busy()) return; /* 관리자 화면이 저장하는 중 */
+ if(k==='stu') goStu(); else{resetView(); setUrl(''); viewLogin(); window.scrollTo(0,0);}
+});
+/* 선생님 기기에서 로그아웃을 누르면 먼저 묻습니다. 두 화면을 오가려고 로그아웃을 누르면 자동 로그인이 꺼져 다시 입력해야 하기 때문입니다. 학생 기기에서는 묻지 않습니다 */
+function askOut(){
+ if(!autoRec(1)) return true;
+ if(!isStudent()) return window.confirm('로그아웃하면 이 브라우저의 관리자 자동 로그인이 꺼집니다. 창을 그냥 닫으면 켜진 채로 남습니다.\n\n로그아웃하시겠습니까?');
+ return !autoRec()||window.confirm('로그아웃하면 이 브라우저에서 '+me().name+' 님의 자동 로그인이 꺼집니다. 관리자 화면으로 가려면 「관리자 화면」을 누르십시오.\n\n로그아웃하시겠습니까?');
+}
 function headHtml(home){
- var m=me();
- return '<div class="vhead"><div class="row"><div><div class="who">'+esc(m.name)+'</div>'+(m.level&&m.level!=='-'?'<div class="lv">현재 레벨 '+esc(m.level)+'</div>':'')+'</div><div class="hb">'+(home?'<button class="btn" id="hm">처음 화면</button>':'')+ntBtn()+'<button class="btn" id="out">로그아웃</button></div></div></div>';
+ var m=me(), ab=admBtn();
+ return '<div class="vhead"><div class="row"><div><div class="who">'+esc(m.name)+'</div>'+(m.level&&m.level!=='-'?'<div class="lv">현재 레벨 '+esc(m.level)+'</div>':'')+'</div><div class="hb'+(ab?' s':'')+'">'+(home?'<button class="btn" id="hm">처음 화면</button>':'')+ab+ntBtn()+'<button class="btn" id="out">로그아웃</button></div></div></div>';
 }
 function quoteHtml(){
  var s=readSess(), i=(s&&typeof s.q==='number'&&s.q>=0&&s.q<QUOTES.length)?s.q:Math.floor(Math.random()*QUOTES.length), q=QUOTES[i];
@@ -1653,18 +1708,26 @@ function sessEnd(v){
  if(!canAuto()){leaveTo(true,EXPIRED);return;}
  if(document.visibilityState!=='hidden') autoLogin({next:v||hashView()||'hub'});
 }
+/* 로그인 정보가 없어졌습니다. 로그아웃이면 자동 로그인도 함께 지워지므로 이 화면도 로그아웃합니다. 자동 로그인이 남아 있으면 다시 로그인해 이어 갑니다.
+   지웠다가 바로 새로 적는 경우(Lehrwerk 회원 화면에서 로그인)가 있어 0.5초 뒤에 다시 봅니다. 예전에는 기다리지 않고 로그아웃해, 그 탭에서 방금 한 로그인과 자동 로그인까지 지웠습니다 */
+var goneT=0;
+function sessGone(){
+ clearTimeout(goneT);
+ goneT=setTimeout(function(){if(!isStudent()) return; if(readSess()) syncSess(); else if(autoRec()) sessEnd(); else leaveNow();},500);
+}
+/* false: 로그인 정보가 없어져 곧 로그인 화면으로 돌아가거나 다시 로그인함 */
 function syncSess(){
  if(!isStudent()) return;
  if(sessOver()){sessEnd();return;}
  if(session.kept===false) return; /* 로그인을 이 브라우저에 남기지 못한 화면(저장 공간이 가득 참 등): 맞춰 볼 저장된 로그인이 없으므로 이 화면의 로그인을 그대로 씁니다 */
  var s=readSess();
- if(!s){leave();return;}
+ if(!s){sessGone();return false;}
  if(s.t){leaveTo(false);return;}
  if(s.sid===session.sid) return;
  ntClose(true); /* 다른 학생의 공지 창이 남지 않게 닫습니다 */
  objUrls.forEach(function(u){URL.revokeObjectURL(u);}); objUrls=[];
  hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null;
- if(restore()) route('hub',true); else leave();
+ if(restore()) route('hub',true); else leaveNow();
 }
 window.addEventListener('storage',function(e){if(e.key===SKEY){syncSess(); spRefresh();} else if(e.key===NKEY) ntBadge(); /* 다른 탭에서 공지를 읽으면 숫자를 맞춥니다 */});
 /* 말하기 계정 확인이 끝나기 전에 이 페이지를 닫거나 떠나면 확인이 끊깁니다. "확인 중"으로 남겨 두면 말하기 연습이 오지 않을 결과를 기다리므로 "연결하지 못함"으로 바꿉니다 */
@@ -1674,8 +1737,7 @@ window.addEventListener('pagehide',function(){var z=readSess(); if(z&&!z.t&&!z.s
    예전에는 열어 둔 화면이 12시간이 지나도 그대로 쓰여, 다시 로그인하지 않고 쓰는 동안 마지막 로그인 기록이 남지 않았습니다. */
 function onReturn(){
  if(!isStudent()) return;
- syncSess();
- if(isStudent()) portalSeen(false);
+ if(syncSess()!==false&&isStudent()) portalSeen(false);
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible') onReturn();});
 window.addEventListener('pageshow',function(e){if(e.persisted) onReturn();});
@@ -1688,7 +1750,7 @@ function viewReport(){
  var hasHa=(d.exams||[]).concat(d.reports||[]).some(function(x){return !isZ(lvOf(x,d));}), hasPrep=(d.results||[]).length>0||(d.exams||[]).concat(d.reports||[]).some(function(x){return isZ(lvOf(x,d));}), hasVoka=(d.voka||[]).length>0, hasGr=Array.isArray(d.grammatik), hasTr=(d.training||[]).length>0, tab=hasHa?'ha':hasVoka?'voka':hasGr?'gr':hasPrep?'res':hasTr?'tr':'ha', ncol=4+(hasGr?1:0)+(hasTr?1:0), ACH=window.HAAchieve, banner='';
  /* 레벨 도달 예상(성취 평가): 학생 파일과 학습 앱 기록으로 계산해 이름 아래에 보여 줍니다. 계산에 실패해도 다른 화면은 그대로 열립니다 */
  if(ACH){ACH.reset(); achStart(); try{banner=ACH.topHtml(d,achR.rec,achR.st)||'';}catch(e){banner='';}}
- var h='<div class="vhead"><div class="row"><div><div class="who">'+esc(d.name)+'</div><div class="lv">현재 레벨 '+esc(d.level)+'</div></div><div class="hb">'+(adminKeep?'<button class="btn" id="bk">관리자 화면으로</button>':'<button class="btn" id="hm">처음 화면</button>')+ntBtn()+'<button class="btn" id="out">로그아웃</button></div></div></div>'+banner;
+ var h='<div class="vhead"><div class="row"><div><div class="who">'+esc(d.name)+'</div><div class="lv">현재 레벨 '+esc(d.level)+'</div></div><div class="hb'+(!adminKeep&&admBtn()?' s':'')+'">'+(adminKeep?'<button class="btn" id="bk">관리자 화면으로</button>':'<button class="btn" id="hm">처음 화면</button>'+admBtn())+ntBtn()+'<button class="btn" id="out">로그아웃</button></div></div></div>'+banner;
  var DL=window.HADownload; try{h+=(DL&&DL.panelHtml(d))||'';}catch(e){}
  h+='<div class="mtabs" id="mt" role="tablist" aria-label="리포트 종류" style="grid-template-columns:repeat('+(ncol>4?3:ncol)+',1fr)">'
   +(hasGr?'<button type="button" class="mtab" role="tab" data-t="gr" aria-selected="'+(tab==='gr')+'">GRAMMATIK</button>':'')
@@ -2362,11 +2424,24 @@ function previewStudent(data,was,key){
  adminKeep=session.data; session.data=data; prevKey=key||null; hidden={}; curLevel=null; vLevel=null; pSel=null; tSel=null; app.className='wrap';
  viewReport();
 }
+/* 로그아웃 버튼. 저절로 끝날 때는 묻지 않는 leaveNow를 부릅니다 */
+function leave(){if(askOut()) leaveNow();}
 /* 로그아웃: 아직 서버에 올리지 않은 학습 기록을 먼저 올립니다(최대 3초) */
-function leave(){
+function leaveNow(){
+ if(session&&!isStudent()){admOut();return;}
  var Y=window.SodaSync, s=readSess();
  if(Y&&s&&!s.t&&isStudent()){var b=$('#out'); if(b){b.disabled=true;b.textContent='저장 중…';} Y.flush(3000).then(function(){leaveTo(true);},function(){leaveTo(true);}); return;}
  leaveTo(true);
+}
+/* 관리자 로그아웃: 관리자의 자동 로그인을 끄고 선생님 통과 로그인을 지웁니다. 이 브라우저에 있는 학생의 로그인과 자동 로그인은 그대로 둡니다 */
+function admOut(){
+ var s=readSess(), a=autoRec(), n=null;
+ autoOff(1);
+ try{
+  if(!s||s.t) dropKeys();
+  n=JSON.parse(localStorage.getItem('soda-portal:nk')||'null'); if(n&&n.sid!==(s&&!s.t?s.sid:a&&a.sid)) localStorage.removeItem('soda-portal:nk'); /* 눈치코치의 선생님 출입표 */
+ }catch(e){}
+ resetView(); setUrl(''); viewLogin({out:true}); window.scrollTo(0,0);
 }
 /* 열려 있던 화면과 이 탭에 남은 학생 자료를 정리합니다 */
 function resetView(){
@@ -2382,26 +2457,32 @@ function leaveTo(clear,note){ /* clear=false: 다른 탭에서 선생님 통과 
  viewLogin(note?{note:note}:null); window.scrollTo(0,0);
 }
 
-window.HA={app:app,$:$,esc:esc,deriveId:deriveId,decryptBundle:decryptBundle,leave:leave,preview:previewStudent,session:function(){return session;},spApi:SP_API,b64e:b64e,learn:LEARN,teacherSess:teacherSess,
+window.HA={app:app,$:$,esc:esc,deriveId:deriveId,decryptBundle:decryptBundle,leave:leave,preview:previewStudent,session:function(){return session;},spApi:SP_API,b64e:b64e,learn:LEARN,teacherSess:teacherSess,stuBtn:stuBtn,askOut:askOut,leaveNow:leaveNow,admAuto:function(){return !!autoRec(1);},
  week:{scan:wgScan,calc:wgCalc,say:wgSay,min:wgMin,ziel:WG}, /* 학생 목록의 작은 게이지 */
  notice:{show:ntShow,close:ntClose,item:ntItem,norm:ntNorm,set:ntSet,mode:function(){return ntMode;},btn:ntBtn,badge:ntBadge,
   fresh:function(n){var v=ntViewer();return !!(v&&v.admin&&v.sid)&&ntIsNew(n,ntRead(v.sid));}, /* 관리자 화면: 이 기기에서 아직 열어 보지 않은 공지인지 */
   mark:function(ids){var v=ntViewer();if(v&&v.admin&&v.sid) ntMark(v.sid,ids);ntBadge();}}};
 /* 다른 학습 앱(SODA GRAMMATIK 등)이 로그인 확인을 위해 보낸 경우: 주소의 ?next=(같은 사이트 안의 경로)로 로그인 뒤 돌아갑니다.
    relogin=1이면 저장된 로그인이 있어도 비밀번호를 다시 받습니다(학생 파일이 새로 저장되어 저장된 키로 열리지 않을 때).
-   자동 로그인을 켜 둔 브라우저는 두 경우 모두 입력 없이 로그인하고 돌아갑니다 */
+   자동 로그인을 켜 둔 브라우저는 두 경우 모두 입력 없이 로그인하고 돌아갑니다. 학습 앱은 학생의 것이므로 학생의 자동 로그인이 먼저이고, 없으면 관리자의 것(선생님 통과 로그인)을 씁니다.
+   선생님 통과 로그인이 살아 있는데도 보낸 앱(개인 수업 등)은 그 로그인을 받지 않는 것이므로 관리자로는 다시 로그인하지 않습니다 */
 var Q=new URLSearchParams(location.search), BACK=Q.get('next')||'', RELOGIN=Q.get('relogin')==='1';
 var VOKA_BACK=/^\/SODA-Lehrwerk\/vokalab\//i; /* VOKALAB은 누구나 쓰는 단어장이라, 로그인은 기록 자동 저장을 위한 것으로 안내합니다 */
 if(!/^\/(?!\/)[^\\]*$/.test(BACK)) BACK='';
 function backName(u,j){var n=/^\/SODA-GRAMMATIK-KURS\//i.test(u)?'SODA GRAMMATIK':/^\/SODA-Lehrwerk\/sprechen\//i.test(u)?'말하기 연습':/^\/SODA-Lehrwerk\/vokalab\//i.test(u)?'VOKALAB':/^\/[^\/]+\/einzel\//i.test(u)?'개인 수업':/^\/[^\/]+\/nunchikochi\//i.test(u)?'눈치코치':'';return (n||'이 학습 자료')+(j==='topic'?(n&&n!=='눈치코치'?'은':'는'):'');}
 if(BACK){
+ var RS=readSess();
  try{history.replaceState(null,'',location.pathname);}catch(e){}
  if(!RELOGIN&&restore()) location.replace(BACK);
+ else if(!canAuto()&&autoRec(1)&&(RS?RS.t&&RELOGIN:true)&&!autoTwice()) autoLogin({adm:1,back:BACK});
  else (canAuto()&&!autoTwice()?autoLogin:viewLogin)({back:BACK,note:RELOGIN?'학습 기록이 새로 등록되어 비밀번호를 한 번 더 확인합니다. 로그인하면 '+backName(BACK)+' 화면으로 돌아갑니다.':VOKA_BACK.test(BACK)?'학습 포탈 아이디와 비밀번호로 로그인하면 VOKALAB 학습 기록이 서버에 자동 저장되어, 다른 기기에서도 이어서 학습할 수 있습니다. 로그인하면 VOKALAB으로 돌아갑니다.':backName(BACK,'topic')+' 소피아 독일어학원 수강생 전용입니다. 학습 포탈 아이디와 비밀번호로 로그인하면 바로 이어서 열립니다.'});
 }
-/* 저장된 로그인이 있으면 로그인 화면 없이 첫 화면을 엽니다. 로그인이 끝났어도 자동 로그인을 켜 두었으면 다시 로그인합니다 */
+/* 저장된 로그인이 있으면 로그인 화면 없이 첫 화면을 엽니다. 로그인이 끝났어도 자동 로그인을 켜 두었으면 다시 로그인합니다.
+   관리자의 자동 로그인도 켜 둔 브라우저는 마지막으로 쓴 쪽을 엽니다. 주소 끝에 학생 화면 이름(#hub 등)이 있으면 보던 학생 화면을 새로 고친 것이므로 학생 쪽이 먼저입니다 */
+else if(!hashView()&&admFirst()) autoLogin({adm:1});
 else if(restore()) route(hashView()||'hub',true);
 else if(canAuto()) autoLogin({next:hashView()||'hub'});
+else if(autoRec(1)&&!(hashView()&&autoRec())) autoLogin({adm:1}); /* 학생 화면을 새로 고쳤는데 선생님 통과 로그인이 그 학생의 로그인을 대신하고 있으면, 저절로 바꾸지 않고 로그인 화면에서 고르게 합니다 */
 else{if(location.hash) setUrl(''); viewLogin();}
 })();
 </script>
@@ -2466,6 +2547,6 @@ else{if(location.hash) setUrl(''); viewLogin();}
  mount(); new MutationObserver(mount).observe(document.getElementById('app'),{childList:true});
 })();
 </script>
-<script src="admin.js?v=35"></script>
+<script src="admin.js?v=36"></script>
 </body>
 </html>
