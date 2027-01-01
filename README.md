@@ -230,12 +230,12 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
   - 모의고사는 Lehrwerk와 SODA-Goethe · SODA-TELC에 있는 것으로 연결합니다. A1, Goethe C1, ÖSD는 모의고사가 없어 그렇게 안내합니다.
 - **파일.** `nunchikochi/index.html` 하나에 화면과 동작이 모두 있습니다. 자료는 `nunchikochi/daten/`입니다: `d-<레벨>.json`(단어 `v` · 읽기 `r` · 듣기 `h` · 쓰기 `w` · 대화 `s`), `g.json`(문법), `s-<시험>.json`(말하기 과제). `sw.js`는 휴대폰 알림만 맡고 화면을 저장해 두지 않습니다.
 - **자료 다시 만들기.** Lehrwerk의 자료가 바뀌면 `tools/nunchikochi/daten.sh ../SODA-Lehrwerk`를 실행하고 `nunchikochi/daten/`을 커밋합니다(Node 20 이상, Python 3과 beautifulsoup4 · lxml). 자료의 번호는 Lehrwerk의 번호 그대로이므로 자료가 늘어도 학생 기록이 어긋나지 않습니다. Lehrwerk에서 번호를 바꾸거나 지운 것은 학생 기록에서도 달라집니다.
-- **서버.** Cloudflare Worker `soda-nunchikochi`(https://soda-nunchikochi.windschlaf.workers.dev)와 D1 데이터베이스 `soda-nunchikochi`입니다. 코드는 이 저장소에 없고(AI에게 주는 지시문이 들어 있음) Cloudflare의 Worker → Edit code에서 보고 고칩니다. 주소를 열어 `{"ok":true,"service":"soda-nunchikochi","ki":"ok"}`가 나오면 준비된 것입니다.
+- **서버.** Cloudflare Worker `soda-nunchikochi`(https://soda-nunchikochi.windschlaf.workers.dev)와 D1 데이터베이스 `nunchikochi`(아시아 · 태평양 지역)입니다. Worker는 도쿄 근처에서 돌게 해 두었습니다(Settings의 Placement. Anthropic이 요청을 받지 않는 지역에서 부르지 않게 하려는 것). 코드는 이 저장소에 없고(AI에게 주는 지시문이 들어 있음) Cloudflare의 Worker → Edit code에서 보고 고칩니다. 주소를 열어 `{"ok":true,"service":"soda-nunchikochi","ki":"ok"}`가 나오면 준비된 것입니다.
   - **AI 열쇠.** 이 Worker에는 열쇠가 없고, 비공개 시험판 Worker `soda-tutor`의 안쪽 통로 `Akademie`를 거쳐 AI를 부릅니다(연결 이름 `KI`). `soda-tutor`를 새로 올릴 때 `export class Akademie …`를 빼면 `ki`가 `fehlt`로 나오고 학생 화면에서 AI만 멈춥니다. 이 Worker의 Settings → Variables and Secrets에 `ANTHROPIC_API_KEY`를 넣으면 그것을 쓰고, `soda-tutor`와 상관없이 돌아갑니다(`ki`가 `eigen`).
   - **로그인.** 화면이 포탈 로그인의 학생 파일 id와 키를 서버에 보내면, 저장 서버와 같은 방법으로 학생 파일이 열리는지 확인하고 30일짜리 출입표를 줍니다(localStorage `soda-portal:nk`, 키는 저장하지 않음). 그래서 포탈 로그인이 끝난 뒤에도 30일 동안은 바로 열립니다. 로그아웃하면 지웁니다. 수강을 마친 학생의 파일을 지우면 새 출입표를 받을 수 없어, 늦어도 마지막으로 받은 날부터 30일 뒤에는 열리지 않습니다.
-  - **저장하는 것.** 학생 파일 id, 학습 기록, 알림을 받을 기기, AI 사용량입니다. 이름과 비밀번호는 저장하지 않습니다. 학생이 AI에게 쓴 글은 답을 만드는 동안 Anthropic(미국)으로 보내고, 첫 화면에서 학생에게 그렇게 알립니다. 180일 동안 쓰지 않은 학생의 것은 모두 지웁니다.
+  - **저장하는 것.** 학생 파일 id, 학습 기록, 알림을 받을 기기, AI 사용량입니다. 이름과 비밀번호는 저장하지 않습니다. 학생이 AI에게 쓴 글은 답을 만드는 동안 Anthropic(미국)으로 보내고, 첫 화면에서 학생에게 그렇게 알립니다. 150일 동안 쓰지 않은 학생의 것은 모두 지웁니다(`WEG`). 출입표가 30일이므로, 수강이 끝나 학생 파일을 지우면 여섯 달 안에 모두 지워집니다(홈페이지 개인정보 처리방침의 보유 기간).
   - **AI 한도.** 학생 한 명이 하루에 질문 10번(한 주 70번), 글 첨삭 2번(한 주 3번), 상대와 말하기 · 혼자 말하기 각각 하루 3번까지입니다(코드의 `JOBS`의 `lim`). 비용은 한 학생 한 달 3달러(`CAPU`), 모든 학생 한 달 30달러(`CAP`)에서 멈추고, 멈춰도 나머지 공부는 그대로 됩니다. 모든 학생의 한도는 Worker 변수 `CAP`에 숫자를 넣어 바꿉니다.
-  - **이번 달 비용 보기.** D1 `soda-nunchikochi` → Console에서 `SELECT ROUND(SUM(usd),2) AS usd, COUNT(*) AS n FROM ai WHERE d >= CAST(julianday(date('now','+9 hours','start of month')) - 2440587.5 AS INTEGER)`를 실행합니다.
+  - **이번 달 비용 보기.** D1 `nunchikochi` → Console에서 `SELECT ROUND(SUM(usd),2) AS usd, COUNT(*) AS n FROM ai WHERE d >= CAST(julianday(date('now','+9 hours','start of month')) - 2440587.5 AS INTEGER)`를 실행합니다.
 - **학습 시간.** 눈치코치에서 공부한 시간은 첫 화면과 관리자 화면의 「최근 7일」에 들어갑니다(위 "학습 포탈"의 「첫 화면의 학습 게이지」).
 
 ## 공지사항
