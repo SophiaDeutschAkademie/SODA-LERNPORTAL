@@ -53,8 +53,9 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
   - **여는 화면.** `einzel/index.html`입니다(주소 `…/SODA-LERNPORTAL/einzel/?n=자료 id`. `?n=`이 없으면 가장 최근 자료). 로그인이 없으면 포탈의 로그인 화면으로 갔다가 돌아옵니다. 그래서 `…/einzel/` 주소를 학생에게 보내도 됩니다. 자료를 그 화면에 그대로 쓰고, 새로 고쳐도 보던 화면과 자리로 돌아갑니다.
   - **미리 보기.** 주소 끝에 `#열쇠`를 붙이면 로그인 없이 열리고, 답은 저장하지 않습니다. 관리자 화면의 「화면 보기」가 이 주소를 엽니다. 이 주소를 아는 사람은 누구나 볼 수 있으므로 학생에게는 보내지 않습니다.
   - **답과 학습 시각.** 여는 화면이 자료의 `<head>` 맨 앞에 `sync.js`를 넣습니다. 자료가 localStorage에 저장하는 답은 저장 서버에 올라가 다른 기기에서 이어지고, 공부한 시각은 `soda-kurs-act`에 `einzel`로 적혀 학습 게이지의 「내 수업」에 들어갑니다. 자료마다 저장하는 이름이 달라야 합니다(예: `soda-einzel:2027-01`).
+  - **숙제 제출(2027-01-01 선생님 요청).** 숙제 화면 끝의 「제출하기」는 그 화면의 숙제 답만 글로 모아 SODA 과정의 Übungen과 같은 Apps Script 주소로 보냅니다(`{name, title, body}`, 이름은 포탈에 로그인한 학생). 메일 제목은 「[제출] 이름 — 개인 수업 2027년 1월 숙제 1과 2」입니다. 서버의 답이 `ok`일 때만 「제출했습니다」라고 알리고, 확인하지 못했으면 그렇게 알립니다. 보낸 때는 답과 함께 저장되어 다른 기기에서도 보이고, 그 뒤에 글을 고치면 아직 제출하지 않았다고 알립니다. 미리 보기에서는 보내지 않습니다. 글만 보낼 수 있고 녹음 파일은 보내지 못합니다. 코드는 자료 안에 있습니다(`soda-sync` 스크립트가 있는지로 학생 화면과 미리 보기를 구별함).
   - **새 자료를 만들 때.** HTML 문서 하나로 만들고, `<title>`에 이름(예: 「개인 수업 2027년 1월」), `<meta name="description">`에 버튼 아래에 나올 설명을 씁니다. 긴 문서 하나로 두지 않고 첫 화면과 수업마다 한 화면으로 나눕니다. 글꼴은 `../kurs/fonts.css`(Source Serif 4, Noto Sans KR), 색은 SODA 과정과 같은 아이보리 · 남색 · 황토색입니다. 주소의 기준은 `einzel/` 폴더입니다.
-  - **올리고 내리는 방법.** 관리자 화면의 「개인 수업 자료」(아래 「관리자 페이지」) 또는 `tools/einzel.py`입니다. 도구는 `sperren`으로 잠근 파일을 만들고 `sql`로 학생 기록에 더할 SQL을 출력합니다. 잠근 파일을 커밋하고 그 SQL을 D1 데이터베이스 `soda-sync`에서 실행합니다. 둘 다 학생 비밀번호를 쓰지 않습니다. 열쇠는 저장소에 넣지 않습니다.
+  - **올리고 내리는 방법.** 관리자 화면의 「개인 수업 자료」(아래 「관리자 페이지」) 또는 `tools/einzel.py`입니다. 도구는 `sperren`으로 잠근 파일을 만들고 `sql`로 학생 기록에 더할 SQL을 출력합니다. 잠근 파일을 커밋하고 그 SQL을 D1 데이터베이스 `soda-sync`에서 실행합니다. 이미 올린 자료를 고칠 때는 `sperren`에 `--eintrag`로 그 자료의 줄을 줍니다. 같은 id와 열쇠로 다시 잠그므로 학생 기록은 고치지 않습니다. 답이 저장되는 이름(`data-k`와 저장 이름)은 바꾸지 않습니다. 둘 다 학생 비밀번호를 쓰지 않습니다. 열쇠는 저장소에 넣지 않습니다.
   - **화면을 다시 그리는 때.** 학습 진행하기를 보는 동안 기록이 바뀌면 목록만 다시 그립니다(`index.html`의 `ezList` · `ezSig`). 값은 `SodaSync._get`으로 읽습니다. 그냥 읽으면 기록이 바뀔 때마다 포탈 화면 전체가 새로 불러와집니다.
 - **학습 앱 목록.** `index.html`의 `LEARN`에 있습니다(관리자 화면의 수업 바로가기도 이 목록을 이 순서로 씁니다). 주소는 같은 사이트(`sophiadeutschakademie.github.io`) 안의 경로입니다: `/SODA-Lehrwerk/#inhalt`, `/SODA-Lehrwerk/vokalab/`(이 두 개는 한 줄 전체의 큰 버튼), `/SODA-GRAMMATIK-KURS/#toc`, `/ZdZ/inhalt.html`(Zwischen den Zeilen 독해 텍스트 목차), `/SODA-A2/#list`, `/SODA-B1/#list`, `/SODA-B2/#list`, `/SODA-C1/#list`. SODA C1은 `/SODA-C1/` 주소가 열리는지 확인한 뒤 연결합니다(저장소는 2026-12-06에 생김). 주소가 열리지 않으면 "준비 중입니다"로 보입니다. C1 학생의 「내 수업」에서는 확인을 기다리지 않고 바로 연결합니다.
 - **격언.** `index.html`의 `QUOTES`에 독일어 학습에 도움이 되는 격언 80개가 [독일어, 한국어, 출처]로 들어 있습니다. 출처가 확실한 인용(Goethe, Schiller, Wittgenstein 등)만 저자와 작품을 적고 나머지는 Sprichwort(속담) · Redensart(관용 표현)로 적었습니다. 로그인할 때마다 다음 격언을 보여 주고, 같은 기기에서는 섞은 순서대로 한 바퀴를 다 보여 준 뒤에 다시 섞습니다(localStorage `soda-portal:quotes`). 로그인한 동안에는 새로 고쳐도 같은 격언입니다. 격언을 더하거나 바꿀 때는 이 목록만 고칩니다.
@@ -358,6 +359,7 @@ python3 tools/hareport.py edit-notice --nid 공지id [--title 제목] [--body �
 python3 tools/hareport.py remove-notice --nid 공지id
 python3 tools/hareport.py list-notices
 python3 tools/einzel.py sperren --html "개인 수업 2027년 1월.html" [--desc "버튼 아래 설명"]   # 개인 수업 자료를 잠가 einzel/{id}.bin으로 만들고, 학생 기록에 넣을 한 줄을 출력
+python3 tools/einzel.py sperren --html "개인 수업 2027년 1월.html" --eintrag '그 자료의 한 줄'   # 이미 올린 자료를 같은 id와 열쇠로 다시 잠가 바꿈 (학생 기록은 그대로)
 python3 tools/einzel.py sql --id 학생아이디 --eintrag '출력된 한 줄'   # 그 줄을 학생 기록에 더하는 SQL을 출력 (D1 soda-sync에서 실행)
 ```
 

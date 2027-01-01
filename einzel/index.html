@@ -69,7 +69,7 @@ async function run(){
  }
  if(!/^[0-9a-f]{20}$/.test(x.i)){stop('주소가 맞지 않습니다.'); return;}
  if(!window.crypto||!crypto.subtle){stop('이 브라우저에서는 열 수 없습니다. 최신 Chrome이나 Safari로 여십시오.'); return;}
- try{r=await fetch(x.i+'.bin'); if(r.ok) buf=await r.arrayBuffer();}catch(e){stop('자료를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하십시오.',true); return;}
+ try{r=await fetch(x.i+'.bin',{cache:'no-cache'}); if(r.ok) buf=await r.arrayBuffer();}catch(e){stop('자료를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하십시오.',true); return;}
  if(!buf){stop(r.status===404?'자료가 지금 올라가고 있거나 내려갔습니다. 1~2분 뒤에 다시 시도하십시오.':'자료를 불러오지 못했습니다. 잠시 뒤에 다시 시도하십시오.',true); return;}
  try{
   u=new Uint8Array(buf); key=await crypto.subtle.importKey('raw',u8(x.k),{name:'AES-GCM'},false,['decrypt']);
