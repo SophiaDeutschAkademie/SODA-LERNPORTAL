@@ -467,7 +467,7 @@ var CSS='.wrap.wide{max-width:1280px}.top:has(+ .wrap.wide) .top-in{max-width:12
 +'.nt-lh{margin:16px 2px 8px;font-size:13.5px;color:var(--mute);font-weight:600}'
 +'#namsg:empty{display:none}#namsg{margin:6px 2px 4px}'
 /* 개인 수업 자료 창 */
-+'.ezl{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--line);border-radius:12px;background:#fff}.ezl li{display:flex;align-items:center;gap:12px;padding:12px 14px}.ezl li+li{border-top:1px solid #efece5}.ezl span{flex:1;min-width:0}.ezl b{display:block;font-size:14.5px;line-height:1.5}.ezl i{font-style:normal;font-size:12.5px;color:var(--mute)}.ezl .btn{flex:none}'
++'.ezl a.btn{text-decoration:none}.ezl{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--line);border-radius:12px;background:#fff}.ezl li{display:flex;align-items:center;gap:12px;padding:12px 14px}.ezl li+li{border-top:1px solid #efece5}.ezl span{flex:1;min-width:0}.ezl b{display:block;font-size:14.5px;line-height:1.5}.ezl i{font-style:normal;font-size:12.5px;color:var(--mute)}.ezl .btn{flex:none}'
 +'.ezm{margin:10px 2px 0;font-size:14px;line-height:1.6;color:var(--acc);font-weight:600}.ezm.err{color:var(--bad)}.nt-form .note{margin:2px 0 0;font-size:13px}';
 function injectStyle(){
  if(styled) return;
@@ -1641,75 +1641,105 @@ async function changeExam(s,ex){
  finally{busy(false);renderTable();}
 }
 /* ===== 개인 수업 자료 (2027-01-01 선생님 요청) =====
-   1:1 수업 학생에게 만든 자료(HTML 파일 하나)를 그 학생에게만 보여 줍니다. 「관리 → 개인 수업 자료」에서 올리면 학생 파일의 einzel에
-     [{i 자료 id(파일 이름에서 계산), d 설명(학생의 버튼 아래에 나오는 글), date 올린 날, html}]
-   로 들어가고, 학생의 학습 진행하기에서 「내 수업」 맨 위에 「개인 수업」으로 나옵니다(index.html의 「개인 수업 자료」). 누르면 einzel/index.html이 엽니다.
-   학생 파일은 그 학생의 비밀번호로 암호화되므로 다른 학생은 볼 수 없습니다. 같은 이름의 파일을 다시 올리면 그 자료를 바꿉니다.
+   1:1 수업 학생에게 만든 자료(HTML 문서 하나)를 그 학생에게만 보여 줍니다. 「관리 → 개인 수업 자료」에서 올리면
+     1. 자료를 무작위 열쇠로 잠가 einzel/{id}.bin으로 커밋하고(iv 12바이트 + AES-256-GCM 암호문, 인증 데이터는 id)
+     2. 열쇠와 설명을 그 학생의 학습 저장 기록 soda-einzel에 적습니다(저장 서버 soda-sync의 /kv. 학생 파일의 키로 그 학생의 저장 토큰을 받습니다).
+   학생의 기기는 이 기록을 학습 저장으로 받아 「내 수업」 맨 위에 「개인 수업」을 보입니다. 학생 파일은 바꾸지 않으므로 학생은 다시 로그인하지 않아도 됩니다.
+   기록의 꼴은 index.html의 「개인 수업 자료」에, 자료를 여는 화면은 einzel/index.html에 있습니다. 같은 이름의 파일을 다시 올리면 그 자료를 바꿉니다.
    이름이나 제목에 「선생님용」이 있는 파일은 받지 않습니다(정답이 든 파일을 잘못 올리지 않게). */
-var EZ=null, EZMAX=3000000; /* EZ: 열어 둔 창 {s 학생, nm 이름, l 올린 자료 목록(null이면 읽는 중), f 고른 파일, msg · err 안내} */
+var EZ=null, EZK='soda-einzel', EZMAX=3000000; /* EZ: 열어 둔 창 {s 학생, nm 이름, l 올린 자료(null이면 읽는 중), f 고른 파일, tok 학생의 저장 토큰, msg · err 안내} */
 function ezName(n){return String(n||'').normalize('NFC').replace(/\.html?$/i,'').replace(/\s*\(\d+\)$/,'').trim();} /* 다시 내려받아 이름에 (1)이 붙어도 같은 자료로 봅니다 */
 function ezKb(n){return n<1000000?Math.max(1,Math.round(n/1000))+'KB':(n/1000000).toFixed(1)+'MB';}
-function ezInfo(b){return (Array.isArray(b.einzel)?b.einzel:[]).map(function(x){return {i:x.i,d:x.d,date:x.date,n:new Blob([x.html||'']).size};}).reverse();}
 function ezDraw(){
- var z=EZ, f=z&&z.f, h, d;
+ var z=EZ, f=z&&z.f, dis=working?' disabled':'', h, d;
  if(!z) return;
  if(NT().mode()!=='einzel'){if(z.msg) say(z.msg,z.err); return;} /* 창을 닫은 뒤에 끝났으면 화면 아래쪽 알림으로 */
- h='<p class="note nt-an">올린 자료는 <b>이 학생에게만</b> 보입니다. 학생이 「학습 진행하기」를 누르면 「내 수업」 맨 위에 「개인 수업」으로 나옵니다.</p>';
- if(!z.l) h+=z.err?'':'<div class="nt-empty" role="status">학생 파일을 읽고 있습니다.</div>';
+ h='<p class="note nt-an">올린 자료는 <b>이 학생에게만</b> 보입니다. 학생이 「학습 진행하기」를 누르면 「내 수업」 맨 위에 「개인 수업」으로 나오고, 누르면 사이트 화면으로 열립니다.</p>';
+ if(!z.l) h+=z.err?'':'<div class="nt-empty" role="status">학생의 기록을 읽고 있습니다.</div>';
  else{
-  h+=z.l.length?'<ul class="ezl">'+z.l.map(function(x){d=parseD(x.date); return '<li><span><b>'+esc(x.d||'개인 수업')+'</b><i>'+(d?fmtD(d)+'에 올림 · ':'')+ezKb(x.n)+'</i></span><button type="button" class="btn sm dng" data-e="del" data-i="'+esc(x.i)+'"'+(working?' disabled':'')+'>내리기</button></li>';}).join('')+'</ul>'
+  h+=z.l.length?'<ul class="ezl">'+z.l.slice().reverse().map(function(x){d=parseD(x.t); return '<li><span><b>'+esc(x.d||x.n||'개인 수업')+'</b>'+(d?'<i>'+fmtD(d)+'에 올림</i>':'')+'</span><a class="btn sm" href="einzel/?n='+esc(x.i)+'#'+esc(x.k)+'" target="_blank" rel="noopener">화면 보기</a><button type="button" class="btn sm dng" data-e="del" data-i="'+esc(x.i)+'"'+dis+'>내리기</button></li>';}).join('')+'</ul>'
    :'<div class="nt-empty" style="margin-bottom:12px">올린 자료가 없습니다.</div>';
-  if(f) h+='<div class="nt-form"><h3>'+esc(f.name)+'</h3><p class="note">'+ezKb(f.n)+(z.l.some(function(x){return x.i===f.i;})?' · 이미 올린 같은 이름의 자료를 이 파일로 바꿉니다.':'')+'</p>'
-   +'<label class="fl" for="ezd">버튼 아래에 나올 설명</label><input type="text" id="ezd" maxlength="80" autocomplete="off" value="'+esc(f.d)+'"'+(working?' disabled':'')+'>'
-   +'<div class="nt-fb"><button type="button" class="btn main" data-e="up"'+(working?' disabled':'')+'>올리기</button><button type="button" class="btn" data-e="no"'+(working?' disabled':'')+'>취소</button></div></div>';
-  else h+='<button type="button" class="btn main nt-new" data-e="pick"'+(working?' disabled':'')+'>자료 올리기</button><input type="file" id="ezf" accept=".html,.htm" hidden>';
+  if(f) h+='<div class="nt-form"><h3>'+esc(f.name)+'</h3><p class="note">'+ezKb(f.n)+(z.l.some(function(x){return x.n===f.name;})?' · 이미 올린 같은 이름의 자료를 이 파일로 바꿉니다.':'')+'</p>'
+   +'<label class="fl" for="ezd">버튼 아래에 나올 설명</label><input type="text" id="ezd" maxlength="80" autocomplete="off" value="'+esc(f.d)+'"'+dis+'>'
+   +'<div class="nt-fb"><button type="button" class="btn main" data-e="up"'+dis+'>올리기</button><button type="button" class="btn" data-e="no"'+dis+'>취소</button></div></div>';
+  else h+='<button type="button" class="btn main nt-new" data-e="pick"'+dis+'>자료 올리기</button><input type="file" id="ezf" accept=".html,.htm" hidden>';
  }
  if(z.msg) h+='<p class="ezm'+(z.err?' err':'')+'" role="status">'+esc(z.msg)+'</p>';
  z.bd.innerHTML=h;
 }
 function ezSay(z,m,err){z.msg=m||''; z.err=!!err; if(EZ===z) ezDraw();}
+/* 그 학생의 학습 저장 기록 하나를 주고받습니다(관리자 자료의 syncItem과 같은 방법) */
+async function ezKv(z,item){
+ for(var i=0;;i++){
+  if(!z.tok){
+   await openStudent(z.s);
+   try{z.tok=(await syncPost('/token',await viewKey(z.s))).tok;}
+   catch(e){throw e&&e.status===401?new Error('이 학생의 파일이 방금 바뀌어 아직 확인되지 않습니다. 1~2분 뒤에 다시 하십시오.'):ezErr(e);}
+  }
+  try{return await syncPost('/kv',{tok:z.tok,now:Date.now(),since:2000000000,items:[item]});}
+  catch(e){if(!e||e.status!==401||i) throw ezErr(e); z.tok='';}
+ }
+}
+function ezErr(e){return e&&e.status?new Error('학습 저장 서버가 답하지 않습니다('+e.status+'). 잠시 뒤 다시 하십시오.'):e;}
+async function ezRead(z){ /* 아주 오래된 시각(1)으로 보낸 빈 값은 서버가 받아들이지 않고 가지고 있는 값을 rej로 돌려줍니다 */
+ var x=((await ezKv(z,{k:EZK,v:null,t:1})).rej||[]).filter(function(i){return i.k===EZK&&i.v;})[0], o=null;
+ try{o=x&&JSON.parse(x.v);}catch(e){}
+ return o&&Array.isArray(o.l)?o.l.filter(function(y){return y&&y.i&&y.k;}):[];
+}
+function ezWrite(z,l){return ezKv(z,{k:EZK,v:l.length?JSON.stringify({v:1,l:l}):null,t:Date.now()});}
+async function ezFiles(){ /* 저장소의 einzel/ 폴더에 있는 파일 이름. 없는 파일을 지우려고 하면 커밋이 되지 않습니다 */
+ return ((await ghRead('git/trees/'+GH.branch+':einzel')).tree||[]).map(function(x){return x.path;});
+}
+async function ezLock(html,key,id){
+ var iv=randBytes(12), enc=new TextEncoder(), k=await crypto.subtle.importKey('raw',key,{name:'AES-GCM'},false,['encrypt']);
+ var ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:enc.encode(id)},k,enc.encode(html))), out=new Uint8Array(12+ct.length);
+ out.set(iv,0); out.set(ct,12); return out;
+}
 async function openEinzel(s){
  if(working||!s.password||!NT()) return;
- var x=st[s.fid], z=EZ={s:s,nm:(x&&x.sum&&x.sum.name)||s.name,l:null,f:null,msg:'',err:false,bd:null};
+ var x=st[s.fid], z=EZ={s:s,nm:(x&&x.sum&&x.sum.name)||s.name,l:null,f:null,tok:'',msg:'',err:false,bd:null};
  NT().show({title:z.nm+' · 개인 수업 자료',mode:'einzel',render:function(bd){z.bd=bd; bd.onclick=onEinzel; bd.onchange=function(e){if(e.target.id==='ezf') ezPick(e.target.files[0]);}; bd.oninput=function(e){if(e.target.id==='ezd'&&z.f) z.f.d=e.target.value;}; ezDraw();}});
- try{z.l=ezInfo(await openStudent(s)); ezSay(z);}catch(e){ezSay(z,msgOf(e),true);}
+ try{z.l=await ezRead(z); ezSay(z);}catch(e){ezSay(z,msgOf(e),true);}
 }
 function onEinzel(e){
  var b=e.target.closest('[data-e]'), z=EZ, a=b&&b.dataset.e; if(!b||!z||working) return;
  if(a==='pick') $('#ezf').click();
  else if(a==='no'){z.f=null; ezSay(z);}
- else if(a==='up') ezUpload(z);
- else if(a==='del'&&window.confirm(z.nm+' 학생의 「개인 수업」에서 이 자료를 내립니다.\n계속하시겠습니까?')) ezSave(z,function(l){return l.filter(function(x){return x.i!==b.dataset.i;});},'자료를 내렸습니다. 1~2분 뒤 학생 화면에서 사라집니다.');
+ else if(a==='up') ezSave(z,z.f,'');
+ else if(a==='del'&&window.confirm(z.nm+' 학생의 「개인 수업」에서 이 자료를 내립니다.\n계속하시겠습니까?')) ezSave(z,null,b.dataset.i);
 }
 async function ezPick(f){
  var z=EZ, t, x, m, n; if(!f||!z) return;
  try{
   n=ezName(f.name);
-  if(f.size>EZMAX) throw new Error('파일이 너무 큽니다('+ezKb(f.size)+'). 학생이 로그인할 때마다 함께 받으므로 3MB까지만 올립니다.');
+  if(f.size>EZMAX) throw new Error('파일이 너무 큽니다('+ezKb(f.size)+'). 3MB까지만 올립니다.');
   t=await f.text(); x=new DOMParser().parseFromString(t,'text/html'); m=x.querySelector('meta[name="description"]');
   if(!/<(!doctype html|html|head|body)[\s>]/i.test(t)) throw new Error('HTML 파일이 아닙니다.');
   if(/선생님용/.test(n+' '+x.title)) throw new Error('선생님용 파일입니다. 정답이 들어 있으므로 학생에게 올리지 않습니다.');
-  z.f={name:n,i:fnv(n),n:f.size,html:t,d:((m&&m.content)||x.title||n).trim().slice(0,80)}; ezSay(z);
+  z.f={name:n,n:f.size,html:t,d:((m&&m.content)||x.title||n).trim().slice(0,80)}; ezSay(z);
  }catch(e){z.f=null; ezSay(z,msgOf(e),true);}
 }
-function ezUpload(z){
- var f=z.f, neu={i:f.i,d:f.d.trim(),date:ymd(new Date()),html:f.html};
- ezSave(z,function(l){return l.filter(function(x){return x.i!==neu.i;}).concat([neu]);},'올렸습니다. 1~2분 뒤 학생의 「내 수업」에 나옵니다. 이미 로그인해 있는 학생은 로그아웃하고 다시 로그인하면 보입니다.');
-}
-/* 학생 파일의 가장 최근 내용을 받아 목록만 바꾸고 다시 올립니다. 다른 기록은 그대로입니다 */
-async function ezSave(z,neu,done){
- var s=z.s, buf, b;
+/* f: 올릴 파일(없으면 i 자료를 내림). 올릴 때는 파일을 먼저 커밋하고 기록을 고치고, 내릴 때는 기록을 먼저 고치고 파일을 지웁니다 */
+async function ezSave(z,f,i){
+ var l, raus, files, id, key;
  if(!token){ezSay(z,'GitHub 토큰이 필요합니다. 이 창을 닫고 관리자 화면 아래 「학생 관리 → GitHub 토큰」에 입력하십시오.',true); return;}
  busy(true); ezSay(z,'저장소 상태를 확인하고 있습니다.');
  try{
-  await dirList(true); buf=await fetchFile(s.fid);
-  try{b=await openFile(s.fid,s.password,buf);}catch(e){throw new Error('저장된 비밀번호로 학생 파일을 열지 못했습니다. 비밀번호를 다시 연결하십시오.');}
-  b.einzel=neu(Array.isArray(b.einzel)?b.einzel:[]); if(!b.einzel.length) delete b.einzel;
-  ezSay(z,'저장소에 올리고 있습니다.');
-  await ghCommit([{path:'data/'+s.fid+'.bin',bytes:await encryptBundle(withPad(b),s.password,s.fid)}],'데이터 갱신');
-  st[s.fid]={state:'ok',sum:summarize(b)}; z.l=ezInfo(b); z.f=null; z.msg=done; z.err=false;
+  l=await ezRead(z); files=await ezFiles();
+  raus=l.filter(function(x){return f?x.n===f.name:x.i===i;}); l=l.filter(function(x){return raus.indexOf(x)<0;});
+  raus=raus.map(function(x){return x.i+'.bin';}).filter(function(n){return files.indexOf(n)>=0;}).map(function(n){return {path:'einzel/'+n,del:true};});
+  ezSay(z,f?'저장소에 올리고 있습니다.':'내리고 있습니다.');
+  if(f){
+   id=hex10(); key=randBytes(32);
+   await ghCommit([{path:'einzel/'+id+'.bin',bytes:await ezLock(f.html,key,id)}].concat(raus),'데이터 갱신');
+   l.push({i:id,k:b64(key).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),d:f.d.trim(),t:ymd(new Date()),n:f.name});
+   await ezWrite(z,l);
+  }else{
+   await ezWrite(z,l); if(raus.length) await ghCommit(raus,'데이터 갱신');
+  }
+  z.l=l; z.f=null; z.err=false; z.msg=f?'올렸습니다. 1~2분 뒤부터 학생의 「내 수업」에서 열립니다. 학생이 다시 로그인하지 않아도 됩니다.':'자료를 내렸습니다.';
  }catch(e){z.msg=msgOf(e); z.err=true;}
- finally{busy(false); renderTable(); ezSay(z,z.msg,z.err);}
+ finally{busy(false); ezSay(z,z.msg,z.err);}
 }
 /* 휴강: 관리자 파일의 명단에만 적습니다(hold 휴강 시작일, 풀면 back 복귀일). 학생 파일은 바꾸지 않으므로 학생의 로그인과 화면은 그대로입니다 */
 async function toggleHold(s){
