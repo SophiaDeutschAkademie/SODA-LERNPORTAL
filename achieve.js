@@ -4,27 +4,32 @@
    - "성취 평가" 탭: 학생이 과제 이행률, 정답률, 추가 자습, 단어 암기 등을 바꿔 가며 직접 계산합니다.
    계산은 모두 이 브라우저 안에서 하고, 어떤 값도 밖으로 보내지 않습니다. 계산에 쓰는 기록과 값을 정한 까닭은 README 「성취 평가」에 있습니다.
 
+   과정 기간은 학원 홈페이지의 수업 안내와 같게 A2 8주 · B1 12주 · B2 20주입니다(아래 levels 의 wk).
    한 레벨에 도달했다고 보는 기준(수료 기준)은 네 가지를 모두 채운 때입니다.
-   1) 과제(p): 그 과정에서 얻은 과제 점수(이행률 × 정답률)의 합이 과정 과제 전체의 64% 이상
-   2) 영역별 점수(a): 여섯 영역(과 말하기) 하나하나가 과정 과제의 48% 이상(과제의 80%를 내고 60%를 맞힌 값)
-   3) 필수 단어(v): 기억하는 단어와 수업·과제에서 익힌 단어의 합이 시험용 단어 누계(A2 1,608 · B1 3,205 · B2 4,205)의 80% 이상
-   4) 학습 시간(h): 레벨마다 정한 최소 학습 시간 이상
+   1) 과제(p): 그 과정에서 얻은 과제 점수(이행률 × 정답률)의 합이 과정 기간에 나오는 과제의 64% 이상
+   2) 영역별 점수(a): 여섯 영역(과 말하기) 하나하나가 과정 기간에 나오는 과제의 48% 이상(과제의 80%를 내고 60%를 맞힌 값)
+   3) 필수 단어(v): 기억하는 단어와 수업·과제에서 익힌 단어의 합이 레벨마다 정한 수(아래 vn) 이상
+   4) 학습 시간(h): 레벨마다 정한 최소 학습 시간(아래 minRatio) 이상
+   3)과 4)는 기준 학생(과제의 80%를 내고 80%를 맞히며 단어를 하루 10개 외움)이 과정 기간을 마칠 때까지 쌓는 양의 85%입니다.
    모의고사와 훈련 점수가 있으면 그 영역에서 지금까지 채운 만큼을 시험 점수와 섞어 고칩니다(높으면 앞당겨지고 낮으면 늦어짐).
    추가 자습은 과제 점수가 쌓이는 빠르기에 곱합니다. 한 주에 쌓이는 점수는 한 챕터 분량까지입니다.
    화면에 나오는 예상은 값을 200번 바꾸어 계산한 결과의 가운데 값입니다(아래 「예상과 범위」). */
 (function(){
 'use strict';
-/* 챕터를 더하거나 과제 분량을 바꾸면 아래 levels 의 값을 함께 고칩니다.
-   ch: 그 과정의 챕터 수(한 주에 한 챕터), hw: 한 챕터 과제의 평균 시간(분, Übungen 의 4일 계획에 적힌 시간), classMin: 한 주 수업 시간(80분 + 50분),
+/* 과정 기간, 과제 분량, 단어장을 바꾸면 아래 levels 의 값을 함께 고칩니다.
+   wk: 과정 기간(주). 학원 홈페이지의 수업 안내에 적힌 기간과 같게 둡니다. 한 주에 한 챕터를 하므로 그 기간에 하는 챕터 수이기도 합니다.
+       학습 앱에 올라와 있는 챕터 수(A2 18 · B1 24 · B2 21)가 아니므로 챕터를 더해도 바꾸지 않습니다.
+   hw: 한 챕터 과제의 평균 시간(분, Übungen 의 4일 계획에 적힌 시간), classMin: 한 주 수업 시간(80분 + 50분),
    vt: 시험용 단어 누계(SODA-Lehrwerk vokalab/data/words.js 에서 x 가 붙은 단어 수를 레벨 순서로 더한 값) */
-var C={"wpm":4.333333333333333,"gramMonths":2.0,"gramClassH":21.3333,"gramHwH":41.3472,"gramSessions":16,"classMin":130,"a1":{"need":168.0,"g":0.3403,"c":1.0},"saving":0.5,"rho":2.5,"crit":{"theta":0.64,"hRef":0.8,"sRef":0.8,"mulRef":0.75},"levels":[{"name":"A2","hw":258.9,"ch":18,"need":168.0,"g":0.3403,"c":0.9242,"vt":1608,"minRatio":0.5952},{"name":"B1","hw":271.5,"ch":24,"need":264.0,"g":0.3369,"c":0.692,"vt":3205,"minRatio":0.5778},{"name":"B2","hw":322.1,"ch":21,"need":240.0,"g":0.3566,"c":0.375,"vt":4205,"minRatio":0.7143}]};
+var C={"wpm":4.333333333333333,"gramMonths":2.0,"gramClassH":21.3333,"gramHwH":41.3472,"gramSessions":16,"classMin":130,"a1":{"need":168.0,"g":0.3403,"c":1.0},"saving":0.5,"rho":2.5,"crit":{"theta":0.64,"hRef":0.8,"sRef":0.8,"mulRef":0.75},"levels":[{"name":"A2","hw":258.9,"wk":8,"need":168.0,"g":0.3403,"c":0.9242,"vt":1608},{"name":"B1","hw":271.5,"wk":12,"need":264.0,"g":0.3369,"c":0.692,"vt":3205},{"name":"B2","hw":322.1,"wk":20,"need":240.0,"g":0.3566,"c":0.375,"vt":4205}]};
 /* 기록에서 앞으로의 흐름을 구할 때 쓰는 값(근거는 README 「값을 정한 까닭」) */
 var X={
  win:16,                                    /* 과제와 점수를 보는 기간(주) */
  hlH:4,hlS:6,hlB:8,hlW:2,hlE:3,hlT:8,       /* 기록의 비중이 절반이 되는 데 걸리는 주 수: 이행률, 점수, 점수의 변화, 단어, 자습 시간, 시험 점수 */
  phi:0.92,tb:0.008,sig:0.06,bmax:0.0104,    /* 점수의 변화: 한 주마다 92%로 줄어들게 하고, 한 주 0.8%p 안팎을 보통으로 봅니다. 모두 더해 12%p까지 */
  amin:0.75,                                 /* 영역 하나가 채워야 하는 몫: 과제 기준(64%)의 75% = 48% */
- cov:0.8,                                   /* 필수 단어 가운데 기억해야 하는 비율 */
+ cov:0.8,                                   /* 끝낸 단어장에서 기억하는 것으로 보는 비율 */
+ fit:0.85,                                  /* 필수 단어와 최소 학습 시간의 기준: 기준 학생이 과정 기간을 마칠 때까지 쌓는 양의 85% */
  ret0:0.75,retN:20,                         /* 외운 단어를 복습 때 기억하는 비율의 기본값과 그 무게(단어 수) */
  tau0:1.5,tauN:100,                         /* 단어 하나에 드는 시간(분)의 기본값과 그 무게(단어 수) */
  pass:0.6,start:0.3,tadj:0.05,omax:0.7      /* 시험 점수: 60%면 그 영역을 채운 것, 30%면 과정을 시작하는 것. 훈련 점수에 더하는 값, 시험 점수를 섞는 비율의 위쪽 끝 */
@@ -48,6 +53,14 @@ function mean(a){var t=0,i;for(i=0;i<a.length;i++)t+=a[i];return a.length?t/a.le
 function half(w,hl){return Math.pow(0.5,w/hl);}   /* w주 전 기록의 비중 */
 function copy(o){var r={},k;for(k in o)r[k]=o[k];return r;}
 
+/* 레벨마다의 필수 단어 수(vn, 누계)와 최소 학습 시간(minRatio, 기준 시간에 대한 비율)을 과정 기간(wk)에서 구합니다.
+   기준 학생: 과제의 80%를 내고 80%를 맞히며, 단어를 한 주에 70개 외워 75%를 기억하고 단어 하나에 1.5분을 씀(기록이 없을 때의 값과 같음).
+   V는 이 학생이 문법 과정부터 쌓는 단어(기억하는 단어 + 수업·과제에서 익힌 단어), T는 문법 과정 뒤의 학습 시간(문법 과정에서 외운 단어의 시간 포함)입니다 */
+(function(){
+ var h=C.crit.hRef, wr=W_DEF*X.ret0, vt=W_DEF*X.tau0/60, V=wr*GW+C.rho*(C.gramClassH+h*C.gramHwH), T=vt*GW, R=reqs(h,0);
+ LV.forEach(function(L,i){var cw=L.tRef/60; V+=(wr+C.rho*cw)*L.wk; T+=(cw+vt)*L.wk; L.vn=10*Math.round(X.fit*V/10); L.minRatio=X.fit*T/R.ref[i];});
+})();
+
 /* ---------- 계산 ---------- */
 /* 문법 과정의 부스터와 학습 시간의 범위(누계): 최소, 기준 */
 function reqs(h,e){
@@ -55,11 +68,11 @@ function reqs(h,e){
  var k=C.saving*m, redA1=C.a1.need*C.a1.g*C.a1.c*k;
  var red=[redA1+LV[0].need*LV[0].g*LV[0].c*k, LV[1].need*LV[1].g*LV[1].c*k, LV[2].need*LV[2].g*LV[2].c*k];
  var base=[C.a1.need+LV[0].need, LV[1].need, LV[2].need], ref=[], mn=[], acc=0, i;
- for(i=0;i<3;i++){acc+=base[i]-red[i];ref.push(acc*C.crit.mulRef);mn.push(acc*C.crit.mulRef*LV[i].minRatio);}
+ for(i=0;i<3;i++){acc+=base[i]-red[i];ref.push(acc*C.crit.mulRef);mn.push(ref[i]*(LV[i].minRatio||0));}
  return {m:m,surplus:surplus,ref:ref,min:mn};
 }
 /* 지금까지 외운 단어 가운데 기억하는 단어: 복습에서 다시 맞힌 단어(c)는 모두, 나머지는 기억 비율(ret)만큼. 레벨마다 그 레벨의 필수 단어 수까지 인정합니다.
-   끝낸 단어장(full)은 그 레벨에 필요한 만큼은 기억하는 것으로 봅니다 */
+   끝낸 단어장(full)은 적어도 80%(X.cov)는 기억하는 것으로 봅니다 */
 function keptWords(Vk,ret){var t=0,j,x,k;for(j=0;j<3;j++){x=Vk[j];k=x.c+ret*(x.v-x.c);if(x.full)k=Math.max(k,X.cov*INC[j]);t+=Math.min(INC[j],k);}return t;}
 function knownHours(Vk,from,tau){var t=0,j;for(j=from;j<3;j++)t+=Math.min(INC[j],Vk[j].v);return t*tau/60;}
 /* 지금 점수의 변화(b, 한 주)가 이어질 때 t주 뒤까지 달라지는 점수. 변화는 한 주마다 phi배로 줄어듭니다 */
@@ -85,11 +98,11 @@ function project(pos,p){
  var W=G?0:(pos.W||0), rem=G?Math.max(0,GW-(pos.g0||0)):0, cw0=(C.classMin+p.h*LV[first].hw+p.e)/60;
  /* 지금(문법 과정 학생은 A2 과정을 시작하는 때)의 학습 시간 H, 기억하는 단어 V, 수업·과제에서 익힌 단어 U */
  if(first===0) st={H:R.surplus+cw0*W+(Vk?knownHours(Vk,0,p.tau)+vt*rem:vt*(GW+W)),V:Vk?keptWords(Vk,p.ret)+wr*rem:wr*(GW+W),U:C.rho*(cwg*GW+cw0*W)};
- else st={H:R.min[first-1]+cw0*W+(Vk?knownHours(Vk,first,p.tau):vt*W),V:Vk?keptWords(Vk,p.ret):X.cov*LV[first-1].vt+wr*W,U:C.rho*cw0*W};
+ else st={H:R.min[first-1]+cw0*W+(Vk?knownHours(Vk,first,p.tau):vt*W),V:Vk?keptWords(Vk,p.ret):LV[first-1].vn+wr*W,U:C.rho*cw0*W};
  st.t=rem;
  var cb=mean(p.c), hs=cb>0?p.h/cb:0;        /* 영역을 빼고 낸 과제까지 센, 과제를 낸 비율 */
  for(i=first;i<3;i++){
-  var L=LV[i], cw=(C.classMin+p.h*L.hw+p.e)/60, rH=cw+vt, rV=wr+C.rho*cw, cur=(i===first&&!G), tgt=TH*L.ch, mn=X.amin*tgt;
+  var L=LV[i], cw=(C.classMin+p.h*L.hw+p.e)/60, rH=cw+vt, rV=wr+C.rho*cw, cur=(i===first&&!G), tgt=TH*L.wk, mn=X.amin*tgt;
   var drop=(p.drop||0)*(i-first), hi=hs*((i>first&&p.late)||1), ts=(p.tests&&p.tests[i])||[], nA=(p.sp!=null||ts[6])?7:6;
   var P=[0,0,0,0,0,0], Q=[0,0,0,0,0,0,0], ka=[0,0,0,0,0,0], k7=1+p.e/L.tRef, ta=[0,0,0,0,0,0,0], bs=[0,0,0,0,0,0,0], m4=[0,0,0,0,0,0,0], m1=[0,0,0,0,0,0], s1, t1, left=0, tl=0, r1, q, x, sf, pw, flat, r0=null;
   for(a=0;a<6;a++){P[a]=cur&&pos.P?pos.P[a]:0;Q[a]=cur&&pos.Q?pos.Q[a]:0;ka[a]=1+p.e*p.ek[a]*6/L.tRef;}
@@ -116,7 +129,7 @@ function project(pos,p){
    tl++; pw*=X.phi; sf+=pw;
   }
   var dA=0, ga=0; for(a=0;a<nA;a++) if(ta[a]>dA){dA=ta[a];ga=a;}
-  var nv=X.cov*L.vt-st.V-st.U, dV=nv<=EPS?0:(rV>0?nv/rV:Infinity);
+  var nv=L.vn-st.V-st.U, dV=nv<=EPS?0:(rV>0?nv/rV:Infinity);
   var nh=R.min[i]-st.H, dH=nh<=EPS?0:nh/rH;
   var d=Math.max(t1,dA,dV,dH);
   if(!isFinite(d)){out.push({i:i,ok:false,gate:t1===Infinity?'p':dA===Infinity?'a':'v',ga:ga,rate:r0,P0:P0,target:tgt});break;}
@@ -549,7 +562,7 @@ function analyze(d,rec){
    if(g.length<2) return a<6?(mine.length+pn)*z:null;
    return pn*ps+mine.length*(m*g.length+z)/(g.length+1);
   });
-  o.kind='reg'; o.cur=cur; o.pos={start:cur,W:W,P:P,Q:Q,Vk:Vk}; o.subs=subs.length; o.inLevel=mine.length; o.prior=pn; o.target=TH*LV[cur].ch;
+  o.kind='reg'; o.cur=cur; o.pos={start:cur,W:W,P:P,Q:Q,Vk:Vk}; o.subs=subs.length; o.inLevel=mine.length; o.prior=pn; o.target=TH*LV[cur].wk;
   if(dated.length&&accAll!=null){
    function row(x){return {x:(now-x.t)/(7*DAY),y:x.acc,a:x.a,u:x.L===cur?1:0.5};}
    var sc=dated.filter(function(x){return x.acc!=null&&now-x.t<X.win*7*DAY;}), inl=sc.filter(function(x){return x.L===cur;});
@@ -736,7 +749,7 @@ function rowsOf(A,v,P,eff){
  }
  if(V.Vk){
   t=A.pos&&A.pos.start!=='G'?A.pos.start:0; n=keptWords(V.Vk,v.r/100);
-  add('외운 단어',ko(V.Vk.reduce(function(p,x,i){return p+Math.min(INC[i],x.v);},0))+'개',V.lists.map(function(x,i){return x.v||x.full?NAMES[i]+' '+(x.full?'끝냄':ko(Math.min(INC[i],x.v))+'/'+ko(INC[i])):'';}).filter(Boolean).join(' · ')+'. 기억하는 단어로는 '+ko(n)+'개이고 '+NAMES[t]+'에 필요한 단어는 '+ko(X.cov*LV[t].vt)+'개입니다.',null,'지금 위치');
+  add('외운 단어',ko(V.Vk.reduce(function(p,x,i){return p+Math.min(INC[i],x.v);},0))+'개',V.lists.map(function(x,i){return x.v||x.full?NAMES[i]+' '+(x.full?'끝냄':ko(Math.min(INC[i],x.v))+'/'+ko(INC[i])):'';}).filter(Boolean).join(' · ')+'. 기억하는 단어로는 '+ko(n)+'개이고 '+NAMES[t]+'에 필요한 단어는 '+ko(LV[t].vn)+'개입니다.',null,'지금 위치');
  }
  add('한 주에 외우는 단어',v.w+'개',V.how==='live'?'VOKALAB에 저장된 최근 '+V.win.weeks+'주의 기록. 최근일수록 크게 셉니다.':V.how==='rep'?'최근 VOKA 리포트 '+V.win.n+'개에 적힌 단어 수':'단어 기록이 없어 기준값을 씁니다.',V.how?ef(function(p){p.w=W_DEF;}):null,V.how?'기준 70개':'',!V.how);
  add('단어 기억 비율',v.r+'%',V.retN?'「오늘 복습」에서 다시 본 단어 '+ko(V.retN)+'개 가운데 맞힌 비율'+(V.retN<100?'. 100개가 되기 전에는 기본값 75% 쪽에 가깝습니다':'')+'.':'「오늘 복습」 기록이 없어 기준값을 씁니다.',V.retN?ef(function(p){p.ret=X.ret0;}):null,V.retN?'기준 75%':'',!V.retN);
@@ -852,11 +865,12 @@ function render(pane,d,rec){
   +(V.how?'':' 단어 기록이 없어 단어 암기는 주 '+W_DEF+'개로 두었습니다.')+' 학습량으로 계산한 예상이고, 같은 학습량으로도 결과는 사람마다 다릅니다.</p>';
  h+='</section>';
  h+='<details class="card ach-d"><summary>계산 기준</summary><ul>'
+  +'<li><b>과정 기간.</b> A2 '+LV[0].wk+'주, B1 '+LV[1].wk+'주, B2 '+LV[2].wk+'주이고 한 주에 한 챕터를 합니다. 과제의 80%를 내고 80%를 맞히며 단어를 하루 '+Math.round(W_DEF/7)+'개씩 외우면 이 기간에 도달하는 것으로 계산합니다. 더 많이 하면 빨라지고 덜 하면 늦어집니다.</li>'
   +'<li>한 레벨에 도달했다고 보는 때는 아래 네 가지를 모두 채운 때입니다.</li>'
-  +'<li><b>과제.</b> 그 과정에서 얻은 과제 점수(이행률 × 정답률)의 합이 과정 과제 전체의 '+pct(TH)+'% 이상입니다. 과제의 80%를 내고 80%를 맞히면 과정을 한 번 들은 때 채웁니다(A2 '+LV[0].ch+'주, B1 '+LV[1].ch+'주, B2 '+LV[2].ch+'주). 점수가 더 높으면 과정 중간에 채우고, 낮으면 과정을 더 들어야 합니다. 영역을 빼고 낸 과제는 낸 영역만큼만 셉니다.</li>'
-  +'<li><b>영역별 점수.</b> 문법, 어휘, 독해, 듣기, 문장 만들기, 작문 하나하나가 과정 과제의 '+pct(TH*X.amin)+'% 이상입니다. 과제의 80%를 내고 그 영역을 60% 맞힌 값이며, 60%는 Goethe와 telc 시험의 합격선입니다. 말하기 점수가 있으면 말하기도 봅니다.</li>'
-  +'<li><b>필수 단어.</b> 기억하는 단어와 수업·과제에서 익힌 단어를 더한 수가 시험용 단어 누계의 '+pct(X.cov)+'% 이상입니다. 시험용 단어는 A2까지 '+ko(LV[0].vt)+'개, B1까지 '+ko(LV[1].vt)+'개, B2까지 '+ko(LV[2].vt)+'개입니다. 기억하는 단어는 외운 단어에 단어 기억 비율을 곱한 수이고, 복습에서 다시 맞힌 단어는 모두 기억하는 것으로 셉니다. 더 높은 단어장을 하고 있으면 그 아래 단어장은 끝낸 것으로 봅니다.</li>'
-  +'<li><b>학습 시간.</b> 수업, 과제, 단어 암기, 자습 시간을 더한 값이 레벨마다 정한 최소 학습 시간 이상입니다.</li>'
+  +'<li><b>과제.</b> 그 과정에서 얻은 과제 점수(이행률 × 정답률)의 합이 과정 기간에 나오는 과제의 '+pct(TH)+'% 이상입니다. 점수가 더 높으면 과정 중간에 채우고, 낮으면 과정을 더 들어야 합니다. 영역을 빼고 낸 과제는 낸 영역만큼만 셉니다.</li>'
+  +'<li><b>영역별 점수.</b> 문법, 어휘, 독해, 듣기, 문장 만들기, 작문 하나하나가 과정 기간에 나오는 과제의 '+pct(TH*X.amin)+'% 이상입니다. 과제의 80%를 내고 그 영역을 60% 맞힌 값이며, 60%는 Goethe와 telc 시험의 합격선입니다. 말하기 점수가 있으면 말하기도 봅니다.</li>'
+  +'<li><b>필수 단어.</b> 기억하는 단어와 수업·과제에서 익힌 단어를 더한 수가 A2 '+ko(LV[0].vn)+'개, B1 '+ko(LV[1].vn)+'개, B2 '+ko(LV[2].vn)+'개 이상입니다. 하루 '+Math.round(W_DEF/7)+'개씩 외우는 학생이 과정 기간을 마칠 때 아는 단어의 '+pct(X.fit)+'%입니다. 시험용 단어 전체는 A2까지 '+ko(LV[0].vt)+'개, B1까지 '+ko(LV[1].vt)+'개, B2까지 '+ko(LV[2].vt)+'개입니다. 기억하는 단어는 외운 단어에 단어 기억 비율을 곱한 수이고, 복습에서 다시 맞힌 단어는 모두 기억하는 것으로 셉니다. 더 높은 단어장을 하고 있으면 그 아래 단어장은 끝낸 것으로 봅니다.</li>'
+  +'<li><b>학습 시간.</b> 수업, 과제, 단어 암기, 자습 시간을 더한 값이 레벨마다 정한 최소 학습 시간 이상입니다. 같은 학생이 과정 기간에 공부하는 시간의 '+pct(X.fit)+'%입니다.</li>'
   +'<li><b>시험 점수.</b> 지금 과정과 같은 레벨의 모의고사, 독해 · 듣기 훈련, 말하기 평가 점수가 있으면 그 영역에서 지금까지 채운 만큼을 시험 점수와 섞어 고칩니다. 60%면 그 영역을 다 채운 것, 30%면 과정을 막 시작한 것으로 봅니다. 시험을 많이 볼수록, 최근에 볼수록 크게 반영합니다('+pct(X.omax)+'%까지).</li>'
   +'<li><b>추가 자습.</b> 자습을 하면 그 영역의 과제 점수가 그만큼 빨리 쌓이는 것으로 계산합니다. 한 주에 쌓이는 점수는 한 챕터 분량까지입니다.</li>'
   +'<li><b>시작 위치.</b> B1, B2 과정은 그 과정에 들어올 때 이전 레벨의 필수 단어와 최소 학습 시간을 채운 것으로 봅니다. 다만 단어 기록으로 보아 이전 레벨의 단어장을 아직 하고 있으면 남은 단어도 외워야 하는 것으로 계산합니다.</li>'
