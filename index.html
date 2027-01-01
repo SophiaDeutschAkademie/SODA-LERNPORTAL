@@ -164,7 +164,7 @@ iframe#rf,iframe#rfz,iframe#vf,iframe#gf,iframe#xf,iframe#trf{display:block;widt
 .golist li.big a:hover .ds,.golist li.big a:focus-visible .ds{color:#fff}
 .golist li.my a{min-height:116px;padding:22px 20px}
 .golist li.my b{font-size:26px}
-/* 내 수업 · 단어 학습 · 시험 코치 · 추가 학습 묶음, 접어 둔 다른 수업 자료.
+/* 내 수업 · 단어 학습 · 학습 코치 · 추가 학습 묶음, 접어 둔 다른 수업 자료.
    묶음마다 색이 하나씩 있습니다: --c 배너 바탕과 묶음 제목, --ch 배너에 마우스를 올렸을 때, --ct 배너의 설명 글씨, --cl 옅은 바탕(내 수업의 작은 버튼).
    청록은 Lehrwerk 목차의 Vokalab 타일과 같은 색입니다 */
 .gsec{margin-top:22px}
@@ -1513,12 +1513,12 @@ function viewHub(){
  $('#hgo').addEventListener('click',function(){route('learn');});
  window.scrollTo(0,0);
 }
-/* 학습 진행하기: 위에서부터 내 수업 → 단어 학습(VOKALAB) → 시험 코치(눈치코치) → 추가 학습(LEHRWERK) 순서입니다. 누르면 새 창(새 탭)에서 열립니다.
+/* 학습 진행하기: 위에서부터 내 수업 → 단어 학습(VOKALAB) → 학습 코치(눈치코치) → 추가 학습(LEHRWERK) 순서입니다. 누르면 새 창(새 탭)에서 열립니다.
    LEARN은 학습 앱 목록입니다(관리자 화면의 수업 바로가기도 이 목록을 이 순서로 씁니다). 주소는 같은 사이트(github.io) 안의 경로입니다. probe가 있는 항목은 그 주소가 실제로 열릴 때만 연결합니다 */
 var LEARN=[
  {k:'lw',t:'LEHRWERK',d:'문법 · 읽기 · 듣기 · 쓰기 · 말하기 훈련 · 모의고사',u:'/SODA-Lehrwerk/#inhalt',big:1},
  {k:'vk',t:'VOKALAB',d:'독일어 단어장 A1–C1',u:'/SODA-Lehrwerk/vokalab/',big:1},
- {k:'nk',t:'눈치코치',d:'시험일까지 날마다 할 것을 정해 주는 AI 코치, A1–C1',u:'/SODA-LERNPORTAL/nunchikochi/',big:1},
+ {k:'nk',t:'눈치코치',d:'목표까지 날마다 할 것을 정해 주는 AI 코치, A1–C1',u:'/SODA-LERNPORTAL/nunchikochi/',big:1},
  {k:'gr',t:'SODA GRAMMATIK',d:'문법 16 Lektion · 연습문제 · 복습 · 과제',u:'/SODA-GRAMMATIK-KURS/#toc'},
  {k:'zdz',t:'Zwischen den Zeilen',d:'독해 텍스트 · 빈칸 채우기 · 문법',u:'/ZdZ/inhalt.html'},
  {k:'a2',t:'SODA A2',d:'A2 과정 챕터와 과제',u:'/SODA-A2/#list'},
@@ -1588,7 +1588,7 @@ function viewLearn(){
    ?sec('my','내 수업',list(mine.map(function(x,i){return learnLi(x,i===0||(zt.length&&!eigen.length)?'big':'neben');}),mine.length<2?'':eigen.length?(mine.length===2?'two':''):zt.length?'pair':'two')+more('다른 수업 자료 보기',false))
    :sec('my','수업 자료',more('수업 자료 모두 보기',!known)))
   +sec('vk','단어 학습',list([learnLi(learnBy('vk'))]))
-  +sec('nk','시험 코치',list([learnLi(learnBy('nk'))]))
+  +sec('nk','학습 코치',list([learnLi(learnBy('nk'))]))
   +sec('lw','추가 학습','<p class="gnote">수업과 단어 학습을 마친 뒤 LEHRWERK에서 다양한 독일어 학습을 추가로 하십시오.</p>'+list([learnLi(learnBy('lw'))]))
   +spLine()+'</section>';
  $('#out').addEventListener('click',leave);
