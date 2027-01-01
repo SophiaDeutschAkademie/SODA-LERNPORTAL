@@ -233,6 +233,7 @@ Sophia Deutsch Akademie 학습 포탈입니다. 학생이 로그인해서 자신
 
 목표까지 날마다 할 것을 정해 주고, 공부하다가 모르는 것을 바로 물을 수 있는 AI 코치입니다(2027-01-01 선생님 요청). 학원 수강생은 학습 포탈 아이디로 무료로 씁니다. 학생마다 기록이 따로입니다.
 
+- **지금은 닫혀 있습니다(2027-01-02 선생님 요청).** `nunchikochi/index.html`은 「준비 중」 화면입니다. 서버는 Worker 변수 `ZU`가 있는 동안 학생의 요청을 모두 거절하고 알림도 보내지 않습니다. 학생 기록은 서버에 그대로 있습니다. 다시 열 때는 새 화면을 `main`에 합치고, Cloudflare의 `soda-nunchikochi` → Settings → Variables and Secrets에서 `ZU`를 지웁니다. 닫기 전 화면은 커밋 `c941568`의 `nunchikochi/index.html`입니다. 아래 설명은 열려 있을 때의 것입니다.
 - **여는 곳.** 학습 진행하기의 「학습 코치」, 관리자 화면의 수업 바로가기, 또는 주소 `https://sophiadeutschakademie.github.io/SODA-LERNPORTAL/nunchikochi/`입니다. 로그인이 없으면 포탈의 로그인 화면으로 갔다가 돌아옵니다. 선생님은 관리자 화면에서 눌러 선생님 통과 로그인으로 엽니다(선생님 기록이 따로 생기고 학생 기록은 보이지 않습니다).
 - **고를 수 있는 시험.** 목표 레벨 A1–C1과 시험(Goethe, telc, ÖSD, DTZ, TestDaF)을 처음에 고르고, 나중에 기록 화면의 「시험과 시험일」에서 바꿉니다. 포탈의 레벨 · 반과 시험 종류로 미리 골라 둡니다.
 - **공부하는 자료.** SODA-Lehrwerk의 자료를 레벨마다 옮겨 담은 것입니다: 시험용 단어, 읽기(Lesetraining), 듣기(Hörtraining. 소리는 Lehrwerk의 파일을 그대로 재생), 쓰기(Schreibtraining), 대화문(Sprechtraining), 문법 46과(Syntalab)와 문제, 시험마다 말하기 과제(말하기 연습). Goethe A1과 C1의 말하기 과제는 말하기 연습에 없어 새로 쓴 것입니다(`tools/nunchikochi/eigen.py`).
