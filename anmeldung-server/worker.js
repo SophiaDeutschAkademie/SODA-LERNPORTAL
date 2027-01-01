@@ -201,7 +201,7 @@ async function limit(env, request, now) {
    - 바꾼 시각은 신청 시각입니다. 그 뒤에 관리자가 시간표 집계에서 고치거나 지운 것은 덮어쓰지 않습니다. 같은 사람이 같은 달 · 같은 반에 다시 내면 새 시간표로 바뀝니다.
    - 신청마다 한 번만 올립니다(pl). 올리지 못하면 다음 신청이나 신청 페이지가 열릴 때 다시 합니다.
    plansOf는 화면(anmeldung.js)의 plansOf와 같은 규칙입니다. 고치면 두 곳을 함께 고칩니다 */
-const TEACH = ['TestDaF 대비반', '생활 회화반']; // 강사가 온라인으로 하는 수업. 시간표 집계에서 저마다 한 반입니다
+const TEACH = ['TestDaF 대비반', 'DTZ 대비반', '생활 회화반']; // 강사가 온라인으로 하는 수업. 시간표 집계에서 저마다 한 반입니다
 function plansOf(name, mon, d, at) {
   const nm = String(name || '').normalize('NFC').replace(/[\s:]+/g, ' ').trim().slice(0, 40), out = {};
   if (!nm || !/^[0-9a-f]{46}$/.test(d.slots || '') || /^0*$/.test(d.slots)) return [];

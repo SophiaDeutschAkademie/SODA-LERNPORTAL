@@ -149,10 +149,10 @@ await t('시간표 집계: 관리자가 처음 연 뒤, 그 전에 들어온 신
   assert.equal((await sql("SELECT pl FROM app WHERE name = '박서준'"))[0].pl, 2); // 휴학: 올릴 시간표가 없음
 });
 await t('시간표 집계: 새 신청은 바로, 반마다 한 줄씩', async () => {
-  await post('/apply', neu({}, { name: ' 새  학생:A ', level: 'B2', modus: '병행', kurs: ['자격증 B2', '개인 4회', 'TestDaF 대비반', '생활 회화반', '학업 코칭', '정규 B2'], slots: S1, note: '전할 말' }));
-  const L = await plan('새 학생 A'); assert.deepEqual(L.map(x => x.v.level).sort(), ['B2', 'TestDaF 대비반', '생활 회화반', '자격증 B2'].sort());
+  await post('/apply', neu({}, { name: ' 새  학생:A ', level: 'B2', modus: '병행', kurs: ['자격증 B2', '개인 4회', 'TestDaF 대비반', 'DTZ 대비반', '생활 회화반', '학업 코칭', '정규 B2'], slots: S1, note: '전할 말' }));
+  const L = await plan('새 학생 A'); assert.deepEqual(L.map(x => x.v.level).sort(), ['B2', 'TestDaF 대비반', 'DTZ 대비반', '생활 회화반', '자격증 B2'].sort());
   const by = Object.fromEntries(L.map(x => [x.v.level, x.v])); assert.equal(by.B2.mode, '그룹'); assert.equal(by.B2.note, '개인 4회 · 온라인 · 오프라인 병행 · 전할 말'); assert.equal(by.B2.place, '무관');
-  assert.equal(by['TestDaF 대비반'].place, '온라인'); assert.equal(by['TestDaF 대비반'].note, '전할 말'); assert.equal(new Set(L.map(x => x.rev)).size, 1);
+  assert.equal(by['TestDaF 대비반'].place, '온라인'); assert.equal(by['TestDaF 대비반'].note, '전할 말'); assert.equal(by['DTZ 대비반'].place, '온라인'); assert.equal(by['DTZ 대비반'].mode, '그룹'); assert.equal(new Set(L.map(x => x.rev)).size, 1);
   await post('/apply', neu({}, { name: '코칭만', kurs: ['학업 코칭'], slots: undefined })); assert.equal((await plan('코칭만')).length, 0); assert.equal((await sql("SELECT pl FROM app WHERE name = '코칭만'"))[0].pl, 2);
   await post('/apply', neu({}, { name: '처음배움', level: '처음', kurs: ['문법 과정'], slots: S1 })); assert.equal((await plan('처음배움'))[0].v.level, '문법');
 });

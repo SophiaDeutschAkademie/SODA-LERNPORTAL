@@ -26,7 +26,7 @@
 'use strict';
 var API=String(window.SODA_SYNC_API||'https://soda-sync.windschlaf.workers.dev').replace(/\/+$/,''), PRE='stundenplan:';
 var DAYS=['월','화','수','목','금','토','일'], SPD=26, TOTAL=182, T0=540;
-var LEVELS=['문법','A2','B1','B2','C1','자격증 A2','자격증 B1','자격증 B2','자격증 C1','TestDaF 대비반','생활 회화반'], MODES=['그룹','개인'], PLACES=['온라인','오프라인','무관'];
+var LEVELS=['문법','A2','B1','B2','C1','자격증 A2','자격증 B1','자격증 B2','자격증 C1','TestDaF 대비반','DTZ 대비반','생활 회화반'], MODES=['그룹','개인'], PLACES=['온라인','오프라인','무관'];
 var POLL=45000;                                   /* 화면을 보는 동안 다른 기기의 변경을 확인하는 간격 */
 
 var C=null, R={}, dirty={}, tok='', rev=0, loaded=false;          /* C: 관리자 로그인, R: 키 → 자료, dirty: 키 → 아직 올리지 않은 변경 시각 */
