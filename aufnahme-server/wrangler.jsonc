@@ -1,0 +1,16 @@
+{
+  // 숙제 녹음 서버 · https://soda-aufnahme.windschlaf.workers.dev
+  // 저장소에 올리는 것만으로는 배포되지 않습니다. 코드를 고치면 이 폴더에서 "npx wrangler deploy"를 실행하거나, Cloudflare의 Worker soda-aufnahme → Edit code에 worker.js를 붙여 넣고 Deploy합니다.
+  "name": "soda-aufnahme",
+  "main": "worker.js",
+  "account_id": "48d08bd2dbbd833f6ebe8f9e03e27dc6",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  // 녹음을 두는 곳(유럽연합). 90일 뒤에 저절로 지워지게 넣습니다.
+  "kv_namespaces": [{ "binding": "TON", "id": "2dbf8ba282634999a0093254845f92c3" }],
+  // 로그인한 학생인지 물어볼 학습 저장 서버. Cloudflare 안에서 바로 부릅니다.
+  "services": [{ "binding": "PORTAL", "service": "soda-sync" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "7845", "simple": { "limit": 20, "period": 60 } }]
+}
