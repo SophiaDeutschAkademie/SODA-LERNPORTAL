@@ -23,7 +23,7 @@
  *   회원 서버(soda-members Worker의 /kv)와 같은 방식으로 주고받습니다. 포탈 로그인이 있으면 포탈이 먼저입니다.
  *   회원 로그인 토큰은 로그인할 때 받은 것을 그대로 쓰고(새로 받는 길이 없음), 끝났으면 다시 로그인하도록 알립니다.
  *   이 기기의 주인은 회원이면 'm-'+회원 uid로 적어, 학생과 회원이 한 기기를 번갈아 써도 서로의 내용이 섞이지 않습니다.
- * - 수업 자료(SODA A2 · B1 · B2 · C1, SODA GRAMMATIK, Zwischen den Zeilen, Goethe · telc 모의고사)에서 공부한 시각을 5분 칸으로 적습니다
+ * - 수업 자료(SODA A2 · B1 · B2 · C1, SODA GRAMMATIK, Zwischen den Zeilen, Goethe · telc 모의고사, 개인 수업 자료)에서 공부한 시각을 5분 칸으로 적습니다
  *   (soda-kurs-act:<YYYY-MM>, 아래 「수업 자료의 학습 시각」). 포탈 첫 화면과 관리자 화면의 「최근 7일 학습」 게이지가 읽습니다.
  * - 한국 시각이 아닌 기기에서는 시간대 이름을 적습니다(soda-zone, 아래 「기기의 시간대」).
  */
@@ -820,6 +820,7 @@
   (function () {
     var IDS = { 'SODA-A2': 'a2', 'SODA-B1': 'b1', 'SODA-B2': 'b2', 'SODA-C1': 'c1', 'SODA-GRAMMATIK-KURS': 'gr', 'ZdZ': 'zdz', 'SODA-Goethe': 'gz', 'SODA-TELC': 'telc' };
     var seg = location.pathname.split('/')[1] || '', id = has(IDS, seg) ? IDS[seg] : '';
+    if (/^\/(SODA-LERNPORTAL|HA-REPORT)\/einzel\//i.test(location.pathname)) id = 'einzel'; /* 포탈 안의 개인 수업 자료 */
     if (!id) return;
     var PRE = 'soda-kurs-act:', IDLE = 5 * 60000, KEEP = 12; /* 열두 달이 지난 달은 지움(track.js와 같게) */
     var act = 0, opened = now();

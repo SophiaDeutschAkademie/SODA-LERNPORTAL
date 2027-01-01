@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>개인 수업 | SODA Lernportal</title>
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f6f5f2;color:#262220;font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:16px;line-height:1.7;word-break:keep-all}
+main{max-width:460px;text-align:center}
+p{margin:0}
+div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
+div[hidden],button[hidden]{display:none}
+a,button{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid #2E3A55;border-radius:10px;background:#fff;color:#2E3A55;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+button{background:#2E3A55;color:#fff}
+a:focus-visible,button:focus-visible{outline:2px solid #2E3A55;outline-offset:2px}
+</style>
+</head>
+<body>
+<main><p id="t" role="status">개인 수업 자료를 열고 있습니다.</p><div id="b" hidden><button type="button" id="r">다시 시도</button><a href="../#learn">학습 포탈로 가기</a></div></main>
+<script>
+/* 개인 수업 자료를 여는 화면입니다. 학습 포탈의 「학습 진행하기 → 내 수업 → 개인 수업」이 이 주소를 엽니다(?n=자료 id, 없으면 가장 최근에 올린 자료).
+   이 파일에는 자료가 없습니다. 포탈에 로그인한 학생의 파일(data/{sid}.bin)을 저장된 로그인의 키로 열어 그 안의 자료(einzel)를 이 화면에 씁니다.
+   - 로그인이 없거나 끝났으면 포탈의 로그인 화면으로 보내고, 로그인하면 이 주소로 돌아옵니다. 선생님이 학생 파일을 새로 저장해 키가 바뀌었을 때도 같습니다(relogin=1).
+   - 자료의 <head> 맨 앞에 sync.js를 넣습니다. 그래서 자료가 localStorage에 저장하는 답이 저장 서버에 올라가 다른 기기에서 이어지고, 공부한 시간이 학습 게이지에 들어갑니다.
+     이 화면에서는 sync.js를 부르지 않습니다. document.open()이 이 화면의 이벤트를 모두 지우므로, 여기서 부르면 자료에서 동작하지 않습니다.
+   - 자료의 맨 끝에 보던 자리로 돌아가는 코드(platz)를 넣습니다. 자료를 나중에 써 넣기 때문에 새로 고치면 브라우저가 스스로 자리를 찾지 못합니다.
+   - 로그인 정보의 꼴과 파일을 여는 방법은 포탈 index.html의 readSess · decryptWithBits와 같습니다. 그쪽을 고치면 여기도 고칩니다 */
+(function(){
+'use strict';
+var T=document.getElementById('t'), B=document.getElementById('b'), R=document.getElementById('r'), RK='soda-einzel:relogin', N='';
+try{N=new URLSearchParams(location.search).get('n')||'';}catch(e){}
+R.addEventListener('click',function(){location.reload();});
+function stop(msg,again){T.textContent=msg; R.hidden=!again; B.hidden=false;}
+function login(re){location.replace('../?next='+encodeURIComponent(location.pathname+location.search)+(re?'&relogin=1':''));}
+function u8(t){var b=atob(t),u=new Uint8Array(b.length),i;for(i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+/* 자료 안에서 돕니다. 새로 고쳤을 때 보던 자리로, 처음 열 때 주소에 #이름이 있으면 그 자리로 갑니다 */
+function platz(){
+ var K='soda-einzel:y'+location.search, y=0, el=null;
+ try{y=+sessionStorage.getItem(K)||0; el=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));}catch(e){}
+ function go(){if(y) scrollTo({top:y,behavior:'instant'}); else if(el) el.scrollIntoView();}
+ if(document.readyState==='complete') go(); else addEventListener('load',go);
+ addEventListener('pagehide',function(){try{sessionStorage.setItem(K,String(Math.round(scrollY)));}catch(e){}});
+}
+function show(h){
+ var s='<script id="soda-sync" src="'+new URL('../sync.js',location.href).pathname+'"><\/script>';
+ h=/<head[\s>]/i.test(h)?h.replace(/<head(\s[^>]*)?>/i,function(m){return m+s;}):h.replace(/^\s*(<!doctype[^>]*>)?/i,function(m){return m+'<head><meta charset="utf-8">'+s+'</head>';});
+ document.open(); document.write(h+'<script>('+platz.toString()+')()<\/script>'); document.close();
+}
+async function run(){
+ var s=null, r, buf, key, d, a, x, u, t;
+ try{s=JSON.parse(localStorage.getItem('soda-portal:session')||'null');}catch(e){}
+ if(!s||s.v!==1||!s.sid||!s.k||!(s.exp>Date.now())||s.t){login(false);return;}
+ if(!window.crypto||!crypto.subtle){stop('이 브라우저에서는 열 수 없습니다. 최신 Chrome이나 Safari로 여십시오.');return;}
+ try{r=await fetch('../data/'+s.sid+'.bin',{cache:'no-cache'}); if(!r.ok) throw new Error('http'); buf=await r.arrayBuffer();}
+ catch(e){stop('자료를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하십시오.',true);return;}
+ try{
+  u=new Uint8Array(buf); key=await crypto.subtle.importKey('raw',u8(s.k),{name:'AES-GCM'},false,['decrypt']);
+  d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(16,28),additionalData:new TextEncoder().encode(s.sid)},key,u.slice(28))));
+ }catch(e){
+  /* 방금 다시 로그인하고 왔는데도 열리지 않으면(선생님이 지금 막 올려 사이트에 반영되는 중 등) 로그인 화면과 서로 계속 보내지 않습니다 */
+  try{t=+sessionStorage.getItem(RK)||0; sessionStorage.setItem(RK,String(Date.now()));}catch(x){t=0;}
+  if(Date.now()-t<60000) stop('자료가 지금 새로 등록되고 있습니다. 1~2분 뒤에 다시 시도하십시오.',true); else login(true);
+  return;
+ }
+ try{sessionStorage.removeItem(RK);}catch(e){}
+ a=Array.isArray(d.einzel)?d.einzel:[]; x=a.filter(function(y){return y&&y.i===N;})[0]||a[a.length-1];
+ if(!x||!x.html){stop('지금 올라와 있는 개인 수업 자료가 없습니다.');return;}
+ show(String(x.html));
+}
+run();
+})();
+</script>
+</body>
+</html>
