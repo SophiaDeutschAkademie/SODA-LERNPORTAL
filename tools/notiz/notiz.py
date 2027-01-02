@@ -17,7 +17,7 @@ import argparse, collections, glob, hashlib, importlib.util, io, json, os, re, s
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 sys.dont_write_bytecode = True
-STAND = 5
+STAND = 7
 HIER = os.path.dirname(os.path.abspath(__file__)); KURS = os.path.join(HIER, '..', '..', 'kurs')
 
 
@@ -135,7 +135,7 @@ def tafeln(I, nz):
 def vereint(g, h):
     """한 문장에서 거의 같은 표가 두 번 나오면(Sobald ich angehe, geht er aus) 표 h를 g에 합친다: 본문에 나온 말들을 앞에 둔다"""
     a = {(z['w'], z['m']): z for z in g['z']}; gleich = [z for z in h['z'] if (z['w'], z['m']) in a]
-    if g['a'] != h['a'] or len(gleich) < 3: return False
+    if g['a'] != h['a'] or len(gleich) < min(3, len(h['z'])): return False
     z = h['z'][0]; k = (z['w'], z['m']); ist = [y for y in g['z'] if y.get('ist')]
     if h['h'] and h['h'] != g['h']: g.setdefault('h2', []).append([z['w'], h['h']])
     if k in a: a[k]['ist'] = True

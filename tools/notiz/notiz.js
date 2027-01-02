@@ -241,7 +241,7 @@ function karte(g, z, kurz) {
   var tag = g.a === 'V' ? z.x[1] : g.a === 'P' ? (z.x[1] + ' ' + z.x[2]).trim() : '', N = [g.a === 'V' && z.x[2] ? '떼지 않음' : '', tag.indexOf('전치사 없이') === 0 && z.n === '전치사 없이' ? '' : z.n].filter(Boolean).join(', '), n = N ? mix(N) : '', ant = z.ant ? '반의어 <b>' + esc(z.ant[0]) + '</b> ' + esc(z.ant[1]) : '', breit = g.z.length !== 3 || g.a !== 'K';
   return '<div class="kt' + (z.ist ? ' ist' : '') + '"><p class="wz"><b class="w">' + wort(z, g.a) + '</b>' + (tag ? '<span class="tag">' + esc(tag) + '</span>' : '') + '</p><p class="m">' + ende(esc(z.m)) + '</p><p class="t">' + mix(z.t) + (breit && n ? ' <span class="n">' + n + '</span>' : '') + '</p><p class="n">' + (breit ? ant : [n, ant].filter(Boolean).join('<br>')) + '</p><div><p class="d" lang="de">' + fett(z.d, z.w) + '</p><p class="k">' + ende(esc(z.k)) + '</p></div></div>';
 }
-function titel(g) { return '<h3' + (g.a === 'K' ? '' : ' class="la"') + '>' + g.t.split(', ').map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</h3>' + (g.m ? '<p>' + esc(g.m) + '</p>' : ''); }
+function titel(g) { return '<h3' + (g.a === 'K' ? '' : ' class="la"') + '>' + g.t.split(', ').map(function (t) { return '<span>' + silben(esc(t)) + '</span>'; }).join('') + '</h3>' + (g.m ? '<p>' + esc(g.m) + '</p>' : ''); }
 function breite(g) { return g.a === 'K' && g.z.length === 3 ? 3 : 2; }
 function tafel(g) { return '<div class="tl w' + breite(g) + '"><p class="ar">' + ARTEN[g.a] + '</p><p class="un">' + mix(g.d) + '</p><div class="ti">' + titel(g) + '</div><div class="ka">' + mal(g.z, function (z) { return karte(g, z); }) + '</div>' + mal((g.h ? [[g.z[0].w, g.h]] : []).concat(g.h2 || []), function (h) { return '<p class="tip"><i' + (g.a === 'V' ? ' class="la">' + esc(h[0]) : '>참고') + '</i>' + mix(h[1]) + '</p>'; }) + '</div>'; }
 /* 문법 · 말뜻: 줄이 많으면 몇 줄씩 나누어 쪽이 바뀔 수 있게 한다. 이어지는 조각의 머리말은 쪽 맨 위에서만 보인다 */
@@ -312,7 +312,7 @@ function setze(B) {
   var L = B.map(function (b, i) { var d = el(b.h, 'nichterst' + (i && B[i - 1].ab ? ' nachkopf' : '')); mess.appendChild(d); fertig(d); return d; }), H = L.map(function (d) { return d.getBoundingClientRect().height; });
   var E = L.map(function (d) { var k = d.className; d.className = k.replace('nichterst', 'erst'); var h = d.getBoundingClientRect().height; d.className = k; return h; }), w0 = el('<div class="wt"><b>1</b><span lang="de">A</span></div>'); mess.appendChild(w0);
   var F = ordnen(B, H, E, w0.getBoundingClientRect().height), f = null, y = 0, da = [], S = null;
-  function zu() { if (!f) return; var rest = HOEHE - y, z = da.filter(function (i, j) { return j && B[i].dehn; }); if (rest > 0 && z.length) { var je = Math.min(rest / z.length, 3.2 * MM); z.forEach(function (i) { L[i].style.paddingTop = je + 'px'; }); } S.leer = rest / MM; }
+  function zu() { if (!f) return; var rest = HOEHE - y, z = da.filter(function (i, j) { return j && B[i].dehn; }); if (rest > 0 && z.length) { var je = Math.min(rest / z.length, 3.2 * MM); z.forEach(function (i) { var h = L[i].getBoundingClientRect().height; L[i].style.paddingTop = je + 'px'; rest -= L[i].getBoundingClientRect().height - h; }); } S.leer = rest / MM; }
   F.folge.forEach(function (i) {
     var b = B[i];
     if (!f || F.neu[i] || y + H[i] > HOEHE + 2) {
