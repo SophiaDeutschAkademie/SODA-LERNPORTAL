@@ -142,8 +142,8 @@ def spots(de, pat):
 # 설명 하나 = [종류, 낱말, 설명, 동의어, 반의어, 뉘앙스 차이, 딸린 핵심 낱말, 틀리기 쉬운 문장, 기본형, 낱말 예문, 품사, 전철]
 # 동의어 = [[말, 뜻, 예문들], …], 반의어 = [[말, 뜻], …], 딸린 핵심 낱말 = [[낱말, 뜻, 동의어, 반의어, 뉘앙스 차이, 틀리기 쉬운 문장, 낱말 예문, 품사], …], 예문 = [독일어, 한국어], 틀리기 쉬운 문장 = [틀린 문장, 맞는 문장, 1]
 # 전철 = [[전철, 느낌, 전철의 뜻, 바탕, 바탕의 뜻, 동사, 뜻, 덧붙임, 분리하지 않으면 1, [[전철, 느낌, 동사, 뜻, 분리하지 않으면 1], …], [문장에서 전철이 있는 자리 시작, 끝]], …]
-# 결합(문장마다 x['c']) = [['p', 표현, 종류, 전치사, 격, 느낌, 전치사의 뜻, 뜻, 예, [[표현, 전치사, 격, 느낌, 뜻, 예], …], 고르는 법, 본문, 자리], …]
-#   명사 + 동사(NVV)는 ['n', 표현, 뜻, 한 낱말, 설명, [[표현, 뜻], …], 고르는 법, 본문, 자리]. 자리는 낱말과 같은 꼴('warte … auf')
+# 결합(문장마다 x['c']) = [['p', 표현, 종류, 전치사, 격, 느낌, 전치사의 뜻, 뜻, 예, [[견줄 표현, 전치사, 격, 느낌, 뜻, 예, 본문 말의 대비어, 견줄 말의 대비어]], 뉘앙스, 본문, 자리], …]
+#   명사 + 동사(NVV)는 ['n', 표현, 뜻, 한 낱말, 설명, [[견줄 표현, 뜻, 본문 말의 대비어, 견줄 말의 대비어]], 뉘앙스, 본문, 자리]. 자리는 낱말과 같은 꼴('warte … auf'). 견줄 표현은 하나만 둔다
 WA = ('동사', '명사', '형용사', '부사', '접속사', '전치사', '대명사')
 VS = re.compile(r'(\*?)([a-zäöüß]+)/([^@|]+?)(?:@(\d+)-(\d+))?$')
 
@@ -178,8 +178,9 @@ def verbund(y):
     """결합 하나 → 글 줄. 빈 칸은 - 로 적습니다"""
     n = lambda *t: ' | '.join(x or '-' for x in t); pr = lambda t: ' / '.join(x or '-' for x in t)
     if y[0] == 'p': out = ['p ' + n(y[12], y[1], y[2], pr(y[3:6]), y[6], y[7], y[8])] + ['p- ' + n(z[0], pr(z[1:4]), z[4], z[5]) for z in y[9]]
-    else: out = ['N ' + n(y[8], y[1], y[2], y[3], y[4])] + ['N- ' + n(*z) for z in y[5]]
-    return out + (['p! ' + y[-3]] if y[-3] else []) + (['p@ ' + y[-2]] if y[-2] else [])
+    else: out = ['N ' + n(y[8], y[1], y[2], y[3], y[4])] + ['N- ' + n(*z[:2]) for z in y[5]]
+    R, k = (y[9], 6) if y[0] == 'p' else (y[5], 2)
+    return out + ['p= ' + n(*z[k:]) for z in R[:1] if len(z) > k] + (['p! ' + y[-3]] if y[-3] else []) + (['p@ ' + y[-2]] if y[-2] else [])
 
 
 def zeilen(w, de):
@@ -226,7 +227,7 @@ class Leser:
         self.ex.append([a.strip(), b.strip()] + ([1] if z == 'x' else []))
 
     def verbund(self, z, body, f):
-        """결합: 'p'(전치사) · 'N'(NVV) 줄로 시작하고, 견줄 표현 'p-' · 'N-', 고르는 법 'p!', 본문과 다른 점 'p@' 가 뒤따릅니다"""
+        """결합: 'p'(전치사) · 'N'(NVV) 줄로 시작하고, 견줄 표현 하나 'p-' · 'N-', 대비어 'p=', 뉘앙스 한 줄 'p!', 본문과 다른 점 'p@' 가 뒤따릅니다"""
         teil = lambda t: [x if x != '-' else '' for x in (t.split(' / ') + ['', ''])[:3]]
         if z == 'p' and len(f) == 7 and all(f[:3] + f[4:6]): self.C.append(['p', f[1], f[2], *teil(f[3]), f[4], f[5], f[6], [], '', '', f[0]]); return
         if z == 'N' and len(f) == 5 and all(f[:3] + f[4:]): self.C.append(['n', f[1], f[2], f[3], f[4], [], '', '', f[0]]); return
@@ -234,6 +235,10 @@ class Leser:
         if not self.C: return '앞에 p · N 줄이 없습니다'
         y = self.C[-1]
         if z == 'p!': y[-3] = body.strip(); return
+        if z == 'p=':
+            R, k = (y[9], 6) if y[0] == 'p' else (y[5], 2)
+            if len(f) != 2 or not all(f) or not R: return '대비어는 견줄 표현(p- · N-) 아래에 「p= 본문 말의 대비어 | 견줄 말의 대비어」로 적습니다'
+            R[-1][k:] = f; return
         if z == 'p@': y[-2] = body.strip(); return
         if z == 'p-' and y[0] == 'p' and len(f) == 4 and f[0] and f[2]: y[9].append([f[0], *teil(f[1]), f[2], f[3]]); return
         if z == 'N-' and y[0] == 'n' and len(f) == 2 and all(f): y[5].append(f); return
@@ -246,7 +251,9 @@ def regeln(S):
     for n, x in S.items():
         for y in x['c']:
             if not spots(x['d'], y[-1]): err.append('#%s %s: 문장에 없는 자리입니다: %s' % (n, y[1], y[-1]))
-            if not y[9 if y[0] == 'p' else 5] or not y[-3]: err.append('#%s %s: 견줄 표현과 고르는 법을 적습니다.' % (n, y[1]))
+            R, k = (y[9], 6) if y[0] == 'p' else (y[5], 2)
+            if len(R) != 1 or len(R[0]) != k + 2 or not y[-3]: err.append('#%s %s: 견줄 표현 하나와 대비어(p=), 뉘앙스 한 줄(p!)을 적습니다.' % (n, y[1]))
+            elif max(map(len, R[0][k:])) > 14 or len(y[-3]) > 65: err.append('#%s %s: 대비어는 14자, 뉘앙스는 65자까지로 짧게 적습니다.' % (n, y[1]))
         for w in x['w']:
             if not w[2] and not w[11]: err.append('#%s %s: 설명이 없습니다.' % (n, w[1]))
             for v in w[11]:
@@ -292,7 +299,7 @@ def parse(T, text):
             if cur not in T.s: err.append('본문에 없는 번호: #%d' % cur)
             continue
         t, _, body = line.partition(' ')
-        if cur is None or t not in ('L', 'K', 'g', 'n', '=', ':', '+', '~', '↔', '!', '>', 'x', 'v', 'v-', 'p', 'N', 'p-', 'N-', 'p!', 'p@'): err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
+        if cur is None or t not in ('L', 'K', 'g', 'n', '=', ':', '+', '~', '↔', '!', '>', 'x', 'v', 'v-', 'p', 'N', 'p-', 'N-', 'p=', 'p!', 'p@'): err.append('%d번째 줄을 읽지 못했습니다: %s' % (i, line[:50])); continue
         if t in ('L', 'K'): S[cur][t.lower()] = body.strip(); continue
         z = lese.zeile(t, body)
         if z: err.append('#%d %s: %s' % (cur, z, line[:60]))
