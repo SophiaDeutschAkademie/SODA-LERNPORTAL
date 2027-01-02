@@ -308,7 +308,8 @@ html.nt-lock,html.nt-lock body{overflow:hidden}
 @media print{.nt-sheet{display:none!important}}
 /* 눈치코치 출시 안내와 이름 투표(neues.js). 색은 학습 코치 배너의 갈색입니다 */
 .neu{padding:4px 4px 2px;font-size:15px;line-height:1.65}
-.neu video,.neu-v{display:block;width:100%;max-height:46vh;max-height:46dvh;margin:0 0 16px;border-radius:12px;background:#efeae2;object-fit:contain}
+.neu video,.neu-v{display:block;max-width:100%;height:40vh;height:40dvh;margin:0 auto 14px;border-radius:12px;background:#efeae2}
+@media (max-height:700px){.neu video{height:36vh;height:36dvh}}
 .neu-v{display:flex;align-items:center;justify-content:center;height:200px;color:var(--mute);font-size:14px}
 .neu h3{font-size:20px;line-height:1.4;margin:0 0 2px}
 .neu ul+h3,.neu-r+h3{font-size:15px;margin-top:18px}

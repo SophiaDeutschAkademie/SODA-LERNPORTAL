@@ -50,7 +50,7 @@ function start(bd){
  bd.innerHTML='<div class="neu">'
   +(NEU.video?'<video controls playsinline preload="metadata"'+(NEU.bild?' poster="'+NEU.bild+'"':'')+' src="'+NEU.video+'" aria-label="눈치코치 소개 영상"></video>':VOR?'<div class="neu-v">소개 영상 자리</div>':'')
   +'<h3>눈치코치를 시작합니다</h3><p>목표까지 옆에서 챙겨 주는 독일어 학습 코치입니다.</p>'
-  +'<ul><li>오늘 할 공부를 정해 줍니다.</li><li>모르는 것을 바로 물어볼 수 있습니다.</li><li>자주 틀리는 것을 찾아 다시 연습하게 합니다.</li></ul>'
+  +(NEU.video?'':'<ul><li>오늘 할 공부를 정해 줍니다.</li><li>모르는 것을 바로 물어볼 수 있습니다.</li><li>자주 틀리는 것을 찾아 다시 연습하게 합니다.</li></ul>')
   +'<p class="k">수강 중에는 무료입니다.</p>'
   +'<a class="neu-b" href="/SODA-LERNPORTAL/nunchikochi/" target="_blank" rel="noopener">눈치코치 열기</a>'
   +(hat('w')?'':'<button type="button" class="neu-b zwei" id="neu-w">이름 투표하기</button>')+'</div>';
