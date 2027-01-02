@@ -1,0 +1,13 @@
+{
+  // 눈치코치 이름 투표 서버 · https://soda-umfrage.windschlaf.workers.dev
+  // 아직 올리지 않았습니다. 올리는 차례는 README의 「출시 안내와 이름 투표」에 있습니다.
+  "name": "soda-umfrage",
+  "main": "worker.js",
+  "account_id": "48d08bd2dbbd833f6ebe8f9e03e27dc6",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  // D1 「soda-umfrage」를 만든 뒤 그 번호를 넣습니다.
+  "d1_databases": [{ "binding": "DB", "database_name": "soda-umfrage", "database_id": "" }]
+}

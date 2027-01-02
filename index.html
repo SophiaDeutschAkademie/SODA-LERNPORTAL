@@ -306,6 +306,49 @@ html.nt-lock,html.nt-lock body{overflow:hidden}
 @media (min-width:641px){.nt-sheet{align-items:center;padding:24px}.nt-box{border-radius:18px;max-height:min(82vh,780px);box-shadow:0 24px 60px rgba(0,0,0,.22)}.nt-bd{padding:16px 18px 20px}}
 @media (max-width:480px){.nt-hd{padding:12px 8px 10px 16px}.nt-hd h2{font-size:17px}.nt-bd{padding:12px 10px calc(14px + env(safe-area-inset-bottom))}.nt-t{font-size:15px}.nt-b{margin:0 14px;font-size:14px}.nt-it>summary{padding:11px 10px 11px 14px}}
 @media print{.nt-sheet{display:none!important}}
+/* 눈치코치 출시 안내와 이름 투표(neues.js). 색은 학습 코치 배너의 갈색입니다 */
+.neu{padding:4px 4px 2px;font-size:15px;line-height:1.65}
+.neu video,.neu-v{display:block;width:100%;max-height:46vh;max-height:46dvh;margin:0 0 16px;border-radius:12px;background:#efeae2;object-fit:contain}
+.neu-v{display:flex;align-items:center;justify-content:center;height:200px;color:var(--mute);font-size:14px}
+.neu h3{font-size:20px;line-height:1.4;margin:0 0 2px}
+.neu ul+h3,.neu-r+h3{font-size:15px;margin-top:18px}
+.neu p{margin:0}
+.neu ul{margin:12px 0;padding-left:20px}
+.neu li{margin:3px 0}
+.neu .k{color:var(--mute);font-size:13.5px}
+.neu .m{text-align:center;margin-top:8px}
+.neu-b{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:14px;padding:0 16px;border:1.5px solid #7A4E2B;border-radius:12px;background:#7A4E2B;color:#fff;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
+.neu-b:hover{background:#8E5C34}
+.neu-b.zwei{margin-top:8px;background:#fff;color:#7A4E2B}
+.neu-b.zwei:hover{background:#FAF4ED}
+.neu-b:disabled{opacity:.5;cursor:default}
+.neu-b:focus-visible,.neu-l:focus-visible{outline:2px solid #7A4E2B;outline-offset:2px}
+.neu fieldset{border:0;margin:0;padding:0;min-width:0}
+.neu legend{padding:0;font-size:18px;font-weight:700;line-height:1.45}
+.neu fieldset>.k{margin-bottom:12px}
+.neu-o{display:flex;align-items:center;gap:12px;min-height:56px;margin-top:7px;padding:8px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.neu-o:hover{border-color:#B99B80}
+.neu-o:has(:checked){border-color:#7A4E2B;background:#FAF4ED}
+.neu-o:has(:focus-visible){outline:2px solid #7A4E2B;outline-offset:2px}
+.neu-o input{width:20px;height:20px;margin:0;flex:none;accent-color:#7A4E2B;outline:none}
+.neu-o b{display:block;font-size:16px;line-height:1.35}
+.neu-o small{display:block;color:var(--mute);font-size:13px;line-height:1.45}
+.neu-t{margin-top:8px}
+.neu-t input{width:100%;min-height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px}
+.neu-t input:focus{outline:2px solid #7A4E2B;outline-offset:0;border-color:transparent}
+.neu-t .k{margin-top:4px}
+.neu-e{color:var(--bad);font-size:14px}
+.neu-e:not(:empty){margin-top:10px}
+.neu-ok{padding:26px 0 14px;text-align:center;font-size:17px;font-weight:700;outline:none}
+.neu-ok small{font-weight:400;font-size:13.5px;color:var(--mute)}
+.neu .neu-r{list-style:none;padding:0}
+.neu-r li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:10px;margin:9px 0}
+.neu-r i[hidden]{display:block;visibility:hidden}
+.neu-r i{height:12px;min-width:2px;border-radius:0 4px 4px 0;background:#7A4E2B}
+.neu-r b{font-variant-numeric:tabular-nums}
+.neu-tag{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;background:#fff;color:#7A4E2B;font-style:normal;font-size:12px;font-weight:800;line-height:20px;letter-spacing:.04em;vertical-align:3px}
+.neu-l{display:inline-flex;align-items:center;min-height:44px;margin-top:2px;padding:0 4px;border:0;border-radius:8px;background:none;color:#7A4E2B;font-size:14.5px;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.neu-l[hidden]{display:none}
 details.dlcard{padding:0;overflow:hidden}
 .dlcard>summary{display:flex;align-items:baseline;gap:8px;padding:13px 16px;cursor:pointer;list-style:none;font-weight:700;font-size:15px}
 .dlcard>summary::-webkit-details-marker{display:none}
@@ -438,6 +481,7 @@ details.dlcard{padding:0;overflow:hidden}
 <script src="achieve-rec.js?v=1"></script>
 <script src="achieve.js?v=10"></script>
 <script src="download.js?v=2"></script>
+<script src="neues.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -1243,7 +1287,7 @@ function ntBadge(){
 }
 function ntEnsure(){if(ntViewer()) ntLoad(false);}
 /* 공지 목록 창: 휴대폰에서는 아래에서 올라오는 창, 컴퓨터에서는 가운데 창입니다. 휴대폰의 뒤로 가기로도 닫히도록 열 때 기록을 하나 남깁니다 */
-var ntSh=null, ntLast=null, ntPushed=false, ntSkip=false, ntMode='';
+var ntSh=null, ntLast=null, ntPushed=false, ntSkip=false, ntMode='', ntZu=null;
 function ntSheet(){
  if(ntSh) return ntSh;
  ntSh=document.createElement('div'); ntSh.className='nt-sheet'; ntSh.hidden=true;
@@ -1253,11 +1297,11 @@ function ntSheet(){
  document.body.appendChild(ntSh);
  return ntSh;
 }
-/* o.title 창 제목, o.mode 'list'(학생) 또는 'admin'(관리자 화면의 공지 관리), o.wide 넓은 창, o.render(창 본문) */
+/* o.title 창 제목, o.mode 'list'(학생), 'admin'(관리자 화면의 공지 관리) 또는 'neu'(neues.js), o.wide 넓은 창, o.render(창 본문), o.zu 창을 닫을 때 부를 것 */
 function ntShow(o){
  var sh=ntSheet(), bd=sh.querySelector('.nt-bd'), first=sh.hidden;
  sh.querySelector('#nt-t').textContent=o.title||'공지사항';
- sh.classList.toggle('wide',!!o.wide); ntMode=o.mode||'list';
+ sh.classList.toggle('wide',!!o.wide); ntMode=o.mode||'list'; ntZu=o.zu||null;
  bd.onclick=null; bd.onchange=null; bd.oninput=null; bd.scrollTop=0;
  if(first){
   ntLast=document.activeElement; sh.hidden=false; document.documentElement.classList.add('nt-lock');
@@ -1269,6 +1313,7 @@ function ntShow(o){
 /* fromPop=true: 뒤로 가기로 닫았거나 로그아웃 등으로 닫을 때. 이때는 기록을 되돌리지 않습니다 */
 function ntClose(fromPop){
  if(!ntSh||ntSh.hidden) return;
+ var zu=ntZu; ntZu=null; if(zu) zu();
  ntSh.hidden=true; ntMode=''; document.documentElement.classList.remove('nt-lock');
  var bd=ntSh.querySelector('.nt-bd'); bd.innerHTML=''; bd.onclick=null; bd.onchange=null; bd.oninput=null;
  if(ntPushed&&!fromPop){ntSkip=true; setTimeout(function(){ntSkip=false;},1500); try{history.back();}catch(e){ntSkip=false;}}
@@ -1567,6 +1612,7 @@ function viewHub(){
  $('#hrec').addEventListener('click',function(){route('records');});
  $('#hgo').addEventListener('click',function(){route('learn');});
  window.scrollTo(0,0);
+ HANeu.zeig();
 }
 /* 학습 진행하기: 위에서부터 내 수업 → 단어 학습(VOKALAB) → 학습 코치(눈치코치) → 추가 학습(LEHRWERK) 순서입니다. 누르면 새 창(새 탭)에서 열립니다.
    LEARN은 학습 앱 목록입니다(관리자 화면의 수업 바로가기도 이 목록을 이 순서로 씁니다). 주소는 같은 사이트(github.io) 안의 경로입니다. probe가 있는 항목은 그 주소가 실제로 열릴 때만 연결합니다 */
@@ -1605,7 +1651,7 @@ function zertItems(lv){
 }
 function learnBy(k){return LEARN.filter(function(x){return x.k===k;})[0];}
 function learnItem(x){
- return '<a href="'+esc(x.u)+'" target="_blank" rel="noopener"><span><b>'+esc(x.t)+'</b><span class="ds">'+esc(x.d)+'</span></span><span class="gar">'+IC_AR+'</span></a>';
+ return '<a href="'+esc(x.u)+'" target="_blank" rel="noopener"><span><b>'+esc(x.t)+HANeu.tag(x.k)+'</b><span class="ds">'+esc(x.d)+'</span></span><span class="gar">'+IC_AR+'</span></a>';
 }
 /* my: 내 수업의 버튼('big' 큰 버튼, 'neben' 그 옆의 작은 버튼). 내 수업은 probe를 기다리지 않고 바로 연결합니다 */
 function learnLi(x,my){
@@ -1643,7 +1689,7 @@ function viewLearn(){
    ?sec('my','내 수업',list(mine.map(function(x,i){return learnLi(x,i===0||(zt.length&&!eigen.length)?'big':'neben');}),mine.length<2?'':eigen.length?(mine.length===2?'two':''):zt.length?'pair':'two')+more('다른 수업 자료 보기',false))
    :sec('my','수업 자료',more('수업 자료 모두 보기',!known)))
   +sec('vk','단어 학습',list([learnLi(learnBy('vk'))]))
-  +sec('nk','학습 코치',list([learnLi(learnBy('nk'))]))
+  +sec('nk','학습 코치',list([learnLi(learnBy('nk'))])+HANeu.link())
   +sec('lw','추가 학습','<p class="gnote">수업과 단어 학습을 마친 뒤 LEHRWERK에서 다양한 독일어 학습을 추가로 하십시오.</p>'+list([learnLi(learnBy('lw'))]))
   +spLine()+'</section>';
  $('#out').addEventListener('click',leave);
@@ -1656,6 +1702,7 @@ function viewLearn(){
   }).catch(function(){});
  });
  window.scrollTo(0,0);
+ HANeu.zeig();
 }
 /* 나의 학습 기록 보기: 저장된 로그인으로 들어온 경우에는 여기서 학생 파일을 읽습니다 */
 async function openRecords(){
@@ -2457,7 +2504,7 @@ function leaveTo(clear,note){ /* clear=false: 다른 탭에서 선생님 통과 
  viewLogin(note?{note:note}:null); window.scrollTo(0,0);
 }
 
-window.HA={app:app,$:$,esc:esc,deriveId:deriveId,decryptBundle:decryptBundle,leave:leave,preview:previewStudent,session:function(){return session;},spApi:SP_API,b64e:b64e,learn:LEARN,teacherSess:teacherSess,stuBtn:stuBtn,askOut:askOut,leaveNow:leaveNow,admAuto:function(){return !!autoRec(1);},
+window.HA={app:app,$:$,esc:esc,deriveId:deriveId,decryptBundle:decryptBundle,leave:leave,preview:previewStudent,session:function(){return session;},student:isStudent,spApi:SP_API,b64e:b64e,learn:LEARN,teacherSess:teacherSess,stuBtn:stuBtn,askOut:askOut,leaveNow:leaveNow,admAuto:function(){return !!autoRec(1);},
  week:{scan:wgScan,calc:wgCalc,say:wgSay,min:wgMin,ziel:WG}, /* 학생 목록의 작은 게이지 */
  notice:{show:ntShow,close:ntClose,item:ntItem,norm:ntNorm,set:ntSet,mode:function(){return ntMode;},btn:ntBtn,badge:ntBadge,
   fresh:function(n){var v=ntViewer();return !!(v&&v.admin&&v.sid)&&ntIsNew(n,ntRead(v.sid));}, /* 관리자 화면: 이 기기에서 아직 열어 보지 않은 공지인지 */
@@ -2547,6 +2594,6 @@ else{if(location.hash) setUrl(''); viewLogin();}
  mount(); new MutationObserver(mount).observe(document.getElementById('app'),{childList:true});
 })();
 </script>
-<script src="admin.js?v=36"></script>
+<script src="admin.js?v=37"></script>
 </body>
 </html>
