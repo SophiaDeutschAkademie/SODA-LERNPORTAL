@@ -84,6 +84,7 @@
   };
   var SKIP_PRE = ['soda-portal:', 'soda-member:', 'soda-sync:', 'ha-admin', 'sodabk', 'soda-gk-pos:', 'goatcounter', 'voka-',
     'soda-b1-admin', 'soda-b1-apw-', 'soda-c1-admin', 'soda-c1-apw-', /* 관리자 기기에 남는 챕터 비밀번호(B1 · C1) */
+    'soda-coach', /* Lehrwerk 눈치코치의 기록과 출입표: 그쪽 서버(soda-coach)가 따로 저장합니다. 출입표가 올라가지 않게 꼭 뺍니다 */
     'soda-lehrer-ans|' /* 선생님용 Arbeitsblatt에 적은 답: 이 기기에만 둡니다(학생 기록에 섞이지 않게) */];
   function syncable(k) {
     if (typeof k !== 'string' || !k || k.length > 400 || SKIP_EXACT[k] === 1) return false;
